@@ -569,7 +569,7 @@ def search(q: str, limit: int = 20) -> dict:
 
 # Кандидаты подборки: ватчлист из .env + ликвидный голубой список
 CANDIDATE_UNIVERSE = (
-    "MGNT,MOEX,PHOR,ALRS,CHMF,SNGS,SIBN,PLZL,IRAO,HYDR,FEES,TRNFP,SMLT,BSPB"
+    "MGNT,MOEX,PHOR,ALRS,CHMF,SNGS,SIBN,PLZL,IRAO,HYDR,FEES,TRNFP,SMLT,BSPB,VTBR,CNYRUB_TOM,GLDRUB_TOM,TMON,LQDT,TGLD"
 )
 
 _TONE_BONUS = {2: 6, 1: 3, 0: 0, -1: -4, -2: -8}   # сдвиг ранга от новостей
