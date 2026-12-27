@@ -47,6 +47,11 @@ interface PortfolioPosition {
   ticker: string; name: string; lots: number | string;
   current_price: number; value_rub: number; unrealized_pnl_rub: number;
 }
+// Бумага из полного справочника биржи (/api/instruments/all)
+interface InstrItem {
+  ticker: string; name: string; lot: number;
+  class_code: string; instrument_type: string;
+}
 interface Portfolio {
   demo: boolean; total_rub: number; available_cash_rub: number;
   positions: PortfolioPosition[];
@@ -297,21 +302,85 @@ export default function Dashboard() {
   const [agentHist, setAgentHist] = useState<AgentEntry[]>([]);
   const [agentBusy, setAgentBusy] = useState(false);
   const [execMsg, setExecMsg] = useState('');
+  // РУЧНИК: сколько лотов покупать — вводится пользователем в карточке вердикта
+  const [manualLots, setManualLots] = useState(1);
+  // РУЧНИК в шапке: быстрая сделка по выбранной бумаге без запуска анализа
+  const [quickLots, setQuickLots] = useState(1);
+  const [quickMsg, setQuickMsg] = useState('');
+  // ПОЛНЫЙ справочник биржи для шапки: все бумаги всех классов с описаниями
+  const [allInstr, setAllInstr] = useState<Record<string, InstrItem[]> | null>(null);
+  const [chipFilter, setChipFilter] = useState('');
 
-  const executeAdvice = async (tk: string, act: string) => {
+  useEffect(() => {
+    api.get<Record<string, InstrItem[]>>('/api/instruments/all')
+      .then(setAllInstr)
+      .catch(() => setAllInstr(null));
+  }, []);
+
+  // Описание выбранной бумаги: из полного справочника или из локальной шпаргалки
+  const tickerName = useMemo(() => {
+    if (allInstr) {
+      for (const items of Object.values(allInstr)) {
+        const hit = items.find((i) => i.ticker?.toUpperCase() === ticker.toUpperCase());
+        if (hit) return hit.name || TICKER_NAMES[ticker] || '';
+      }
+    }
+    return TICKER_NAMES[ticker] || '';
+  }, [allInstr, ticker]);
+
+  const executeAdvice = async (tk: string, act: string, lots?: number) => {
+    const n = lots && lots > 0 ? lots : 1;
     if (!window.confirm(
       act === 'BUY'
-        ? `Купить 1 лот ${tk} по текущей цене (и поставить стоп из совета)?`
-        : `Продать всю позицию ${tk} по рынку?`)) return;
+        ? `Купить ${n} лот(ов) ${tk} по текущей цене (и поставить стоп из совета)?`
+        : `Продать ${lots ? `${n} лот(ов)` : 'всю позицию'} ${tk} по рынку?`)) return;
     setExecMsg(`исполняю ${act} ${tk}…`);
     try {
       const r = await api.post<{ orders: { type: string; error?: string; status?: string }[] }>(
-        '/api/agent/execute', { ticker: tk, action: act });
+        '/api/agent/execute', { ticker: tk, action: act, lots: lots ?? undefined });
       const err = r.orders.find((o) => o.error);
       setExecMsg(err ? `⚠ ${err.error}` : `✓ ${act} ${tk}: ордер отправлен (${r.orders.length} шт)`);
       setTimeout(loadAgent, 1000);
     } catch (e) {
       setExecMsg(`⚠ ${(e as Error).message}`);
+    }
+  };
+
+  // РУЧНИК в шапке: купить/продать выбранное число лотов без запуска анализа.
+  // Отличия от «Исполнить» на вердикте: стоп-лосс НЕ ставится (нет совета),
+  // повторная покупка разрешена (осознанное усреднение), продажа — частичная.
+  const quickTrade = async (act: 'BUY' | 'SELL') => {
+    const n = Math.max(1, quickLots || 1);
+    if (!window.confirm(
+      act === 'BUY'
+        ? `Купить ${n} лот(ов) ${ticker} по текущей цене БЕЗ разбора моделью?\n\nСтоп-лосс автоматически НЕ поставится. Если бумага уже в портфеле — это усреднение (докупка).`
+        : `Продать ${n} лот(ов) ${ticker} по рынку?\n\nЕсли на счёте меньше ${n} лот(ов) — продастся сколько есть; всю позицию можно продать кнопкой «Продать всё».`)) return;
+    setQuickMsg(`отправляю ${act === 'BUY' ? 'покупку' : 'продажу'} ${n} лот(ов) ${ticker}…`);
+    try {
+      const r = await api.post<{ orders: { type: string; error?: string; status?: string }[] }>(
+        '/api/agent/execute', { ticker, action: act, lots: n });
+      const err = r.orders.find((o) => o.error);
+      setQuickMsg(err ? `⚠ ${err.error}` :
+        `✓ ${act === 'BUY' ? 'Куплено' : 'Продано'} ${n} лот(ов) ${ticker} — ордер отправлен`);
+      setTimeout(loadPortfolio, 1000);
+      setTimeout(loadAgent, 1000);
+    } catch (e) {
+      setQuickMsg(`⚠ ${(e as Error).message}`);
+    }
+  };
+
+  // Продать ВСЮ позицию выбранной бумаги (сколько есть на счёте)
+  const quickSellAll = async () => {
+    if (!window.confirm(`Продать ВСЮ позицию ${ticker} по рынку (сколько есть на счёте)?`)) return;
+    setQuickMsg(`отправляю продажу всей позиции ${ticker}…`);
+    try {
+      const r = await api.post<{ orders: { type: string; error?: string; status?: string }[] }>(
+        '/api/agent/execute', { ticker, action: 'SELL' });
+      const err = r.orders.find((o) => o.error);
+      setQuickMsg(err ? `⚠ ${err.error}` : `✓ Позиция ${ticker} продана — ордер отправлен`);
+      setTimeout(loadPortfolio, 1000);
+    } catch (e) {
+      setQuickMsg(`⚠ ${(e as Error).message}`);
     }
   };
 
@@ -577,20 +646,51 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* ===== 1. Полоса бумаги: классы активов + чипы-тикеры ===== */}
+      {/* ===== 1. Полоса бумаги: классы активов + чипы-тикеры (весь справочник биржи) ===== */}
       <div className="panel ticker-bar">
         <div className="ticker-chips">
-          {Object.keys(CLASSES).map((c) => (
+          {(allInstr ? Object.keys(allInstr) : Object.keys(CLASSES)).map((c) => (
             <button key={c} className={c === assetClass ? 'chip active' : 'chip'}
                     title={`Показать список бумаг класса «${c}»`}
-                    onClick={() => setAssetClass(c)}>{c}</button>
+                    onClick={() => { setAssetClass(c); setChipFilter(''); }}>{c}</button>
           ))}
-          <span style={{ width: 12 }} />
-          {CLASSES[assetClass].map((t) => (
-            <button key={t} className={t === ticker ? 'chip active class-chip' : 'chip class-chip'}
-                    title={`${t} — ${TICKER_NAMES[t] ?? 'бумага с биржи'}. Нажми, чтобы открыть: цена, свечи, новости, история 3 года и вердикт модели`}
-                    onClick={() => setTicker(t)}>{t}</button>
-          ))}
+        </div>
+        <div className="row" style={{ marginTop: 6 }}>
+          <input
+            style={{ maxWidth: 320 }}
+            placeholder="Фильтр по тикеру или названию (напр. «лукойл» или «золото»)"
+            value={chipFilter}
+            onChange={(e) => setChipFilter(e.target.value)}
+          />
+          <span className="muted" style={{ fontSize: 12 }}>
+            {(() => {
+              const src = allInstr?.[assetClass];
+              const fl = chipFilter.trim().toLowerCase();
+              const list = !src ? CLASSES[assetClass]
+                : fl ? src.filter((i) => (i.ticker + ' ' + i.name).toLowerCase().includes(fl)) : src;
+              const total = src ? src.length : CLASSES[assetClass].length;
+              return `${list.length} из ${total} бумаг класса «${assetClass}»`;
+            })()}
+          </span>
+        </div>
+        <div className="ticker-chips" style={{ marginTop: 6 }}>
+          {(() => {
+            const src = allInstr?.[assetClass];
+            const fl = chipFilter.trim().toLowerCase();
+            const list: (string | InstrItem)[] = !src ? CLASSES[assetClass]
+              : fl ? src.filter((i) => (i.ticker + ' ' + i.name).toLowerCase().includes(fl)) : src;
+            return list.map((it) => {
+              const t = typeof it === 'string' ? it : it.ticker;
+              const nm = typeof it === 'string'
+                ? (TICKER_NAMES[t] ?? allInstr?.[assetClass]?.find((x) => x.ticker === t)?.name ?? 'бумага с биржи')
+                : it.name;
+              return (
+                <button key={t} className={t === ticker ? 'chip active class-chip' : 'chip class-chip'}
+                        title={`${t} — ${nm}. Нажми, чтобы открыть: цена, свечи, новости, история 3 года и вердикт модели`}
+                        onClick={() => setTicker(t)}>{t}</button>
+              );
+            });
+          })()}
         </div>
         <div className="row" style={{ marginTop: 10 }}>
           <input
@@ -605,6 +705,59 @@ export default function Dashboard() {
             ? <span className="badge demo">DEMO · токен не задан</span>
             : <span className="badge ok">реальные данные</span>)}
         </div>
+        {tickerName && (
+          <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+            <b>{ticker}</b> — {tickerName}
+          </p>
+        )}
+        {/* ===== РУЧНИК: купить/продать выбранное число лотов без анализа ===== */}
+        {(() => {
+          const info = allInstr ? Object.values(allInstr).flat()
+            .find((i) => i.ticker?.toUpperCase() === ticker.toUpperCase()) : null;
+          const held = portfolio?.positions
+            .find((p) => p.ticker.toUpperCase() === ticker.toUpperCase());
+          const lotCost = last && info ? last.close * info.lot : null;
+          return (
+            <div style={{ marginTop: 8, padding: '8px 10px', border: '1px solid var(--border, #ddd)', borderRadius: 8 }}>
+              <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  <b>✋ Ручник</b> — сделка без разбора моделью:
+                  {info && <> 1 лот = {info.lot} шт{lotCost ? <> ≈ {new Intl.NumberFormat('ru-RU').format(Math.round(lotCost * 100) / 100)} ₽</> : null}</>}
+                  {held && <> · в портфеле {held.lots} лот(ов)</>}
+                </span>
+              </div>
+              <div className="row" style={{ marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="muted" style={{ fontSize: 13 }}>Лотов:</span>
+                <input type="number" min={1} max={100000}
+                       style={{ width: 90 }}
+                       value={quickLots}
+                       title="Сколько лотов купить или продать. 1 лот — минимальная единица сделки; у разных бумаг в лоте разное число штук (см. «1 лот = N шт» выше)."
+                       onChange={(e) => setQuickLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
+                <button className="primary"
+                        onClick={() => quickTrade('BUY')}
+                        title={`Купить ${quickLots} лот(ов) ${ticker} лимитной заявкой по текущей цене. Без стоп-лосса! Повторная покупка = усреднение позиции.`}>
+                  ▲ Купить {quickLots} лот(ов)
+                </button>
+                <button className="secondary"
+                        onClick={() => quickTrade('SELL')}
+                        title={`Продать ${quickLots} лот(ов) ${ticker} по рынку. Если на счёте меньше — заявка не пройдёт; для продажи всей позиции есть «Продать всё».`}>
+                  ▼ Продать {quickLots} лот(ов)
+                </button>
+                {held && Number(held.lots) > 0 && (
+                  <button className="secondary"
+                          onClick={quickSellAll}
+                          title={`Продать ВСЮ позицию ${ticker} (${held.lots} лот(ов)) по рынку — то же, что «Продать» на вердикте модели.`}>
+                    ✖ Продать всё ({held.lots})
+                  </button>
+                )}
+                <span className="muted" style={{ fontSize: 12 }}>
+                  требует галочки «Разрешить реальные ордера» в Настройках (кроме DEMO)
+                </span>
+              </div>
+              {quickMsg && <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>{quickMsg}</p>}
+            </div>
+          );
+        })()}
         <p className="muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
           <b>Тикер</b> — короткое «имя» бумаги на бирже: SBER — Сбербанк, LKOH —
           Лукойл, GAZP — Газпром, HYDR — РусГидро. Кнопки выше — готовый список
@@ -1158,16 +1311,23 @@ export default function Dashboard() {
                   </ul>
                 )}
                 {decision.risk_ok && action !== '' && action !== 'HOLD' && (
-                  <div className="row" style={{ marginTop: 12 }}>
+                  <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+                    {action === 'BUY' && (
+                      <input type="number" min={1} max={100000}
+                             style={{ width: 90 }}
+                             value={manualLots}
+                             title="Сколько лотов купить. 1 лот — минимальная единица сделки (у разных бумаг в лоте разное число акций, см. «лот» в разборе). Больше, чем хватает свободных денег, купить не дадут."
+                             onChange={(e) => setManualLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
+                    )}
                     <button className="primary"
-                            onClick={() => executeAdvice(ticker, action)}
+                            onClick={() => executeAdvice(ticker, action, action === 'BUY' ? manualLots : undefined)}
                             title={action === 'BUY'
-                              ? `Отправить на биржу реальный ордер: купить 1 лот ${ticker} по рынку + стоп-лосс из совета. Спросит подтверждение.`
+                              ? `Отправить на биржу реальный ордер: купить ${manualLots} лот(ов) ${ticker} лимитной заявкой по рынку + стоп-лосс из совета. Спросит подтверждение.`
                               : `Отправить на биржу реальный ордер: продать всю позицию ${ticker} по рынку. Спросит подтверждение.`}>
-                      {action === 'BUY' ? `✓ Купить 1 лот ${ticker}` : `✓ Продать ${ticker}`}
+                      {action === 'BUY' ? `✓ Купить ${manualLots} лот(ов) ${ticker}` : `✓ Продать ${ticker}`}
                     </button>
                     <span className="muted" style={{ fontSize: 12 }}>
-                      реальный ордер: 1 лот по рынку + стоп из совета — то же, что кнопка
+                      реальный ордер: {action === 'BUY' ? `${manualLots} лот(ов) лимитной заявкой` : 'вся позиция по рынку'} + стоп из совета — то же, что кнопка
                       «Исполнить» во вкладке «Автопилот»
                     </span>
                   </div>

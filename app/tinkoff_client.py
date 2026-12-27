@@ -202,6 +202,9 @@ class TinkoffClient:
         self.last_tracking_id: str | None = None  # x-tracking-id из последнего ответа
         # Кэш инструментов: тикер -> {figi, name, lot, ...} (FindInstrument не бесплатен)
         self._instruments: dict[str, dict] = {}
+        # Кэш полного справочника биржи по классам (Shares/Futures/... — тяжёлые
+        # запросы, грузим один раз за жизнь процесса)
+        self._all_instruments: dict[str, list[dict]] | None = None
         # Дефолтный счёт: accountId в PostOrder обязателен — резолвим один раз
         self._default_account: str | None = None
         # Токен в логи НЕ печатаем
@@ -480,6 +483,55 @@ class TinkoffClient:
                  "figi": i.get("figi"), "uid": i.get("uid"),
                  "instrument_type": i.get("instrumentType"), "lot": i.get("lot")}
                 for i in data.get("instruments", [])][:limit]
+
+    def get_all_instruments(self) -> dict[str, list[dict]]:
+        """ВЕСЬ торгуемый справочник биржи по классам активов.
+
+        Классы как в терминале: Акции (Shares), Фьючерсы (Futures),
+        Валюты (Currencies), Индексы (Indices) — InstrumentsService.
+        Ответ большой (сотни бумаг), поэтому кэшируется на жизнь процесса.
+        Возвращает: {«Акции»: [{ticker, name, figi, uid, lot, class_code,
+        instrument_type, currency}...], ...} — имена как есть с биржи,
+        чтобы фронт показывал описание под каждой бумагой.
+        """
+        if self._all_instruments is not None:
+            return self._all_instruments
+        classes = [
+            ("Акции", "InstrumentsService/Shares"),
+            ("Фьючерсы", "InstrumentsService/Futures"),
+            ("Валюты", "InstrumentsService/Currencies"),
+            ("Индексы", "InstrumentsService/Indices"),
+        ]
+        out: dict[str, list[dict]] = {}
+        if self.demo:
+            # DEMO-справочник маленький: раскладываем всё в «Акции»
+            out["Акции"] = [{"ticker": t, "name": i["name"], "figi": _demo_figi(t),
+                             "uid": "", "lot": i["lot"], "class_code": "DEMO",
+                             "instrument_type": "share", "currency": "rub"}
+                            for t, i in sorted(DEMO_INSTRUMENTS.items())]
+            for label, _ in classes[1:]:
+                out[label] = []
+            self._all_instruments = out
+            return out
+        for label, method in classes:
+            data = self._request(method, {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
+            items = []
+            for ins in data.get("instruments", []):
+                items.append({
+                    "ticker": ins.get("ticker", ""),
+                    "name": ins.get("name", ""),
+                    "figi": ins.get("figi", ""),
+                    "uid": ins.get("uid", ""),
+                    "lot": int(ins.get("lot", 1) or 1),
+                    "class_code": ins.get("classCode", ""),
+                    "instrument_type": ins.get("instrumentType", ""),
+                    "currency": ins.get("currency", ""),
+                })
+            # ликвидные и «основные» листинги наверху, внутри — по алфавиту
+            items.sort(key=lambda x: x["ticker"].upper())
+            out[label] = items
+        self._all_instruments = out
+        return out
 
     def get_portfolio(self, broker_account_id: str | None = None) -> dict:
         """Портфель: позиции + свободные деньги (OperationsService/GetPortfolio).

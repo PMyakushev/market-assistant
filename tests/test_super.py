@@ -1226,3 +1226,59 @@ def test_swing_accuracy_endpoint_and_record(monkeypatch):
     n = conn.execute("SELECT COUNT(*) FROM swing_journal WHERE ticker='ZZZ'").fetchone()[0]
     conn.close()
     assert n >= 1
+
+
+def test_instruments_all_endpoint_smoke(monkeypatch):
+    """Эндпоинт /api/instruments/all в DEMO: полный справочник по классам."""
+    from app import main as m
+    monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
+    # кэш полного справочника мог остаться от прошлого теста — сбрасываем
+    c = m._client()
+    c._all_instruments = None
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.get("/api/instruments/all")
+    assert r.status_code == 200
+    data = r.json()
+    assert set(data.keys()) == {"Акции", "Фьючерсы", "Валюты", "Индексы"}
+    sber = next(i for i in data["Акции"] if i["ticker"] == "SBER")
+    assert sber["name"] == "Сбербанк" and sber["lot"] == 10
+    # повторный вызов берёт кэш — тот же контент без запросов
+    assert m._client().get_all_instruments() == data
+
+
+def test_execute_manual_lots(monkeypatch):
+    """Ручник в /api/agent/execute: покупаем столько лотов, сколько ввели."""
+    from app import main as m
+    from app.tinkoff_client import TinkoffClient
+    monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
+
+    # _client() создаёт НОВЫЙ экземпляр на каждый вызов — патчим класс
+    calls: list[tuple] = []
+    monkeypatch.setattr(TinkoffClient, "post_limit_order",
+                        lambda self, figi, lots, d, price:
+                        calls.append(("L", lots)) or {"orderId": "o1"})
+    monkeypatch.setattr(TinkoffClient, "post_stop_order",
+                        lambda self, figi, lots, stop: {"orderId": "o2"})
+    monkeypatch.setattr(TinkoffClient, "get_trading_status",
+                        lambda self, figi: {"demo": True})
+    pf = {"positions": [], "available_cash_rub": 100000.0}
+    monkeypatch.setattr(TinkoffClient, "get_portfolio", lambda self: pf)
+    # DEMO-справочник: SBER, лот 10; цену мокаем — 280 ₽ → лот ≈ 2 800 ₽
+    monkeypatch.setattr(m, "_last_price_fallback", lambda client, t, f: 280.0)
+
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.post("/api/agent/execute",
+                    json={"ticker": "SBER", "action": "BUY", "lots": 3})
+    assert r.status_code == 200
+    # куплено ровно 3 лота (ручник перекрывает авторасчёт по деньгам/риску)
+    assert calls == [("L", 3)]
+    # lots < 1 отклоняется валидацией
+    r2 = client.post("/api/agent/execute",
+                     json={"ticker": "SBER", "action": "BUY", "lots": 0})
+    assert r2.status_code == 400
+    # денег хватает только на 35 лотов (100 000 / 2 800) — запрос 40 отклоняется
+    r3 = client.post("/api/agent/execute",
+                     json={"ticker": "SBER", "action": "BUY", "lots": 40})
+    assert r3.status_code == 400 and "максимум 35" in r3.json()["detail"]

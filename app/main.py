@@ -568,6 +568,20 @@ def search(q: str, limit: int = 20) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/instruments/all")
+def instruments_all() -> dict:
+    """ПОЛНЫЙ справочник торгуемых бумаг биржи по классам активов.
+
+    Для чипов в шапке: все акции, фьючерсы, валюты и индексы (не только
+    готовый короткий список) с названиями-описаниями с биржи. Тяжёлый
+    справочник тянется с T-Invest один раз и кэшируется в клиенте.
+    """
+    try:
+        return _client().get_all_instruments()
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 # Кандидаты подборки: ватчлист из .env + ликвидный голубой список
 CANDIDATE_UNIVERSE = (
     "MGNT,MOEX,PHOR,ALRS,CHMF,SNGS,SIBN,PLZL,IRAO,HYDR,FEES,TRNFP,SMLT,BSPB,VTBR,CNYRUB_TOM,GLDRUB_TOM,TMON,LQDT,TGLD"
@@ -963,20 +977,26 @@ def agent_auto(body: AgentAutoIn) -> dict:
 class AgentExecuteIn(BaseModel):
     ticker: str
     action: str   # BUY | SELL
+    lots: int | None = None   # ручник: сколько лотов купить/продать (по умолчанию — авторасчёт)
 
 
 @app.post("/api/agent/execute")
 def agent_execute(body: AgentExecuteIn) -> dict:
-    """Кнопка «Исполнить» на карточке совета (полуавтомат).
+    """Кнопка «Исполнить» на карточке совета (полуавтомат) + ручник из кабины.
 
-    BUY: лимитный ордер на 1 лот по текущей цене + стоп из совета (если задан).
-    SELL: рыночная продажа всей позиции по тикеру.
+    BUY: лимитный ордер + стоп из совета (если задан). Без lots — размер
+    позиции считает агент (деньги/риск). С lots — покупаем ровно столько
+    лотов, сколько ввёл пользователь (потолок — свободные деньги).
+    SELL: без lots — рыночная продажа всей позиции; с lots — продажа
+    указанного числа лотов (не больше, чем есть на счёте).
     """
     ticker = body.ticker.upper().strip()
     action = body.action.upper().strip()
     if action not in ("BUY", "SELL"):
         raise HTTPException(400, "action должен быть BUY или SELL")
-    return _execute_advice(ticker, action, source="manual")
+    if body.lots is not None and (body.lots < 1 or body.lots > 100000):
+        raise HTTPException(400, "lots должен быть от 1 до 100000")
+    return _execute_advice(ticker, action, source="manual", lots=body.lots)
 
 
 FEE_PCT = 0.003   # оценочная комиссия Т-Инвестиций 0.3% (уточняется в тарифе)
@@ -1120,7 +1140,7 @@ def agent_journal_review() -> dict:
 
 
 def _execute_advice(ticker: str, action: str, advice: dict | None = None,
-                    source: str = "manual") -> dict:
+                    source: str = "manual", lots: int | None = None) -> dict:
     """Исполнение совета: ордер + стоп + запись сделки в журнал agent_trades."""
     client = _client()
     inst = client.get_instrument_by_ticker(ticker)
@@ -1129,16 +1149,19 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
     if not figi:
         raise HTTPException(404, f"Инструмент {ticker} не найден")
     reason = str((advice or {}).get("reason", ""))[:200]
+    manual_lots = int(lots) if lots else 0   # ручник: пользователь сам ввёл размер
     out: dict = {"ticker": ticker, "action": action, "orders": []}
     if action == "BUY":
         # случайный повторный клик «Исполнить» удваивает позицию молча —
-        # докупать бумагу, которая уже в портфеле, запрещаем явно
+        # в авторежиме докупать бумагу, которая уже в портфеле, запрещаем явно.
+        # РУЧНИК (пользователь ввёл число лотов) — исключение: осознанное
+        # усреднение разрешаем, подтверждающий диалог это проговаривает.
         pf_now = client.get_portfolio()
         dup = next((p for p in pf_now.get("positions", []) if p.get("ticker") == ticker), None)
-        if dup is not None:
+        if dup is not None and not manual_lots:
             raise HTTPException(400, f"{ticker} уже в портфеле ({dup.get('lots')} лот(ов)). "
                                      f"Повторная покупка заблокирована — усреднение делайте осознанно "
-                                     f"через приложение Т-Банка.")
+                                     f"через ручник (введите число лотов) или приложение Т-Банка.")
         price = _last_price_fallback(client, ticker, figi) or 0.0
         if price <= 0:
             raise HTTPException(502, f"Не удалось получить цену {ticker}")
@@ -1175,7 +1198,18 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
             stop_f = float(stop) if stop else 0.0
         except (TypeError, ValueError):
             stop_f = 0.0
-        if 0 < stop_f < price:
+        if manual_lots > 0:
+            # РУЧНИК: размер позиции выбрал пользователь — авторасчёт по риску
+            # не применяем (его осознанное решение), но потолок по деньгам
+            # остаётся: больше, чем хватает свободных денег, не отправим
+            if manual_lots > lots_cash:
+                raise HTTPException(
+                    400, f"Не хватает денег на {manual_lots} лот(ов) {ticker} "
+                         f"(1 лот ≈ {round(price * lot, 2)} ₽, свободно "
+                         f"{round(cash, 2)} ₽ — влезает максимум {lots_cash}). "
+                         f"Заявка не отправлена.")
+            lots = manual_lots
+        elif 0 < stop_f < price:
             risk_per_lot = (price - stop_f) * lot
             if risk_per_lot > 0:
                 lots_risk = max(1, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
@@ -1199,7 +1233,9 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
         pos = next((p for p in pf.get("positions", []) if p.get("ticker") == ticker), None)
         if not pos or int(pos.get("lots") or 0) <= 0:
             raise HTTPException(400, f"Позиции {ticker} на счёте нет — продавать нечего")
-        lots = int(pos["lots"])
+        pos_lots = int(pos["lots"])
+        # РУЧНИК: можно продать часть позиции — но не больше, чем есть на счёте
+        lots = min(int(lots), pos_lots) if lots else pos_lots
         order = client.post_market_order(figi, lots, "Sell")
         # PnL продажи: цена рынка против средней цены покупки из портфеля
         avg = float(pos.get("average_price") or 0.0)
