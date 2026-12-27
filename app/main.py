@@ -1373,7 +1373,7 @@ def news_direction_summary(name: str, hours: int = 24) -> dict:
     name = name.strip()
     digest = (econ_digest(hours=hours) if normalize_direction(name) == "econ"
               else direction_digest(name, hours=hours))
-    if not digest["items"]:
+    if not digest.get('items',''):
         return {"summary": "За окно времени новостей по направлению не найдено.",
                 "count": 0, "direction": digest.get("direction", name)}
     system = (
@@ -1392,7 +1392,7 @@ def news_direction_summary(name: str, hours: int = 24) -> dict:
             summary = "Модель не вернула текст обзора — см. сырые выжимки."
     except LLMError as exc:
         raise HTTPException(502, str(exc))
-    return {"summary": summary, "count": digest["count"], "tone": digest["tone"],
+    return {"summary": summary, "count": digest.get('count',''), "tone": digest.get('tone',''),
             "direction": digest.get("direction", name)}
 
 
@@ -1400,7 +1400,7 @@ def news_direction_summary(name: str, hours: int = 24) -> dict:
 def news_econ_summary(hours: int = 24) -> dict:
     """LLM-обзор выжимки экономических новостей (сухой нарратив, JSON)."""
     digest = econ_digest(hours=hours)
-    if not digest["items"]:
+    if not digest.get('items',''):
         return {"summary": "За окно времени экономических новостей не найдено.",
                 "count": 0}
     system = (
@@ -1419,8 +1419,8 @@ def news_econ_summary(hours: int = 24) -> dict:
             summary = "Модель не вернула текст обзора — см. сырые выжимки."
     except LLMError as exc:
         raise HTTPException(502, str(exc))
-    return {"summary": summary, "count": digest["count"], "tone": digest["tone"],
-            "themes": digest["themes"]}
+    return {"summary": summary, "count": digest.get('count',''), "tone": digest.get('tone',''),
+            "themes": digest.get('themes','')}
 
 
 @app.get("/api/news/{ticker}")

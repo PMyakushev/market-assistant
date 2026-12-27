@@ -526,8 +526,8 @@ def econ_digest(feeds: list[tuple[str, str]] | None = None,
 
 def econ_summary_prompt(digest: dict) -> str:
     """Собирает компактный текст выжимки для LLM-нарратива (экономический обзор)."""
-    lines = [f"Экономические новости за {digest.get('hours', 24)} ч (тон: {digest['tone']:+d}):"]
-    for it in digest["items"][:25]:
+    lines = [f"Экономические новости за {digest.get('hours', 24)} ч (тон: {digest.get('tone',''):+d}):"]
+    for it in digest.get('items','')[:25]:
         local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
         lines.append(f"[{local:%d.%m %H:%M} {it['source']} | {it['theme']}] {it['title']}")
     return "\n".join(lines)
@@ -652,8 +652,8 @@ def direction_digest(direction: str, feeds: list[tuple[str, str]] | None = None,
 def direction_summary_prompt(digest: dict) -> str:
     """Промпт LLM-обзора по выбранному направлению."""
     lines = [f"Направление: {digest.get('direction', 'Макроэкономика')}. Новости за {digest.get('hours', 24)} ч "
-             f"(тон: {digest['tone']:+d}):"]
-    for it in digest["items"][:25]:
+             f"(тон: {digest.get('tone',''):+d}):"]
+    for it in digest.get('items','')[:25]:
         local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
         lines.append(f"[{local:%d.%m %H:%M} {it['source']}] {it['title']}")
     return "\n".join(lines)
