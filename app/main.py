@@ -1382,7 +1382,7 @@ def news_direction_summary(name: str, hours: int = 24) -> dict:
         "какие факторы сейчас главные и как они обычно влияют на этот актив/сектор. "
         "Без советов покупать/продавать. 5-8 предложений по-русски."
     )
-    user = direction_summary_prompt(digest)
+    digest.setdefault('direction', name); user = direction_summary_prompt(digest)
     try:
         raw = chat(system, user)
         from .llm_client import extract_json
