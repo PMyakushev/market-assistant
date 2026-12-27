@@ -200,7 +200,7 @@ def extract_json(text: str) -> dict[str, Any]:
     start = text.find("{")
     end = text.rfind("}")
     if start == -1 or end == -1 or end <= start:
-        raise LLMError(f"В ответе модели не найден JSON: {text[:300]}")
+        raise LLMError(f"{text[:300]}")
     raw = text[start:end + 1]
     try:
         return json.loads(raw)
