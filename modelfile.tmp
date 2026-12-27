@@ -1,5 +1,0 @@
-from qwen2.5-coder:14b
-parameter num_ctx 32768
-parameter num_predict 4096
-parameter repeat_penalty 1.15
-parameter temperature 0.2

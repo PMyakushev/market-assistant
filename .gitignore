@@ -13,3 +13,5 @@ __pycache__/
 data/*.db
 .aider*
 !.aider.conf.yml
+*.log
+*.tmp
