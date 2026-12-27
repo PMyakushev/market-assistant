@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Assistant — супер-инструкция: как всё работает и что делать</title>
+<style>
+  :root{
+    --bg:#0d1117;--card:#161b22;--card2:#1c2129;--border:#2d333b;
+    --text:#e6edf3;--muted:#9198a1;--accent:#4c8dff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;
+    --mono:"Cascadia Code",Consolas,"JetBrains Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px}
+  h1{font-size:34px;line-height:1.2;margin:8px 0 4px}
+  h2{font-size:24px;margin:48px 0 12px;padding-top:18px;border-top:1px solid var(--border)}
+  h3{font-size:18px;margin:24px 0 8px;color:var(--accent)}
+  .sub{color:var(--muted);font-size:15px}
+  .badge{display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:3px 12px;font-size:13px;color:var(--muted);margin-right:6px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .step{display:flex;gap:14px;margin:14px 0}
+  .step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+  code{font-family:var(--mono);font-size:13.5px;background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+  pre{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.5}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th{background:var(--card2);text-align:left;padding:8px 10px;border:1px solid var(--border)}
+  td{padding:8px 10px;border:1px solid var(--border);vertical-align:top}
+  .ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+  .toc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 22px;margin:20px 0}
+  .toc a{color:var(--accent);text-decoration:none;display:block;padding:3px 0}
+  .toc a:hover{text-decoration:underline}
+  .arrow{color:var(--accent);font-weight:700}
+  .kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;background:var(--card2);padding:1px 7px;font-size:13px;font-family:var(--mono)}
+  .callout{border-left:4px solid var(--accent);background:var(--card2);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0}
+  .callout.red{border-left-color:var(--bad)}
+  .callout.green{border-left-color:var(--ok)}
+  .scheme{font-family:var(--mono);font-size:12.5px;line-height:1.7;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto;white-space:pre}
+</style>
+<!--PRINT-A4-->
+<style>
+/* === Печать A4 (авто-инъекция 26.12.2026) === */
+@page { size: A4 portrait; margin: 12mm 10mm; }
+@media print {
+  html, body {
+    background: #fff !important; color: #111 !important;
+    font-size: 10.5pt !important; line-height: 1.35 !important;
+    min-height: 0 !important; display: block !important; flex: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* тёмные темы -> чёрный текст на белом */
+  * {
+    color: #111 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* цвет оставляем смыслу (плюс/минус, статусы) */
+  .buy, .sell, .ok, .badge, .error, .green, .red, .up, .down, .warn,
+  [style*="color:#22c55e"], [style*="color:#ef4444"] {
+    color: inherit !important;
+  }
+  .buy, .up, .green { color: #0a7d33 !important; }
+  .sell, .down, .red, .error { color: #b3261e !important; }
+  /* кнопки/панели интерфейса на бумаге не нужны */
+  .__printbtn, button, nav, .no-print { display: none !important; }
+  /* таблицы компактно и не рвутся посреди строки */
+  table { font-size: 8.5pt !important; border-collapse: collapse !important; }
+  th, td { border: 0.5pt solid #999 !important; padding: 2pt 4pt !important; }
+  thead { display: table-header-group; }
+  tr, li, .card, .panel, .tile, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; font-size: inherit; }
+  h1 { font-size: 20pt !important; }
+  h2 { font-size: 15pt !important; }
+  h3 { font-size: 12.5pt !important; }
+  pre, code, blockquote { white-space: pre-wrap !important; word-break: break-word; }
+  a { text-decoration: none; color: #111 !important; }
+  img, svg, canvas { max-width: 100% !important; height: auto !important; }
+  /* флекс-сетка -> одна колонка */
+  .grid, .row, .score-grid { display: block !important; }
+  .grid > *, .row > *, .score-grid > * { margin: 4pt 0 !important; }
+}
+.__printbtn {
+  position: fixed; top: 10px; right: 10px; z-index: 99999;
+}
+.__printbtn button {
+  background: #005bff; color: #fff; border: none; border-radius: 8px;
+  padding: 10px 18px; font: 600 14px "Segoe UI", Arial, sans-serif;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.__printbtn button:hover { background: #0048c8; }
+</style></head>
+<body><div class="__printbtn no-print"><button onclick="window.print()" title="Печать A4">🖨 Печать (A4)</button></div><div class="wrap">
+
+<div style="margin-bottom:8px">
+  <span class="badge">версия супер-проекта · 26.12.2026</span>
+  <span class="badge">InvestAPI v2</span>
+  <span class="badge">тесты 54/54 ✅</span>
+</div>
+<h1>🚀 Market Assistant — как всё работает</h1>
+<p class="sub">Биржевой советник: T-Инвестиции + тех-анализ + локальная LLM. Система <b>советует</b>, решение — за вами. Реальные заявки заблокированы в коде.</p>
+
+<div class="toc">
+  <b>Содержание</b>
+  <a href="#s1">1. Что это за система (архитектура за 2 минуты)</a>
+  <a href="#s2">2. Как получить токен Тинькова — пошагово</a>
+  <a href="#s3">3. Как запустить</a>
+  <a href="#s4">4. Как работать каждый день (сценарий на 10 минут)</a>
+  <a href="#s5">5. Что умеет: стратегии, Калман, скоринг, бэктест</a>
+  <a href="#s6">6. Как LLM даёт ревью и кто её проверяет</a>
+  <a href="#s7">7. Безопасность: что можно, что нельзя</a>
+  <a href="#s8">8. Если что-то не работает (FAQ)</a>
+  <a href="#s9">9. Что делать дальше (план развития)</a>
+</div>
+
+<h2 id="s1">1. Что это за система</h2>
+<p>Market Assistant — локальное приложение, которое <b>анализирует биржу и подсказывает</b>, что делать с вашими бумагами. Оно не торгует само — только даёт рекомендации, которые проходят через строгий риск-фильтр.</p>
+<div class="scheme">Данные Мосбиржи (T-Инвестиции API)
+   <span class="arrow">→</span> клиент API (tinkoff_client.py; нет токена — демо-синтетика; сбой — MOEX-fallback)
+   <span class="arrow">→</span> база SQLite (свечи, новости, журнал решений)
+   <span class="arrow">→</span> тех-анализ: Калман, Боллинджер, RSI, волатильность, 5 стратегий → общий голос
+   <span class="arrow">→</span> локальная LLM (Ollama, qwen-coder-32k на RTX 5060 Ti) — ревью «купить/продать/ждать»
+   <span class="arrow">→</span> <b>жёсткий риск-фильтр</b> (проверка стопа, лимитов, уверенности)
+   <span class="arrow">→</span> веб-интерфейс (вкладки: Дашборд, Новости, Настройки)</div>
+<div class="callout green"><b>Ключевой принцип (взят у проекта-победителя NeuroInvest):</b> «система подсказывает — решает человек». Каждое ревью пишется в журнал, чтобы потом сверять «прогноз → факт» и видеть, насколько советам можно доверять.</div>
+
+<h2 id="s2">2. Как получить токен Тинькова — пошагово (с ПК, через браузер)</h2>
+<p>Токен — это «ключ доступа» к данным вашего брокерского счёта через API. Приложение на телефоне <b>не нужно</b> — всё делается в личном кабинете на сайте.</p>
+
+<div class="step"><div class="n">1</div><div>
+  <b>Откройте в браузере страницу настроек:</b> <code>https://www.tinkoff.ru/invest/settings/</code><br>
+  <span class="sub">(это официальный путь из документации API; если попросит — войдите в личный кабинет)</span>
+</div></div>
+<div class="step"><div class="n">2</div><div>
+  <b>Проверьте пункт «Подтверждение сделок кодом»</b> — для работы через API он должен быть <b>отключён</b>. (Сделки выше 6 млн ₽ всё равно требуют подтверждения — через API не пройдут, но нам это не важно: заявок мы не шлём.)
+</div></div>
+<div class="step"><div class="n">3</div><div>
+  <b>Выпустите токен для биржи (read-only / «только чтение»)</b> — он даст котировки, портфель, историю. Это главный рабочий токен.<br>
+  <span class="warn">Full-access не нужен</span> — заявки приложение не отправляет.
+</div></div>
+<div class="step"><div class="n">4</div><div>
+  <b>(по желанию) Выпустите второй токен — Sandbox</b> — виртуальный счёт на реальных данных для тестов. Система может попросить подтвердить вход ещё раз — это нормально, так и задумано.
+</div></div>
+<div class="step"><div class="n">5</div><div>
+  <b>Скопируйте токен сразу</b> — он показывается <b>только один раз</b> (длинная строка вида <code>t.xxxxxxxxxxxxxxxx…</code>). Позже посмотреть его не получится — но можно выпустить сколько угодно новых.
+</div></div>
+<div class="step"><div class="n">6</div><div>
+  <b>Вставьте в Market Assistant:</b> откройте приложение → вкладка <b>«Настройки»</b> → поле «Токен T-Invest» → вставьте → «Сохранить». Всё, приложение перешло с демо-данных на реальные котировки Мосбиржи.
+</div></div>
+
+<div class="callout"><b>Полезно знать:</b> токен живёт <b>3 месяца с последнего использования</b> (ошибка 40003 = срок вышел — выпустите новый). Отозвать выпущенные токены можно на <code>id.tinkoff.ru/account</code>.</div>
+
+<div class="callout"><b>Проверка:</b> там же в «Настройках» нажмите кнопку <b>«Проверить T-Invest»</b>. Должно ответить: <code>SBER — Сбербанк</code>. Кнопка «Проверить Ollama» покажет список загруженных моделей.</div>
+<div class="callout red"><b>Безопасность:</b> токен хранится только в файле <code>.env</code> рядом с приложением и никуда не отправляется. Если токен «утёк» (например, попал в скриншот) — выпустите новый в приложении, старый станет недействительным.</div>
+
+<h2 id="s3">3. Как запустить</h2>
+<div class="card">
+<h3>Обычный запуск (Windows)</h3>
+<p>Двойной клик по <span class="kbd">ЗАПУСК.bat</span> — он сам поставит всё, чего не хватает, и откроет браузер с приложением. Если не запустилось — см. раздел 8.</p>
+<h3>Запуск «с включённым утром»</h3>
+<p>Двойной клик по <span class="kbd">АГЕНТ_В_АВТОЗАГРУЗКУ.bat</span> — один раз. После этого приложение стартует вместе с компьютером: поднимет Ollama, прогреет модель, запустит бэкенд и UI.</p>
+<h3>Адреса</h3>
+<table>
+<tr><th>Что</th><th>Адрес</th></tr>
+<tr><td>Интерфейс</td><td><code>http://localhost:5174</code></td></tr>
+<tr><td>API (для программ)</td><td><code>http://localhost:8920/api/health</code></td></tr>
+</table>
+</div>
+
+<h2 id="s4">4. Как работать каждый день — сценарий на 10 минут</h2>
+<div class="step"><div class="n">1</div><div><b>Откройте дашборд.</b> Убедитесь, что данные свежие (время последней свечи) и режим не «DEMO» (значит, токен вставлен).</div></div>
+<div class="step"><div class="n">2</div><div><b>Посмотрите ватчлист на дашборде</b> (карточки «Скоринг ватчлиста»): оценка 0–100 у каждого тикера, отсортированы от сильного к слабому. Клик по карточке — сразу график этого тикера.</div></div>
+<div class="step"><div class="n">3</div><div><b>Новости по вашему направлению</b> (вкладка «Новости»): выберите направление — макро, валюта, нефтегаз, банки, металлы, тех, ритейл, облигации — и новости перестроятся под него: тон, темы, механика влияния. Кнопка «Сухой обзор от LLM» — короткий обзор факторов.</div></div>
+<div class="step"><div class="n">4</div><div><b>История за 3 года</b> (кнопка на дашборде): сезонность по месяцам, крупные выбросы, где цена в 3-летнем коридоре. Прежде чем покупать — посмотрите, как бумага вела себя исторически в текущем месяце.</div></div>
+<div class="step"><div class="n">5</div><div><b>Выберите 1–2 тикера и запустите полный анализ</b> (кнопка «Проанализировать»): свечи + новости + голоса стратегий → LLM-ревью со стоп/тейк → проверка риск-фильтром.</div></div>
+<div class="step"><div class="n">6</div><div><b>Прочитайте аргументы.</b> Решение «купить» обязано иметь 3+ аргумента из данных — иначе фильтр его забракует. Если аргументы слабые — это нормальный повод «ждать». Каждое решение и его вердикт остаются в журнале (вкладка «Настройки»).</div></div>
+<div class="step"><div class="n">7</div><div><b>Раз в неделю — журнал качества:</b> <code>GET /api/llm/answers?bad_only=true</code> покажет забракованные фильтром советы; <code>GET /api/stats</code> — как «гипотетические сделки» смотрели бы против фактической цены. Так вы понимаете, доверять ли модели.</div></div>
+<div class="grid">
+<div class="card"><h3>🎯 5 стратегий + ансамбль</h3>
+<p>Каждая стратегия голосует «покупать/продавать/ждать» со своей уверенностью: пересечение средних, зоны RSI, полосы Боллинджера, тренд по Калману, аномальный объём. Ансамбль сводит голоса в один совет. Без LLM — мгновенно.<br><code>GET /api/strategies/SBER</code></p></div>
+<div class="card"><h3>📉 Фильтр Калмана</h3>
+<p>Сглаживает «шум» цены и выделяет тренд (взято у NeuroInvest). LLM видит сглаженный тренд, а не случайный выброс последней свечи — меньше ложных сигналов.</p></div>
+<div class="card"><h3>⭐ Скоринг 0–100</h3>
+<p>Карточка бумаги: тренд 35% + RSI 20% + моментум 20% + Боллинджер 15% + просадка 10%. Быстрый взгляд на весь ватчлист.<br><code>GET /api/score/GAZP</code></p></div>
+<div class="card"><h3>⏪ Бэктест (проверка идей)</h3>
+<p>Прогоняет стратегию по истории с честными издержками: комиссия 0.3% + проскальзывание 0.05%. Показывает alpha vs «купить и держать» и vs безрисковую ставку (LQDT), число сделок, просадку. Минимум ~35 свечей.<br><code>POST /api/backtest {"ticker":"SBER","strategy":"sma_cross"}</code></p></div>
+<div class="card"><h3>🗂 Новости по направлениям</h3>
+<p>Выбираете направление (макро/валюта/нефтегаз/банки/металлы/тех/ритейл/облигации или любой тикер) — новости, тональность и механика влияния перестраиваются под него. Сухие выжимки работают без LLM.<br><code>GET /api/news/direction/нефтегаз</code></p></div>
+<div class="card"><h3>🔍 История за 3 года</h3>
+<p>Глубокий анализ: собирает ~3 года свечей (T-Invest → MOEX), считает сезонность по месяцам (в каком месяце бумага исторически растёт/падает), дни-выбросы, коридор 3 лет. Кнопка «История за 3 года» на дашборде.<br><code>GET /api/depth/SBER</code></p></div>
+<div class="card"><h3>🗂 Журнал решений</h3>
+<p>Каждое решение, прошедшее риск-фильтр (и каждое отброшенное — с причинами), пишется в журнал (вкладка «Настройки», CSV-экспорт). По нему еженедельно сверяется «прогноз → факт».</p></div>
+</div>
+
+<h2 id="s6">6. Как LLM даёт ревью и кто её проверяет</h2>
+<div class="card">
+<p><b>Шаг 1.</b> Код собирает контекст: цена, SMA/EMA/RSI, Калман-тренд, волатильность, просадка, моментум, свежие новости с тональностью, состояние портфеля, риск-лимиты. <b>Математика считается кодом, а не моделью</b> — слабая локальная модель получает готовые числа.</p>
+<p><b>Шаг 2.</b> LLM (Ollama, локально, ничего не уходит в интернет) отвечает строго JSON: действие, аргументы, уверенность, стоп-лосс, тейк-профит.</p>
+<p><b>Шаг 3.</b> Жёсткий риск-фильтр <code>risk_manager.py</code> проверяет: уверенность ≥ минимума, стоп указан, соотношение риск/прибыль ≥ 1.5, лимит на одну бумагу ≤ 20%, дневной стоп-лосс. Не прошло — совет показывается как «забракован фильтром» с причинами.</p>
+<p><b>Шаг 4.</b> ВСЕ ответы пишутся в журнал <code>llm_answers</code> (вкладка «Настройки» → журнал / CSV-экспорт). По нему настраивается промпт — это ваша «обратная связь» для модели.</p>
+</div>
+
+<h2 id="s7">7. Безопасность: что можно, что нельзя</h2>
+<table>
+<tr><th>Можно / устроено</th><th>Нельзя / заблокировано</th></tr>
+<tr><td>Качать котировки, портфель, новости (read-only токен)</td><td><span class="bad">Отправлять заявки на реальном счёте</span> — блокируется в коде (<code>_order_guard</code>)</td></tr>
+<tr><td>Тестировать сделки в песочнице (виртуальный счёт, сам пополнится на 1 млн)</td><td>Выпускать full-access токен — не нужен</td></tr>
+<tr><td>Вносить реальные сделки в журнал вручную (для статистики)</td><td>Печатать токен в логах — запрещено в коде</td></tr>
+<tr><td>Всё локально: Ollama, SQLite, RSS</td><td>Отправлять данные в облако</td></tr>
+</table>
+
+<h2 id="s8">8. Если что-то не работает (FAQ)</h2>
+<div class="card">
+<h3>«Демо-режим» не выключается</h3>
+<p>Токен не вставлен или пустой. Проверьте вкладку «Настройки» → «Токен установлен: да». После вставки перезапустите бэкенд.</p>
+<h3>Ошибка сети / SSL при запросе к T-Invest</h3>
+<p>Нужны сертификаты НУЦ Минцифры (на Windows приходят автоматически через Windows Update). Если ошибка осталась — проверьте, что выпущен именно <b>read-only или sandbox</b> токен, а не full, и что не кончился срок действия (токены живут ограниченное время — выпустите заново).</p>
+<h3>«Ollama недоступна»</h3>
+<p>Запустите Ollama: <span class="kbd">ollama serve</span> или через <span class="kbd">АГЕНТ_АВТОЗАПУСК.bat</span>. Проверьте модель: <span class="kbd">ollama list</span> — должна быть <code>qwen-coder-32k</code> (или своя из Modelfile; если анализ медленный — <code>ollama ps</code> покажет, не ушла ли она частично на CPU).</p>
+<h3>Ошибка «Инструмент не найден»</h3>
+<p>Тикер на Мосбирже пишется по-английски: SBER, GAZP, LKOH. Индекс — IMOEX. Проверить тикер можно на сайте Т-Инвестиций.</p>
+<h3>Анализ отвечает 502</h3>
+<p>Смотрите текст ошибки: «Ollama недоступна» — запускайте Ollama; «мало свечей» — бумаги нет на бирже слишком долго, выберите другую.</p>
+<h3>Порт занят</h3>
+<p>Бэкенд: порт 8920, фронт: 5174 (в .env можно поменять API_PORT).</p>
+<h3>Бэктест пишет «мало свечей»</h3>
+<p>Нужно ≥35 свечей. Увеличьте <code>days</code> в запросе (по умолчанию 180).</p>
+</div>
+
+<h2 id="s9">9. Что делать дальше</h2>
+<div class="card">
+<ol>
+<li><b>Сегодня:</b> получить токен (раздел 2) → вставить в «Настройки» → нажать «Проверить T-Invest» → убедиться, что демо выключился.</li>
+<li><b>На этой неделе:</b> прогнать анализ по 2–3 бумагам ватчлиста; погонять бэктесты по стратегиям — посмотреть, какая лучше держалась бы на истории; начать собирать журнал решений.</li>
+<li><b>Через месяц:</b> сверить «прогноз → факт» по журналу (кнопка статистики), подправить SYSTEM_PROMPT по ошибкам модели (промпт Г в <code>mega_project_and_llm_training_prompt.md</code>).</li>
+<li><b>Идеи роста:</b> глубина истории через официальный bulk-эндпоинт <code>/history-data</code> (архивы с 2017); сверка своих индикаторов с брокерскими (GetTechAnalysis); подписки на новости эмитентов; нащёлкирование минимального «скоринга», при котором советам реально стоило следовать.</li>
+</ol>
+<p><b>📚 Учиться торговать и анализировать — <code>ИНСТРУКЦИЯ_КАК_ТОРГОВАТЬ.html</code></b> в корне проекта: цикл дня, как читать сигналы, размер позиции, чек-лист перед сделкой, путь DEMO→песочница→реал, психология и глоссарий.</p>
+<p class="sub">Файлы для LLM: <code>mega_project_and_llm_training_prompt.md</code> — паспорт проекта + готовые промпты. Доки API: <code>Т_Invest_API_выжимка/</code> рядом с проектом.</p>
+</div>
+
+</div></body>
+</html>

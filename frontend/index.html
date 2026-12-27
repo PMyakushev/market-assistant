@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Market Assistant</title>
+<style>
+/* === Печать (Ctrl+P): белая бумага, без кнопок/панелей интерфейса === */
+@media print {
+  html, body {
+    background: #fff !important; color: #111 !important;
+    font-size: 10.5pt !important; line-height: 1.35 !important;
+    min-height: 0 !important; display: block !important; flex: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* тёмные темы -> чёрный текст на белом */
+  * {
+    color: #111 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* цвет оставляем смыслу (плюс/минус, статусы) */
+  .buy, .sell, .ok, .badge, .error, .green, .red, .up, .down, .warn,
+  [style*="color:#22c55e"], [style*="color:#ef4444"] {
+    color: inherit !important;
+  }
+  .buy, .up, .green { color: #0a7d33 !important; }
+  .sell, .down, .red, .error { color: #b3261e !important; }
+  /* кнопки/панели интерфейса на бумаге не нужны */
+  button, nav, .no-print { display: none !important; }
+  /* таблицы компактно и не рвутся посреди строки */
+  table { font-size: 8.5pt !important; border-collapse: collapse !important; }
+  th, td { border: 0.5pt solid #999 !important; padding: 2pt 4pt !important; }
+  thead { display: table-header-group; }
+  tr, li, .card, .panel, .tile, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; font-size: inherit; }
+  h1 { font-size: 20pt !important; }
+  h2 { font-size: 15pt !important; }
+  h3 { font-size: 12.5pt !important; }
+  pre, code, blockquote { white-space: pre-wrap !important; word-break: break-word; }
+  a { text-decoration: none; color: #111 !important; }
+  img, svg, canvas { max-width: 100% !important; height: auto !important; }
+  /* флекс-сетка -> одна колонка */
+  .grid, .row, .score-grid { display: block !important; }
+  .grid > *, .row > *, .score-grid > * { margin: 4pt 0 !important; }
+}
+</style></head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

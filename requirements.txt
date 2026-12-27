@@ -1,0 +1,9 @@
+pandas
+numpy
+httpx
+fastapi
+uvicorn
+python-dotenv
+pydantic
+pytest
+requests

@@ -1,0 +1,363 @@
+import { useEffect, useState } from 'react';
+import { api, NewsItem } from '../api';
+
+interface TickerDigest { ticker: string; hours: number; tone: number; digest: string }
+
+interface ImpactWord { word: string; tone: number; title: string; source: string; via?: string }
+interface ImpactItem {
+  ticker: string; name: string; lots: number; pnl: number;
+  tone: number; hot_score: number; impact: string; hot_words: ImpactWord[];
+}
+interface AdviceItem {
+  ticker: string; action?: string; confidence?: number; reason?: string;
+  stop_loss_price?: number | null; take_profit_price?: number | null;
+  hot_words?: string[]; hot_score?: number; advice_source?: string; error?: string;
+}
+
+interface DirectionItem {
+  ts: string; source: string; title: string; link: string;
+  theme: string; impact: string; tone: number;
+  affects?: { companies: string[]; sectors: string[]; macro: boolean };
+}
+
+// Кого задевает новость: «→ Сбербанк (SBER) · весь рынок»
+function affectsLabel(a?: { companies: string[]; sectors: string[]; macro: boolean }): string {
+  if (!a) return '';
+  const parts: string[] = [];
+  if (a.companies.length) parts.push(a.companies.join(', '));
+  if (a.sectors.length) parts.push(`отрасль: ${a.sectors.join(', ')}`);
+  if (a.macro) parts.push('весь рынок');
+  return parts.join(' · ');
+}
+interface DirectionResp {
+  direction: string; hours: number; count: number; tone: number;
+  impact?: string; themes?: Record<string, number>; items: DirectionItem[];
+}
+interface DirectionSummary {
+  summary: string; count: number; tone?: number;
+  direction?: string; themes?: Record<string, number>;
+}
+
+function toneClass(tone: number) {
+  return tone > 0 ? 'tone-pos' : tone < 0 ? 'tone-neg' : 'tone-neutral';
+}
+function toneLabel(tone: number) {
+  return tone > 0 ? `позитив (+${tone})` : tone < 0 ? `негатив (${tone})` : 'нейтрально';
+}
+
+// Группировка новостей блоками: по источнику (все новости) или по теме (направление)
+function groupBy<T>(items: T[], key: (t: T) => string): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const it of items) {
+    const k = key(it) || 'Прочее';
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(it);
+  }
+  return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+}
+
+const DIRECTIONS = ['econ', 'валюта', 'нефтегаз', 'банки', 'металлы', 'тех',
+  'ритейл', 'энергетика', 'облигации'];
+const DIRECTION_LABELS: Record<string, string> = {
+  econ: 'Макроэкономика (всё)',
+  валюта: 'Валюта (USD/RUB)',
+  нефтегаз: 'Нефтегаз',
+  банки: 'Банки',
+  металлы: 'Металлы и добыча',
+  тех: 'Технологии',
+  ритейл: 'Ритейл',
+  энергетика: 'Энергетика',
+  облигации: 'Облигации (ОФЗ)',
+};
+
+export default function News() {
+  const [items, setItems] = useState<NewsItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [ticker, setTicker] = useState('');
+  const [digest, setDigest] = useState<TickerDigest | null>(null);
+  const [digestLoading, setDigestLoading] = useState(false);
+
+  // Фильтр по направлению: выбираем — новости перестраиваются
+  const [direction, setDirection] = useState('econ');
+  const [dirResp, setDirResp] = useState<DirectionResp | null>(null);
+  const [dirLoading, setDirLoading] = useState(false);
+  const [dirSummary, setDirSummary] = useState<DirectionSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+
+  // Влияние новостей на открытые позиции портфеля
+  const [impact, setImpact] = useState<ImpactItem[] | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+
+  const loadImpact = () => {
+    setImpactLoading(true);
+    api.get<{ positions: ImpactItem[] }>('/api/news-impact?hours=24')
+      .then((r) => setImpact(r.positions))
+      .catch(() => setImpact(null))
+      .finally(() => setImpactLoading(false));
+  };
+  useEffect(loadImpact, []);
+
+  // Полный разбор позиций моделью (держать/продавать)
+  const [review, setReview] = useState<AdviceItem[] | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const loadReview = () => {
+    setReviewLoading(true); setReview(null);
+    api.post<{ review: AdviceItem[] }>('/api/positions-review')
+      .then((r) => setReview(r.review))
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setReviewLoading(false));
+  };
+
+  const load = () => {
+    setLoading(true); setError('');
+    api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
+      .then((r) => setItems(r.news))
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const loadDigest = () => {
+    const t = ticker.trim().toUpperCase();
+    if (!t) return;
+    setDigestLoading(true); setDigest(null);
+    api.get<TickerDigest>(`/api/news/${t}?hours=24`)
+      .then(setDigest)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setDigestLoading(false));
+  };
+
+  const loadDirection = (d: string) => {
+    setDirLoading(true); setDirResp(null); setDirSummary(null); setError('');
+    api.get<DirectionResp>(`/api/news/direction/${encodeURIComponent(d)}?hours=24`)
+      .then(setDirResp)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setDirLoading(false));
+  };
+  useEffect(() => { loadDirection(direction); }, [direction]);   // выбор направления → новости перестраиваются
+
+  const loadSummary = () => {
+    setSummaryLoading(true); setDirSummary(null);
+    api.post<DirectionSummary>(
+      `/api/news/direction/${encodeURIComponent(direction)}/summary`)
+      .then(setDirSummary)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setSummaryLoading(false));
+  };
+
+  return (
+    <>
+      <div className="panel">
+        <h2>🧭 Как новости влияют на твои позиции
+          <span style={{ float: 'right' }}>
+            <button className="primary" style={{ padding: '2px 10px', marginRight: 6 }}
+                    title="Горизонтальный анализ: модель пройдёт по КАЖДОЙ открытой позиции и вынесет вердикт — держать / докупать / продавать, с уверенностью, стопом и тейком по каждой. Занимает до минуты на бумагу."
+                    onClick={loadReview} disabled={reviewLoading}>
+              {reviewLoading ? '🤖 Модель думает…' : '🤖 Полный разбор моделью'}
+            </button>
+            <button className="secondary" style={{ padding: '2px 10px' }}
+                    title="Пересчитать тон новостей за 24 ч и горячие слова по каждой открытой позиции (без LLM — мгновенно)"
+                    onClick={loadImpact} disabled={impactLoading}>
+              {impactLoading ? '…' : '↻'}
+            </button>
+          </span>
+        </h2>
+        <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
+          По каждой открытой позиции: тон новостей за 24 ч и «горячие слова» —
+          события, которые двигают цену. Привязка умная: новость ловится по
+          названию компании, бренду и фамилии первого лица (полный вес), по
+          отрасли («нефть упала» → всем нефтяникам, ≳ 60%) и по макро
+          («ЦБ поднял ставку» → весь рынок, банкам ≳ 70%). Тревожные позиции —
+          первыми. Наведи на слово — увидишь новость и тип привязки.
+        </p>
+        {impact !== null && impact.length === 0 && (
+          <p className="muted">Открытых позиций нет — влиять не на что.</p>
+        )}
+        {(impact ?? []).map((p) => (
+          <div key={p.ticker}
+               style={{ border: '1px solid var(--border)', borderRadius: 8,
+                        padding: '8px 12px', marginBottom: 8 }}>
+            <div>
+              <b>{p.ticker}</b>
+              <span className="muted" style={{ marginLeft: 6 }}>
+                {p.lots} лот(ов) · PnL {p.pnl ?? '—'} ₽ · тон новостей {p.tone > 0 ? `+${p.tone}` : p.tone}
+              </span>
+            </div>
+            <div style={{ margin: '4px 0' }}>{p.impact}</div>
+            {!!p.hot_words.length && (
+              <div>
+                {p.hot_words.map((h, i) => (
+                  <span key={i}
+                        className={`badge ${h.tone > 0 ? 'ok' : 'block'}`}
+                        style={{ marginRight: 4, fontSize: 11 }}
+                        title={h.via && h.via !== 'company'
+                      ? `${h.title} — привязка: ${h.via}`
+                      : h.title}>
+                    {h.via && h.via !== 'company' ? `≳ ` : ''}
+                    {h.tone > 0 ? '+' : ''}{h.word} ({h.tone > 0 ? '+' : ''}{h.tone})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {impactLoading && <p className="muted">Считаю влияние…</p>}
+        {impact === null && !impactLoading && (
+          <p className="muted">Не удалось получить позиции (счёт недоступен?).</p>
+        )}
+        {reviewLoading && (
+          <p className="muted">🤖 Модель разбирает каждую позицию по очереди —
+            это занимает до минуты на бумагу…</p>
+        )}
+        {!!review?.length && (
+          <div style={{ marginTop: 10 }}>
+            <b>Вердикты модели по позициям:</b>
+            {review.map((r) => (
+              <div key={r.ticker}
+                   style={{ border: '1px solid var(--border)', borderRadius: 8,
+                            padding: '8px 12px', margin: '8px 0' }}>
+                <div>
+                  <b>{r.ticker}</b>
+                  <span style={{ marginLeft: 8 }}>
+                    {r.action === 'SELL' ? '▼ ПРОДАВАТЬ'
+                      : r.action === 'BUY' ? '▲ ДОКУПАТЬ'
+                      : r.action === 'HOLD' ? '◆ ДЕРЖАТЬ' : (r.action ?? '—')}
+                  </span>
+                  {typeof r.confidence === 'number' &&
+                    <span className="muted" style={{ marginLeft: 8 }}>
+                      уверенность {r.confidence}/100
+                    </span>}
+                  {r.advice_source === 'tech' &&
+                    <span className="muted" style={{ marginLeft: 8 }}>(LLM недоступна — техника)</span>}
+                </div>
+                {r.reason && <p style={{ margin: '4px 0' }} className="muted">{r.reason}</p>}
+                {(r.stop_loss_price != null || r.take_profit_price != null) && (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    Стоп: {r.stop_loss_price ?? '—'} · Тейк: {r.take_profit_price ?? '—'}
+                  </div>
+                )}
+                {!!r.hot_words?.length && (
+                  <div style={{ marginTop: 4 }}>
+                    {r.hot_words.map((w, i) => (
+                      <span key={i} className="badge" style={{ marginRight: 4, fontSize: 11 }}>
+                        🔥 {w}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {r.error && <div className="error">{r.error}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>Направление: выберите — и новости перестроятся</h2>
+        <div className="row">
+          <select value={direction} onChange={(e) => setDirection(e.target.value)}>
+            {DIRECTIONS.map((d) =>
+              <option key={d} value={d}>{DIRECTION_LABELS[d] ?? d}</option>)}
+          </select>
+          <button className="primary" onClick={loadSummary} disabled={summaryLoading || dirLoading}
+                  title="Плоский обзор: модель сделает короткую выжимку по выбранному направлению (макро, нефтегаз, банки…) — главные события и как они влияют на рынок. Занимает ~1 минуту.">
+            {summaryLoading ? 'Модель думает (~1 мин)...' : 'Сухой обзор от LLM'}
+          </button>
+        </div>
+        {error && <div className="error">{error}</div>}
+        {dirResp && (
+          <div style={{ marginTop: 12 }}>
+            <p>
+              <b>{DIRECTION_LABELS[dirResp.direction] ?? dirResp.direction}</b> — {dirResp.count} новостей,
+              фон: <span className={toneClass(dirResp.tone)}>{toneLabel(dirResp.tone)}</span>
+              {dirResp.themes && (
+                <span className="muted"> · темы: {Object.entries(dirResp.themes).map(([t, n]) => `${t} (${n})`).join(', ')}</span>
+              )}
+            </p>
+            {dirResp.impact && <p className="muted">{dirResp.impact}</p>}
+            {dirSummary && (
+              <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 12 }}>
+                <b>Сухой обзор:</b>
+                <p style={{ margin: '8px 0 0' }}>{dirSummary.summary}</p>
+              </div>
+            )}
+            {dirResp.items.length === 0
+              ? <p className="muted">Новостей по направлению за 24 ч нет</p>
+              : groupBy(dirResp.items, (n) => n.theme).map(([theme, news]) => (
+                <div key={theme} style={{ marginBottom: 14 }}>
+                  <h3 style={{ margin: '10px 0 4px', fontSize: 14 }}>
+                    {theme} <span className="muted">({news.length})</span>
+                  </h3>
+                  <ul className="news-list">
+                    {news.map((n, i) => {
+                      const aff = affectsLabel(n.affects);
+                      return (
+                        <li key={i}>
+                          <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
+                          <div className="news-meta">
+                            {n.source} · {n.ts.slice(11, 16)}
+                            {' '}<span className={toneClass(n.tone)}>{n.tone > 0 ? '▲' : n.tone < 0 ? '▼' : '—'}</span>
+                          </div>
+                          {aff && (
+                            <div className="muted" style={{ fontSize: 11, marginTop: 2 }}
+                                 title="Автоматическая привязка: какие тикеры упоминаются прямо, какие отрасли задевает, касается ли весь рынок. Клик по тикеру — смотреть его график во вкладке «Анализ».">
+                              → затрагивает: {aff}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+          </div>
+        )}
+        {dirLoading && <p className="muted">Загрузка направления...</p>}
+      </div>
+
+      <div className="panel">
+        <h2>Все новости</h2>
+        <div className="row">
+          <button className="secondary" onClick={load}
+                  title="Загрузить свежие новости всех лент, сгруппированные блоками по источникам">Обновить</button>
+          <input
+            placeholder="дайджест по тикеру, напр. SBER"
+            value={ticker}
+            onChange={(e) => setTicker(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') loadDigest(); }}
+          />
+          <button className="primary" onClick={loadDigest} disabled={digestLoading}
+                  title="Собрать новости по введённому тикеру за 24 часа: общий тон (−2…+2) и список событий с типом привязки — компания / отрасль / макро.">
+            {digestLoading ? 'Сбор...' : 'Дайджест за 24ч'}
+          </button>
+        </div>
+        {digest && (
+          <div style={{ marginTop: 12 }}>
+            <p>
+              <b>{digest.ticker}</b> — фон: <span className={toneClass(digest.tone)}>{toneLabel(digest.tone)}</span>
+            </p>
+            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: 0 }}>{digest.digest}</pre>
+          </div>
+        )}
+        {loading ? <p className="muted">Загрузка...</p> : (
+          groupBy(items, (n) => n.source).map(([source, news]) => (
+            <div key={source} style={{ marginBottom: 14 }}>
+              <h3 style={{ margin: '10px 0 4px', fontSize: 14 }}>
+                {source} <span className="muted">({news.length})</span>
+              </h3>
+              <ul className="news-list">
+                {news.map((n, i) => (
+                  <li key={i}>
+                    <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
+                    <div className="news-meta">{n.ts.slice(11, 16)}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+}

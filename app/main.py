@@ -1,0 +1,2155 @@
+"""market-assistant API — FastAPI-бэкенд.
+
+Запуск: python run.py  (порт по умолчанию 8920, см. config.API_PORT)
+
+Роуты:
+  GET  /api/health                — статус (demo-режим, токен, Ollama)
+  GET  /api/settings              — настройки (токен не отдаётся)
+  POST /api/settings              — сохранить настройки в .env (токен T-Invest и др.)
+  POST /api/settings/test-ollama  — проверить связь с Ollama
+  POST /api/settings/test-tinkoff — проверить токен T-Invest
+  GET  /api/candles/{ticker}      — свечи + индикаторы (SMA/EMA/RSI)
+  GET  /api/news                  — свежие RSS-новости
+  GET  /api/news/{ticker}         — дайджест по тикеру + тональность
+  POST /api/analyze               — полный цикл: данные -> LLM -> риск-фильтр
+  GET  /api/deals                 — журнал решений
+"""
+import logging
+import threading
+import time as _time
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from .analysis import analysis_summary
+from .depth import (collect_history, depth_analysis, forecast_cone,   # noqa: F401
+                    llm_narrative_prompt, narrative_text)
+from .backtest import run_backtest
+from .config import config
+from .database import (add_agent_trade, agent_trades_list, agent_trades_summary,
+                       create_connection, create_deal, create_news, forecasts_list,
+                       init_db, save_llm_answer, store_candles)
+from .forecast_journal import (accuracy as forecast_accuracy,
+                               calibration as forecast_calibration,
+                               calibration_for, correction_note,
+                               record_forecast, verify_pending)
+from .swing_journal import (record_swing, swing_accuracy,
+                            verify_swings)
+from .indicators import calculate_indicators
+from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
+                         LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
+                         extract_json)
+from .news import (digest_for_ticker, direction_digest, direction_summary_prompt,
+                   DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
+                   hot_words_for, hot_words_text, normalize_direction)
+from .prompt_builder import build_user_prompt, load_system_prompt
+from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
+from .score import instrument_score
+from .market_regime import market_regime as _market_regime
+from .evaluator import evaluate_pending, llm_winrate_summary
+from .strategies import SWING_STRATEGIES, ensemble, swing_vote
+from .tinkoff_client import TinkoffError, TinkoffClient, demo_portfolio
+
+log = logging.getLogger("market-assistant.api")
+
+app = FastAPI(title="Market Assistant API", version="1.0.0")
+
+_MSK = timezone(timedelta(hours=3))
+
+
+@app.on_event("startup")
+def _init_db() -> None:
+    """Создаёт таблицы (candles, deals, news) и запускает фоновый сборщик."""
+    conn = create_connection(str(config.DB_PATH))
+    init_db(conn)
+    conn.close()
+    log.info("БД готова: %s", config.DB_PATH)
+    threading.Thread(target=_collector_loop, daemon=True,
+                     name="collector").start()
+    log.info("Сборщик запущен: интервал %s мин, список %s",
+             config.COLLECT_INTERVAL_MIN, config.WATCHLIST)
+    agent.start()  # автопилот: поток спит, пока не включат в UI
+    log.info("Автопилот готов (включается в UI)")
+
+
+# ============================== helpers ==============================
+
+def _client() -> TinkoffClient:
+    """Свежий клиент с текущим токеном из config (настройки применились сразу)."""
+    return TinkoffClient(token=config.T_INVEST_TOKEN, sandbox=config.SANDBOX)
+
+
+def _parse_feeds() -> list[tuple[str, str]] | None:
+    """RSS-ленты из .env (Формат 'Источник|url,Источник|url') или дефолтные."""
+    if not config.RSS_FEEDS:
+        return None
+    feeds = []
+    for part in config.RSS_FEEDS.split(","):
+        if "|" in part:
+            src, url = part.split("|", 1)
+            feeds.append((src.strip(), url.strip()))
+    return feeds or None
+
+
+def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
+    """Свечи по тикеру: T-Invest (или DEMO), при ошибке — MOEX ISS.
+
+    Возвращает (list[{ts, open, high, low, close, volume}], источник).
+    """
+    c = _client()
+    try:
+        inst = c.get_instrument_by_ticker(ticker)
+        figi = inst["figi"]
+        to = datetime.now(timezone.utc)
+        candles = c.get_candles(figi, to - timedelta(days=days), to, interval="day")
+        source = "DEMO" if c.demo else "T-INVEST"
+        if candles:
+            return candles, source
+    except TinkoffError as exc:
+        log.warning("T-Invest candles %s: %s — пробуем MOEX", ticker, exc)
+
+    # fallback: MOEX ISS (без токена) — пишет в SQLite и возвращает DataFrame
+    from .prices import fetch_moex_candles
+    try:
+        df = fetch_moex_candles(ticker=ticker, interval=24, days=days)
+    except Exception as exc:  # noqa: BLE001 — внешний источник может лежать
+        raise HTTPException(502, f"Не удалось получить свечи ни от T-Invest, ни с MOEX: {exc}")
+    out = []
+    for _, row in df.iterrows():
+        out.append({"ts": str(row["begin"]), "open": float(row["open"]),
+                    "high": float(row["high"]), "low": float(row["low"]),
+                    "close": float(row["close"]),
+                    "volume": float(row.get("value", row.get("volume", 0)) or 0)})
+    return out, "MOEX"
+
+
+def _demo_portfolio_state() -> PortfolioState:
+    """Портфель: реальный из T-Invest либо demo_portfolio().
+
+    Подмена реального портфеля фиктивным — это ПРОБЛЕМА (протухший токен,
+    сеть): логируем громко, чтобы пользователь видел, что риск-проверки
+    считались от демо-денег, а не своих.
+    """
+    try:
+        pf = _client().get_portfolio()
+        return PortfolioState(
+            total_rub=float(pf.get("total_rub", 0) or 0),
+            available_cash_rub=float(pf.get("available_cash_rub", 0) or 0),
+            daily_pnl_rub=0.0,
+            positions=pf.get("positions", []),
+        )
+    except Exception as exc:  # noqa: BLE001 — DEMO-фолбэк
+        if not config.demo_mode():
+            log.warning("ПОРТФЕЛЬ: T-Invest недоступен (%s) — риск-проверки пойдут "
+                        "от ДЕМО-портфеля! Проверьте токен в «Настройках».", exc)
+        pf = demo_portfolio()
+        return PortfolioState(
+            total_rub=float(pf.get("total_rub", 0) or 0),
+            available_cash_rub=float(pf.get("available_cash_rub", 0) or 0),
+            daily_pnl_rub=0.0,
+            positions=pf.get("positions", []),
+        )
+
+
+def _limits() -> RiskLimits:
+    """Риск-лимиты из config (.env)."""
+    return RiskLimits(
+        min_confidence=config.MIN_CONFIDENCE,
+        min_risk_reward=config.MIN_RISK_REWARD,
+        max_risk_per_trade_rub=config.MAX_RISK_PER_TRADE_RUB,
+        max_issuer_percent=config.MAX_ISSUER_PERCENT,
+        daily_max_loss_percent=config.DAILY_MAX_LOSS_PERCENT,
+        max_sector_percent=config.MAX_SECTOR_EXPOSURE_PCT,
+    )
+
+
+# ============================== накопление данных ==============================
+
+_collector_state = {"last_run": None, "runs": 0, "last_stats": {},
+                    "errors": [], "collecting": False}
+
+
+def _watchlist() -> list[str]:
+    return [t.strip().upper() for t in config.WATCHLIST.split(",") if t.strip()]
+
+
+def _store_candles(ticker: str, candles: list[dict], source: str) -> int:
+    rows = [dict(c, source=source) for c in candles]
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        return store_candles(conn, ticker.upper(), rows)
+    finally:
+        conn.close()
+
+
+def _store_news(items: list[dict]) -> int:
+    """Сохраняет новости (дубликаты по ссылке игнорируются). Возвращает новых."""
+    conn = create_connection(str(config.DB_PATH))
+    new = 0
+    try:
+        for it in items:
+            new += 1 if create_news(conn, it) == 1 else 0
+    finally:
+        conn.close()
+    return new
+
+
+def _collect_pass() -> dict:
+    """Один проход сбора: свечи по watchlist + новости. Пишет в SQLite."""
+    if _collector_state["collecting"]:
+        return {"skipped": "предыдущий проход ещё идёт"}  # защита от параллельных проходов
+    _collector_state["collecting"] = True
+    stats = {"tickers": 0, "candles": 0, "news_new": 0, "errors": 0}
+    for t in _watchlist():
+        try:
+            raw, source = _fetch_candles(t, days=60)
+            _store_candles(t, raw, source)
+            stats["tickers"] += 1
+            stats["candles"] += len(raw)
+        except Exception as exc:  # noqa: BLE001 — один тикер не должен ронять проход
+            stats["errors"] += 1
+            _collector_state["errors"].append(f"{t}: {exc}")
+            _collector_state["errors"] = _collector_state["errors"][-10:]
+            log.warning("collect %s: %s", t, exc)
+    try:
+        items = fetch_news(feeds=_parse_feeds())
+        stats["news_new"] = _store_news(items)
+    except Exception as exc:  # noqa: BLE001
+        stats["errors"] += 1
+        _collector_state["errors"].append(f"news: {exc}")
+        _collector_state["errors"] = _collector_state["errors"][-10:]
+        log.warning("collect news: %s", exc)
+    # авто-сверка «прогноз → факт»: свежие свечи позволяют разметить старые сигналы
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        if conn is not None:
+            try:
+                stats["llm_evaluated"] = evaluate_pending(conn)
+            finally:
+                conn.close()
+    except Exception as exc:  # noqa: BLE001 — сверка не должна ронять сбор
+        log.warning("evaluate pending: %s", exc)
+    # сверка журнала прогнозов: пришедшие свечи превращаются в вердикты
+    # (попал/не попал в коридор, угадали ли направление) → самокоррекция
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        if conn is not None:
+            try:
+                stats["forecast_verified"] = verify_pending(
+                    conn, lambda tk, days: _fetch_candles(tk, days)[0])
+            finally:
+                conn.close()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("forecast verify: %s", exc)
+    # сверка журнала свинг-сигналов: вход на следующем открытии, выход через 3 дня
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        if conn is not None:
+            try:
+                stats["swing_verified"] = verify_swings(
+                    conn, lambda tk, days: _fetch_candles(tk, days)[0])
+            finally:
+                conn.close()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("swing verify: %s", exc)
+    _collector_state["collecting"] = False
+    return stats
+
+
+def _collector_loop() -> None:
+    """Фоновый поток: каждый COLLECT_INTERVAL_MIN минут — проход сбора."""
+    interval = max(5, config.COLLECT_INTERVAL_MIN) * 60
+    while True:
+        try:
+            stats = _collect_pass()
+            _collector_state["last_run"] = datetime.now(timezone.utc).isoformat()
+            _collector_state["runs"] += 1
+            _collector_state["last_stats"] = stats
+            log.info("collect #%s: %s", _collector_state["runs"], stats)
+        except Exception as exc:  # noqa: BLE001 — поток не должен умирать
+            _collector_state["collecting"] = False
+            log.warning("collector loop: %s", exc)
+        # спим короткими отрезками, чтобы поток мог завершиться вместе с процессом
+        for _ in range(interval // 5):
+            if threading.main_thread().is_alive() is False:
+                return
+            _time.sleep(5)
+
+
+# ============================== status / settings ==============================
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True, "service": "market-assistant",
+            "time_msk": datetime.now(_MSK).isoformat(), **config.as_dict()}
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    return config.as_dict()
+
+
+class SettingsIn(BaseModel):
+    t_invest_token: str | None = None
+    sandbox: bool | None = None
+    allow_real_orders: bool | None = None
+    ollama_url: str | None = None
+    llm_model: str | None = None
+    llm_engine: str | None = None
+    anthropic_api_key: str | None = None
+    max_risk_per_trade_rub: float | None = None
+    max_issuer_percent: float | None = None
+    daily_max_loss_percent: float | None = None
+    min_confidence: int | None = None
+    min_risk_reward: float | None = None
+
+
+_ENV_KEYS = {
+    "t_invest_token": "T_INVEST_TOKEN",
+    "sandbox": "T_INVEST_SANDBOX",
+    "allow_real_orders": "ALLOW_REAL_ORDERS",
+    "ollama_url": "OLLAMA_URL",
+    "llm_model": "LLM_MODEL",
+    "llm_engine": "LLM_ENGINE",
+    "anthropic_api_key": "ANTHROPIC_API_KEY",
+    "max_risk_per_trade_rub": "MAX_RISK_PER_TRADE_RUB",
+    "max_issuer_percent": "MAX_ISSUER_PERCENT",
+    "daily_max_loss_percent": "DAILY_MAX_LOSS_PERCENT",
+    "min_confidence": "MIN_CONFIDENCE",
+    "min_risk_reward": "MIN_RISK_REWARD",
+}
+
+
+def _update_env(values: dict[str, str]) -> None:
+    """Обновляет/добавляет ключи в .env, сохраняя остальные строки."""
+    env_path = config.PROJECT_ROOT / ".env"
+    lines: list[str] = []
+    if env_path.is_file():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    for key, value in values.items():
+        tag = f"{key}="
+        for i, ln in enumerate(lines):
+            if ln.strip().startswith(tag):
+                lines[i] = f"{key}={value}"
+                break
+        else:
+            lines.append(f"{key}={value}")
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@app.post("/api/settings")
+def save_settings(body: SettingsIn) -> dict:
+    """Сохраняет настройки в .env (токен T-Invest вводится в веб-интерфейсе)."""
+    updates: dict[str, str] = {}
+    for field, env_key in _ENV_KEYS.items():
+        value = getattr(body, field)
+        if value is None:
+            continue
+        if field == "t_invest_token" and not value.strip():
+            continue  # пустой токен не записываем
+        updates[env_key] = str(value).strip()
+        # сразу применяем к живому конфигу — перезапуск не нужен.
+        # ВАЖНО: пишем в атрибуты КЛАССА Config (as_dict и guard'ы читают их
+        # через cls.*) — setattr на экземпляре создавал тень, и GET /api/settings
+        # возвращал старое значение («галочка сама выключается»).
+        cfg = type(config)
+        if field in ("sandbox", "allow_real_orders"):
+            setattr(cfg, env_key.upper(), bool(value))
+        elif field == "llm_engine":
+            engine = value.strip().lower()
+            setattr(cfg, "LLM_ENGINE", engine)
+            updates[env_key] = engine
+        elif field in ("max_risk_per_trade_rub", "max_issuer_percent",
+                       "daily_max_loss_percent", "min_risk_reward"):
+            setattr(cfg, env_key.upper(), float(value))
+        elif field == "min_confidence":
+            setattr(cfg, "MIN_CONFIDENCE", int(value))
+        elif field == "t_invest_token":
+            setattr(cfg, "T_INVEST_TOKEN", value.strip())
+        else:
+            setattr(cfg, env_key, value.strip())
+    if updates:
+        _update_env(updates)
+    return config.as_dict()
+
+
+@app.post("/api/settings/test-ollama")
+def test_ollama() -> dict:
+    """Проверка связи с Ollama: GET /api/tags."""
+    try:
+        with httpx.Client(timeout=10) as http:
+            resp = http.get(config.OLLAMA_URL + "/api/tags")
+        models = [m.get("name") for m in resp.json().get("models", [])]
+        return {"ok": resp.status_code == 200, "models": models[:20]}
+    except httpx.HTTPError as exc:
+        return {"ok": False, "error": f"Ollama недоступна: {exc}"}
+
+
+@app.get("/api/settings/llm-models")
+def llm_models() -> dict:
+    """Список установленных моделей локальной Ollama (для выбора в интерфейсе)."""
+    try:
+        with httpx.Client(timeout=10) as http:
+            resp = http.get(config.OLLAMA_URL + "/api/tags")
+        if resp.status_code != 200:
+            return {"ok": False, "models": [],
+                    "error": f"Ollama вернула {resp.status_code}"}
+        models = [m.get("name") for m in resp.json().get("models", []) if m.get("name")]
+        return {"ok": True, "models": models}
+    except httpx.HTTPError as exc:
+        return {"ok": False, "models": [], "error": f"Ollama недоступна: {exc}"}
+
+
+@app.post("/api/settings/test-tinkoff")
+def test_tinkoff() -> dict:
+    """Проверка токена T-Invest: поиск SBER."""
+    try:
+        inst = _client().get_instrument_by_ticker("SBER")
+        return {"ok": True, "demo": bool(inst.get("demo")),
+                "instrument": f'{inst.get("ticker")} — {inst.get("name")}'}
+    except TinkoffError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.get("/api/portfolio")
+def portfolio() -> dict:
+    """Счёт T-Invest: позиции + свободные деньги (DEMO — синтетика)."""
+    try:
+        return _client().get_portfolio()
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/portfolio/growth")
+def portfolio_growth() -> dict:
+    """Ориентировочная выручка от роста: прогноз на 3 дня по каждой позиции.
+
+    По каждой бумаге берём 60-дневные свечи, строим прогнозный конус
+    (depth.forecast_cone, тот же алгоритм, что на графиках) и считаем,
+    сколько рублей добавит счёту, если цена дойдёт до центра прогноза.
+    Оценка по инерции рынка, НЕ гарантия.
+    """
+    try:
+        pf = _client().get_portfolio()
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    out: dict[str, dict] = {}
+    total_expected = 0.0
+    cal_map: dict[str, dict] = {}
+    conn = create_connection(str(config.DB_PATH))
+    if conn is not None:
+        try:
+            _cal = forecast_calibration(conn)
+            cal_map = _cal.get("tickers") or {}
+        except Exception:  # noqa: BLE001
+            cal_map = {}
+        finally:
+            conn.close()
+    for pos in pf.get("positions", []):
+        tk = pos.get("ticker")
+        value = pos.get("value_rub") or 0.0
+        if not tk or value <= 0:
+            continue
+        try:
+            candles, _ = _fetch_candles(tk, days=60)
+            cal = cal_map.get(tk) or {"band_mult": 1.0, "drift_scale": 1.0}
+            fc = forecast_cone(candles, horizon=3, fit_days=60,
+                               band_mult=cal.get("band_mult", 1.0),
+                               drift_scale=cal.get("drift_scale", 1.0))
+            if not fc:
+                continue
+            price = float(candles[-1]["close"])
+            center3 = fc["points"][-1]["center"]
+            chg = (center3 / price - 1.0) if price else 0.0
+            profit = value * chg
+            total_expected += profit
+            out[tk] = {"change_3d_%": round(chg * 100.0, 2),
+                       "expected_profit_rub": round(profit, 2),
+                       "center_3d": center3}
+            conn = create_connection(str(config.DB_PATH))
+            if conn is not None:
+                try:
+                    fc["base_price"] = price
+                    record_forecast(conn, tk, fc, source="growth",
+                                    horizon=3, fit_days=60,
+                                    base_date=str(candles[-1]["ts"])[:10])
+                finally:
+                    conn.close()
+        except Exception:  # noqa: BLE001 — нет свечей по бумаге, не роняем панель
+            continue
+    return {"positions": out, "expected_profit_total": round(total_expected, 2)}
+
+
+@app.post("/api/forecast/record")
+def forecast_record(body: dict) -> dict:
+    """Записать прогноз в журнал (фронтенд присылает свечи-призраки с графика)."""
+    tk = str(body.get("ticker") or "").upper().strip()
+    points = body.get("points") or []
+    if not tk or not points:
+        raise HTTPException(400, "нужны ticker и points")
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        fid = record_forecast(conn, tk, {
+            "points": points,
+            "base_price": body.get("base_price") or points[0].get("center"),
+            "trend": body.get("trend") or "flat",
+            "fit_days": body.get("fit_days") or 60,
+        }, source=str(body.get("source") or "dashboard"),
+            horizon=int(body.get("horizon_days") or max(1, len(points))),
+            fit_days=int(body.get("fit_days") or 60))
+        return {"ok": True, "id": fid}
+    finally:
+        conn.close()
+
+
+@app.get("/api/forecast/history")
+def forecast_history(limit: int = 30) -> dict:
+    """Журнал прогнозов: что обещали и что получилось (проверенные — с фактом)."""
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        import json as _json
+        rows = forecasts_list(conn, limit=min(200, max(1, limit)))
+        for r in rows:
+            for k in ("points", "verdicts"):
+                try:
+                    r[k] = _json.loads(r[k]) if r[k] else None
+                except (ValueError, TypeError):
+                    r[k] = None
+        return {"forecasts": rows}
+    finally:
+        conn.close()
+
+
+@app.post("/api/forecast/verify")
+def forecast_verify() -> dict:
+    """Сверить открытые прогнозы с фактом: пришла свеча — ставим вердикт."""
+    checked, closed = 0, 0
+    tickers: set[str] = set()
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        pend = verify_pending(conn, lambda tk, days: _fetch_candles(tk, days)[0])
+        checked, closed = pend["checked_points"], pend["closed"]
+    finally:
+        conn.close()
+    return {"ok": True, "checked_points": checked, "closed": closed}
+
+
+@app.get("/api/forecast/accuracy")
+def forecast_stats() -> dict:
+    """Точность журнала + текущая самокоррекция (множители и пояснение)."""
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        acc = forecast_accuracy(conn)
+        cal = forecast_calibration(conn)
+        return {**acc, "calibration": cal,
+                "correction_note": correction_note(cal["global"])}
+    finally:
+        conn.close()
+
+
+@app.get("/api/search")
+def search(q: str, limit: int = 20) -> dict:
+    """Поиск инструментов по всем классам (акции/фьючерсы/валюты/индексы)."""
+    try:
+        return {"query": q, "items": _client().find_instruments(q, limit=limit)}
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# Кандидаты подборки: ватчлист из .env + ликвидный голубой список
+CANDIDATE_UNIVERSE = (
+    "MGNT,MOEX,PHOR,ALRS,CHMF,SNGS,SIBN,PLZL,IRAO,HYDR,FEES,TRNFP,SMLT,BSPB"
+)
+
+_TONE_BONUS = {2: 6, 1: 3, 0: 0, -1: -4, -2: -8}   # сдвиг ранга от новостей
+
+
+@app.get("/api/recommend")
+def recommend(cash: float = 0.0, days: int = 90) -> dict:
+    """Подборка «что купить на сумму» без LLM (мгновенно): техскоринг + ансамбль
+    стратегий + тональность свежих новостей по бумаге + проверка влезаемости лотов.
+
+    Итоговый ранг = техскор (0..100, с рынковым «поводырём») + ансамбль/12 + бонус новостей.
+    Возвращает picks (влезает в кассу) и skipped (дороже кассы).
+    """
+    return _build_recommendation(cash, days=days)
+
+
+def _build_recommendation(cash: float, days: int = 90) -> dict:
+    """Ядро подборки: используется роутом /api/recommend и автопилотом."""
+    cash = max(0.0, cash)
+    tickers = [t.strip().upper() for t in config.WATCHLIST.split(",") if t.strip()]
+    for t in CANDIDATE_UNIVERSE.split(","):
+        if t.strip() and t.strip() not in tickers:
+            tickers.append(t.strip())
+    try:
+        regime_trend = _market_regime(days=90).get("trend")
+    except Exception:  # noqa: BLE001 — режим не должен ломать подборку
+        regime_trend = None
+    try:
+        all_news = fetch_news(feeds=_parse_feeds())
+    except Exception:  # noqa: BLE001
+        all_news = []
+    client = _client()
+    rows: list[dict] = []
+    for t in tickers:
+        try:
+            raw, source = _fetch_candles(t, days)
+            card = instrument_score(raw, market_trend=regime_trend)
+            ens = ensemble(raw)
+            _, tone = digest_for_ticker(all_news, t)
+            inst = client.get_instrument_by_ticker(t)
+            lot = int(inst.get("lot") or 1)
+            price = float(raw[-1]["close"])
+            rows.append({
+                "ticker": t, "source": source,
+                "score": card.get("score"), "verdict": card.get("verdict"),
+                "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
+                "news_tone": tone,
+                "price": round(price, 2), "lot": lot,
+                "lot_cost": round(price * lot, 2),
+            })
+        except Exception as exc:  # noqa: BLE001 — одна бумага не роняет подборку
+            rows.append({"ticker": t, "error": str(exc)})
+    for r in rows:
+        if "error" in r:
+            continue
+        r["rank"] = round((r.get("score") or 50)
+                          + (r.get("ensemble_score") or 0) / 12.0
+                          + _TONE_BONUS.get(r.get("news_tone") or 0, 0), 1)
+    fit = [r for r in rows if "error" not in r and r["lot_cost"] <= cash]
+    skipped = [r for r in rows if "error" not in r and r["lot_cost"] > cash]
+    for r in fit:
+        r["lots_fit"] = max(1, int(cash // r["lot_cost"]))
+    fit.sort(key=lambda r: -r["rank"])
+    skipped.sort(key=lambda r: r["lot_cost"])
+    return {"cash": cash, "market_trend": regime_trend, "picks": fit,
+            "skipped": skipped[:8], "skipped_count": len(skipped)}
+
+
+# ============================== автопилот ==============================
+
+AGENT_SYSTEM_PROMPT = (
+    "Ты торговый ассистент частного инвестора на Московской бирже. "
+    "Тебе дают сводку по бумаге: цена, техсостояние, голоса стратегий, тон новостей, "
+    "позиция в портфеле и свободные деньги. Ответь СТРОГО JSON без пояснений:\n"
+    '{"action": "BUY"|"SELL"|"HOLD", "confidence": 0-100, '
+    '"reason": "кратко по-русски, 1-2 предложения", '
+    '"stop_loss_price": число|null, "take_profit_price": число|null}\n'
+    "Не выдумывай цифры — стоп/тейк считай от текущей цены и ATR из сводки. "
+    "Если бумага в портфеле — решай, держать или продавать."
+)
+
+
+def _advice_for(ticker: str, kind: str, regime_trend: str | None,
+                all_news: list, cash: float = 0.0,
+                position: dict | None = None) -> dict:
+    """Совет по одной бумаге: LLM, при недоступности — техника (fallback).
+
+    kind: 'buy' (кандидат на покупку) или 'have' (позиция: держать/продать).
+    """
+    raw, source = _fetch_candles(ticker, days=90)
+    card = instrument_score(raw, market_trend=regime_trend)
+    ens = ensemble(raw)
+    _, tone = digest_for_ticker(all_news, ticker)
+    price = float(raw[-1]["close"])
+    base: dict = {
+        "ticker": ticker, "kind": kind, "price": round(price, 2),
+        "score": card.get("score"), "ensemble_vote": ens.get("vote"),
+        "ensemble_score": ens.get("score"), "news_tone": tone, "source": source,
+    }
+    if position:
+        base["position"] = {"lots": position.get("lots"),
+                            "pnl": round(float(position.get("unrealized_pnl_rub") or 0), 2)}
+    try:
+        summary = analysis_summary(raw)
+        atr14 = (summary.get("atr_14") or {})
+        base["atr_stop_recommended"] = atr14.get("stop_long_1_5x")
+    except Exception:  # noqa: BLE001
+        atr14 = {}
+    # микро-тренд: 5-минутные свечи за последние 6 часов (отыгрыш на колебаниях)
+    micro_txt = "—"
+    try:
+        cl = _client()
+        figi = cl.get_instrument_by_ticker(ticker).get("figi", "")
+        if figi:
+            now = datetime.now(timezone.utc)
+            m5 = cl.get_candles(figi, now - timedelta(hours=6), now, interval="5min")
+            px = [c["close"] for c in m5 if c.get("close")]
+            if len(px) >= 2:
+                chg_all = (px[-1] / px[0] - 1) * 100
+                chg_1h = (px[-1] / px[-13] - 1) * 100 if len(px) >= 13 else None
+                micro_txt = (f"за {len(px) * 5} мин: {chg_all:+.2f}%"
+                             + (f", последний час: {chg_1h:+.2f}%" if chg_1h is not None else ""))
+    except Exception:  # noqa: BLE001
+        pass
+    base["micro_trend"] = micro_txt
+    # «горячие слова»: новостные триггеры, которые реально двигают цену
+    hw = hot_words_for(all_news, ticker)
+    if hw:
+        base["hot_words"] = [h["word"] for h in hw]
+        base["hot_score"] = sum(h["tone"] for h in hw)
+        base["hot_details"] = [{"word": h["word"], "tone": h["tone"],
+                                "title": h["title"], "source": h["source"]}
+                               for h in hw]
+    tone_word = ("нейтральный" if tone == 0 else
+                 ("позитивный" if tone > 0 else "негативный"))
+    lines = [
+        f"Тикер: {ticker}. Текущая цена: {price} руб.",
+        f"Свободных денег на счёте: {round(cash, 2)} руб.",
+        f"Техскор: {card.get('score')} (вердикт {card.get('verdict')}); "
+        f"рынок в целом: {regime_trend or 'не определён'}.",
+        f"Стратегии: {ens.get('vote')} (баланс {ens.get('score')}, "
+        f"согласие {ens.get('agree')}).",
+        f"Новости за 24 ч: тон {tone_word} ({tone}).",
+        f"Микро-тренд внутридня (5-мин свечи): {micro_txt}.",
+        f"ATR(14): {atr14.get('atr', '—')}; "
+        f"технический стоп для лонга (1.5 ATR): {atr14.get('stop_long_1_5x', '—')}.",
+    ]
+    if hw:
+        lines.append(f"Горячие слова в свежих новостях: {hot_words_text(hw)}. "
+                     f"Свежий сильный позитив с малым отыгрышем цены — аргумент за BUY; "
+                     f"сильный негатив (санкции/допэмиссия/отмена дивидендов) — "
+                     f"аргумент против покупки.")
+    else:
+        lines.append("Горячих новостных триггеров за 24 ч нет.")
+    if position:
+        lines.append(f"В портфеле: {position.get('lots')} лот(ов), "
+                     f"PnL {round(float(position.get('unrealized_pnl_rub') or 0), 2)} руб.")
+        lines.append("Вопрос: держать или продавать сейчас?")
+    else:
+        lines.append("Вопрос: стоит ли покупать на свободные деньги?")
+    try:
+        answer = chat(AGENT_SYSTEM_PROMPT, "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
+        decision = extract_json(answer)
+        base["action"] = str(decision.get("action", "HOLD")).upper()
+        base["confidence"] = decision.get("confidence")
+        base["reason"] = decision.get("reason", "")
+        base["stop_loss_price"] = decision.get("stop_loss_price")
+        base["take_profit_price"] = decision.get("take_profit_price")
+        base["advice_source"] = "llm"
+    except LLMError as exc:
+        # Технический fallback: считаем сами, агент не должен молчать
+        base["reason"] = f"LLM недоступна ({exc}); решение по технике."
+        base["advice_source"] = "tech"
+        if kind == "have":
+            hw_score = base.get("hot_score", 0)
+            sell = ((card.get("score") or 50) <= 35
+                    or ens.get("vote") == "SELL" or tone <= -2
+                    or hw_score <= -3)
+            base["action"] = "SELL" if sell else "HOLD"
+            base["confidence"] = 60 if sell else 55
+            if sell:
+                base["reason"] += (f" техскор {card.get('score')}, стратегии "
+                                   f"{ens.get('vote')}, тон новостей {tone}"
+                                   + (f", горячие слова {hw_score:+d}" if hw_score else "") + ".")
+        else:
+            buy = ((card.get("score") or 50) >= 65 and ens.get("vote") != "SELL"
+                   and tone >= 0 and base.get("hot_score", 0) > -2)
+            base["action"] = "BUY" if buy else "HOLD"
+            base["confidence"] = 60 if buy else 50
+            if buy:
+                base["reason"] += (f" техскор {card.get('score')}, стратегии "
+                                   f"{ens.get('vote')}, тон новостей {tone}.")
+        if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
+            base["stop_loss_price"] = atr14.get("stop_long_1_5x")
+    return base
+
+
+def _agent_cycle() -> dict:
+    """Один прогон автопилота: портфель + подборка + совет по каждой бумаге."""
+    entry: dict = {"cash": None, "market_trend": None, "advice": []}
+    try:
+        pf = _client().get_portfolio()
+        entry["cash"] = round(pf.get("available_cash_rub", 0.0), 2)
+        entry["positions"] = [
+            {"ticker": p.get("ticker"), "pnl": p.get("unrealized_pnl_rub")}
+            for p in pf.get("positions", [])]
+    except Exception as exc:  # noqa: BLE001 — без счёта прогон бессмыслен
+        entry["error"] = f"портфель: {exc}"
+        return entry
+    try:
+        entry["market_trend"] = _market_regime(days=90).get("trend")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        all_news = fetch_news(feeds=_parse_feeds())
+    except Exception:  # noqa: BLE001
+        all_news = []
+    regime_trend = entry.get("market_trend")
+    cash = entry.get("cash") or 0.0
+    owned = {p.get("ticker") for p in pf.get("positions", []) if p.get("ticker")}
+    try:
+        rec = _build_recommendation(cash, days=90)
+        # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
+        # каждый прогон пытался докупить бумагу, которая уже в портфеле
+        # (30042 «Not enough assets» — деньги-то на неё уже потрачены)
+        candidates = [p for p in rec["picks"] if p["ticker"] not in owned][:3]
+        for p in candidates:   # топ-3 кандидата на покупку
+            try:
+                entry["advice"].append(
+                    _advice_for(p["ticker"], "buy", regime_trend, all_news, cash=cash))
+            except Exception as exc:  # noqa: BLE001
+                entry["advice"].append({"ticker": p["ticker"], "kind": "buy",
+                                        "error": str(exc)})
+    except Exception as exc:  # noqa: BLE001
+        entry["error"] = entry.get("error") or f"подборка: {exc}"
+    for pos in pf.get("positions", []):   # позиции: держать или продать
+        if not pos.get("ticker"):
+            continue
+        try:
+            entry["advice"].append(
+                _advice_for(pos["ticker"], "have", regime_trend, all_news,
+                            cash=cash, position=pos))
+        except Exception as exc:  # noqa: BLE001
+            entry["advice"].append({"ticker": pos.get("ticker"), "kind": "have",
+                                    "error": str(exc)})
+    return entry
+
+
+from . import agent  # noqa: E402  — после определения _agent_cycle нет цикла
+
+agent.set_runner(_agent_cycle)
+
+
+def _agent_auto_execute(entry: dict) -> list:
+    """Автоторговля: исполняет советы последнего прогона.
+
+    Предохранители: BUY только action=BUY и confidence>=60, максимум 1 новая
+    покупка за прогон, не больше 5 позиций агента; SELL — любые уверенные.
+    Ошибки исполнения (например, запрет прод-ордеров) попадают в журнал.
+    """
+    executions: list = []
+    buys = 0
+    open_positions = len([p for p in entry.get("positions", []) if p.get("ticker")])
+    for adv in entry.get("advice", []):
+        if len(executions) >= 3:
+            break  # не больше 3 сделок за прогон
+        act = str(adv.get("action", "")).upper()
+        ticker = adv.get("ticker", "")
+        if not ticker:
+            continue
+        conf = adv.get("confidence") or 0
+        if act == "BUY":
+            if adv.get("kind") != "buy" or conf < 60:
+                continue
+            if buys >= 1 or open_positions >= 5:
+                continue
+            try:
+                res = _execute_advice(ticker, "BUY", advice=adv)
+                executions.append(res)
+                buys += 1
+                open_positions += 1
+            except (TinkoffError, HTTPException) as exc:
+                executions.append({"ticker": ticker, "action": "BUY",
+                                   "error": str(getattr(exc, "detail", exc))})
+        elif act == "SELL" and adv.get("kind") == "have" and conf >= 50:
+            try:
+                res = _execute_advice(ticker, "SELL", advice=adv)
+                executions.append(res)
+            except (TinkoffError, HTTPException) as exc:
+                executions.append({"ticker": ticker, "action": "SELL",
+                                   "error": str(getattr(exc, "detail", exc))})
+    return executions
+
+
+agent.set_auto_executor(_agent_auto_execute)
+
+
+class AgentScheduleIn(BaseModel):
+    enabled: bool
+    interval_min: int = 60
+
+
+@app.get("/api/agent/status")
+def agent_status() -> dict:
+    """Состояние автопилота: включён, интервал, идёт ли прогон, последний запуск."""
+    return agent.status()
+
+
+@app.post("/api/agent/run")
+def agent_run() -> dict:
+    """Разовый прогон автопилота прямо сейчас (в фоне)."""
+    return agent.run_now()
+
+
+@app.post("/api/agent/schedule")
+def agent_schedule(body: AgentScheduleIn) -> dict:
+    """Включить/выключить таймер автопилота и задать интервал (мин, минимум 5)."""
+    return agent.schedule(body.enabled, body.interval_min)
+
+
+@app.get("/api/agent/history")
+def agent_history(limit: int = 20) -> dict:
+    """Журнал прогонов автопилота (советы по бумагам, последние — первыми)."""
+    return {"items": agent.history(limit=limit)}
+
+
+@app.post("/api/agent/history-clear")
+def agent_history_clear() -> dict:
+    """Очистить журнал действий агента (сделки в базе остаются)."""
+    return agent.clear_history()
+
+
+class AgentAutoIn(BaseModel):
+    enabled: bool
+
+
+@app.post("/api/agent/auto")
+def agent_auto(body: AgentAutoIn) -> dict:
+    """Кнопка «Автоторговля»: агент сам исполняет свои советы.
+
+    Предохранители: покупка только action=BUY с уверенным советом, максимум
+    1 новая покупка за прогон, не больше 5 позиций агента, лимитный ордер +
+    обязательный стоп. На прод-контуре требует разрешение реальных ордеров
+    (галочка «Разрешить реальные ордера» в Настройках = ALLOW_REAL_ORDERS).
+    """
+    agent.set_auto(bool(body.enabled))
+    return agent.status()
+
+
+class AgentExecuteIn(BaseModel):
+    ticker: str
+    action: str   # BUY | SELL
+
+
+@app.post("/api/agent/execute")
+def agent_execute(body: AgentExecuteIn) -> dict:
+    """Кнопка «Исполнить» на карточке совета (полуавтомат).
+
+    BUY: лимитный ордер на 1 лот по текущей цене + стоп из совета (если задан).
+    SELL: рыночная продажа всей позиции по тикеру.
+    """
+    ticker = body.ticker.upper().strip()
+    action = body.action.upper().strip()
+    if action not in ("BUY", "SELL"):
+        raise HTTPException(400, "action должен быть BUY или SELL")
+    return _execute_advice(ticker, action, source="manual")
+
+
+FEE_PCT = 0.003   # оценочная комиссия Т-Инвестиций 0.3% (уточняется в тарифе)
+
+
+def _last_price_fallback(client: TinkoffClient, ticker: str, figi: str) -> float | None:
+    """Цена: GetLastPrices, при пустом ответе — закрытие последней свечи."""
+    try:
+        p = client.get_last_price(figi)
+        if p and p > 0:
+            return float(p)
+    except TinkoffError:
+        pass
+    try:
+        raw, _ = _fetch_candles(ticker, days=5)
+        if raw and raw[-1].get("close"):
+            return float(raw[-1]["close"])
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _log_trade(ticker: str, action: str, lots: int, lot_size: int, price: float,
+               pnl: float | None, source: str, order_id: str | None,
+               reason: str = "") -> None:
+    """Фактическая сделка агента — в БД (agent_trades). Ошибка журнала не роняет."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            add_agent_trade(conn, datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                            ticker, action, lots, lot_size, price,
+                            round(price * lots * lot_size * FEE_PCT, 2),
+                            None if pnl is None else round(pnl, 2),
+                            source, order_id, reason)
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("agent_trades journal: %s", exc)
+
+
+@app.get("/api/agent/trades")
+def agent_trades(limit: int = 100) -> dict:
+    """Полный расчёт сделок агента: что купили/продали, комиссия, PnL.
+
+    realized_pnl — сумма PnL закрытых продаж (против средней цены покупки);
+    unrealized_pnl — текущий PnL открытых позиций счёта; commissions — 0.3%
+    от оборота (оценка по тарифу).
+    """
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        items = agent_trades_list(conn, limit=limit)
+        summary = agent_trades_summary(conn)
+    finally:
+        conn.close()
+    try:
+        pf = _client().get_portfolio()
+        summary["unrealized_pnl"] = round(
+            sum(float(p.get("unrealized_pnl_rub") or 0.0)
+                for p in pf.get("positions", [])), 2)
+        summary["open_positions"] = len(pf.get("positions", []))
+    except Exception:  # noqa: BLE001
+        summary["unrealized_pnl"] = None
+        summary["open_positions"] = None
+    return {"items": items, "summary": summary}
+
+
+@app.post("/api/agent/journal-review")
+def agent_journal_review() -> dict:
+    """Обзор журнала сделок: Ollama разбирает, как агент торгует, и советует.
+
+    Блок «под Ollama»: журнал наполняется автоматически (авто-/ручные сделки),
+    локальная модель читает его и отвечает текстом: что хорошо, что плохо,
+    что поправить. Без Ollama — честная техническая сводка (source=tech).
+    """
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        items = agent_trades_list(conn, limit=50)
+        summary = agent_trades_summary(conn)
+    finally:
+        conn.close()
+    try:
+        regime_trend = _market_regime(days=90).get("trend")
+    except Exception:  # noqa: BLE001
+        regime_trend = None
+
+    lines = [
+        f"Сводка журнала: сделок {summary['trades']} "
+        f"(куплено {summary['buys']}, продано {summary['sells']}), "
+        f"комиссии ≈{summary['commissions']} руб, "
+        f"реализованный PnL {summary['realized_pnl']} руб. "
+        f"Рынок в целом: {regime_trend or 'не определён'}.",
+        "Сделки (свежие сверху):",
+    ]
+    for t in items[:50]:
+        pnl_txt = "позиция открыта" if t["pnl"] is None else f"PnL {t['pnl']} руб"
+        lines.append(f"{t['ts']} {t['ticker']} {t['action']} {t['lots']} лот "
+                     f"по {t['price']} руб, комиссия {t['commission']} руб, {pnl_txt} "
+                     f"({t['source']}); причина: {t.get('reason', '')[:120]}")
+    if summary["trades"] == 0:
+        lines.append("(журнал пуст — сделок ещё не было)")
+
+    user_text = "\n".join(lines)
+    try:
+        answer = chat(
+            "Ты наставник частного инвестора на Московской бирже. Тебе дают журнал "
+            "сделок торгового агента. Проанализируй его: как торгует агент (частота, "
+            "размер позиций, результативность), какие тикеры удачные/неудачные, что "
+            "поправить в правилах (стопы, отбор, риск на сделку). Ответь кратко "
+            "по-русски: 3-5 пунктов с конкретикой по цифрам журнала.",
+            user_text, fmt=None)   # свободный текст, без JSON-схемы
+        return {"text": answer, "source": "llm", "summary": summary}
+    except LLMError as exc:
+        # техническая сводка кодом: чтобы блок не молчал без Ollama
+        pnls = [float(t["pnl"]) for t in items if t.get("pnl") is not None]
+        best = worst = None
+        for t in items:
+            if t.get("pnl") is None:
+                continue
+            if best is None or float(t["pnl"]) > float(best["pnl"]):
+                best = t
+            if worst is None or float(t["pnl"]) < float(worst["pnl"]):
+                worst = t
+        win = len([p for p in pnls if p > 0])
+        stats = [
+            f"Сделок в журнале: {summary['trades']} (куплено {summary['buys']}, "
+            f"продано {summary['sells']}).",
+            f"Реализованный PnL: {summary['realized_pnl']} руб, "
+            f"комиссии ≈{summary['commissions']} руб (0.3% оборота).",
+            (f"Закрытых продаж: {len(pnls)}, из них прибыльных {win} "
+             f"({round(100 * win / len(pnls)) if pnls else 0}%)."),
+        ]
+        if best:
+            stats.append(f"Лучшая сделка: {best['ticker']} {best['action']} "
+                         f"{best['ts']} — PnL {best['pnl']} руб.")
+        if worst and (best is None or worst["ticker"] != best["ticker"]):
+            stats.append(f"Худшая сделка: {worst['ticker']} {worst['action']} "
+                         f"{worst['ts']} — PnL {worst['pnl']} руб.")
+        stats.append(f"Ollama недоступна ({exc}) — это техническая сводка; "
+                     "установите Ollama, чтобы получать разбор от модели.")
+        return {"text": "\n".join(stats), "source": "tech", "summary": summary}
+
+
+def _execute_advice(ticker: str, action: str, advice: dict | None = None,
+                    source: str = "manual") -> dict:
+    """Исполнение совета: ордер + стоп + запись сделки в журнал agent_trades."""
+    client = _client()
+    inst = client.get_instrument_by_ticker(ticker)
+    figi = inst.get("figi", "")
+    lot = int(inst.get("lot") or 1)
+    if not figi:
+        raise HTTPException(404, f"Инструмент {ticker} не найден")
+    reason = str((advice or {}).get("reason", ""))[:200]
+    out: dict = {"ticker": ticker, "action": action, "orders": []}
+    if action == "BUY":
+        # случайный повторный клик «Исполнить» удваивает позицию молча —
+        # докупать бумагу, которая уже в портфеле, запрещаем явно
+        pf_now = client.get_portfolio()
+        dup = next((p for p in pf_now.get("positions", []) if p.get("ticker") == ticker), None)
+        if dup is not None:
+            raise HTTPException(400, f"{ticker} уже в портфеле ({dup.get('lots')} лот(ов)). "
+                                     f"Повторная покупка заблокирована — усреднение делайте осознанно "
+                                     f"через приложение Т-Банка.")
+        price = _last_price_fallback(client, ticker, figi) or 0.0
+        if price <= 0:
+            raise HTTPException(502, f"Не удалось получить цену {ticker}")
+        # рынок может быть закрыт (вечер/выходные/клиринг) — иначе T-Invest
+        # отвечает непонятным «Instrument forbidden for trading by API» (30052)
+        try:
+            st = client.get_trading_status(figi)
+            status_now = st.get("trading_status", "")
+            # торги могут идти в нескольких фазах (NORMAL_TRADING, DEALER_NORMAL_TRADING…);
+            # блокируем только явное «торги недоступны» — иначе биржа сама ответит
+            if not st.get("demo") and status_now == "SECURITY_TRADING_STATUS_NOT_AVAILABLE_FOR_TRADING":
+                raise HTTPException(400, f"Рынок по {ticker} сейчас закрыт — заявка не отправлена. "
+                                         f"Агент повторит попытку на следующем прогоне "
+                                         f"(суббота: сессия 09:50–19:00 МСК; будни: 10:00–18:50, вечер 19:05–23:50).")
+        except TinkoffError:
+            pass  # статус не получили — отправляем как раньше, биржа ответит сама
+        # РАЗМЕР ПОЗИЦИИ: не 1 лот, а полная рассчитанная позиция.
+        # 1) потолок по деньгам: сколько целых лотов хватает купить с запасом
+        #    на комиссию (0.3% + буфер, иначе брокер ответит 30042);
+        # 2) потолок по риску: риск лота = (цена − стоп) × размер лота,
+        #    делим MAX_RISK_PER_TRADE_RUB — сколько лотов вписывается в лимит
+        #    риска на сделку. Итог = min(деньги, риск), но не меньше 1.
+        cash = float(pf_now.get("available_cash_rub") or 0.0)
+        usable = cash / (1.0 + FEE_PCT) - 1.0      # запас на комиссию и копейки
+        lots_cash = int(usable // (price * lot)) if price * lot > 0 else 0
+        if lots_cash < 1:
+            raise HTTPException(
+                400, f"Не хватает денег даже на 1 лот {ticker} "
+                     f"(лот ≈ {round(price * lot, 2)} ₽, свободно {round(cash, 2)} ₽). "
+                     f"Заявка не отправлена.")
+        lots = lots_cash
+        stop = (advice or {}).get("stop_loss_price")
+        try:
+            stop_f = float(stop) if stop else 0.0
+        except (TypeError, ValueError):
+            stop_f = 0.0
+        if 0 < stop_f < price:
+            risk_per_lot = (price - stop_f) * lot
+            if risk_per_lot > 0:
+                lots_risk = max(1, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
+                lots = min(lots, lots_risk)
+        else:
+            # стопа нет — лимит риска считаем по позиции ЦЕЛИКОМ
+            # (худший случай): не больше MAX_RISK_PER_TRADE_RUB в бумагу
+            lots = min(lots, max(1, int(config.MAX_RISK_PER_TRADE_RUB // (price * lot)))
+                       if price * lot > 0 else lots)
+        order = client.post_limit_order(figi, lots, "Buy", price)
+        out["orders"].append({"type": "limit_buy", "lots": lots, "price": round(price, 2),
+                              **order})
+        _log_trade(ticker, "BUY", lots, lot, price, None, source,
+                   str(order.get("orderId", "")), reason)
+        if stop_f and stop_f < price:
+            so = client.post_stop_order(figi, lots, stop_f)
+            out["orders"].append({"type": "stop_loss", "lots": lots,
+                                  "stop": round(stop_f, 2), **so})
+    else:  # SELL — рыночная продажа всей позиции
+        pf = client.get_portfolio()
+        pos = next((p for p in pf.get("positions", []) if p.get("ticker") == ticker), None)
+        if not pos or int(pos.get("lots") or 0) <= 0:
+            raise HTTPException(400, f"Позиции {ticker} на счёте нет — продавать нечего")
+        lots = int(pos["lots"])
+        order = client.post_market_order(figi, lots, "Sell")
+        # PnL продажи: цена рынка против средней цены покупки из портфеля
+        avg = float(pos.get("average_price") or 0.0)
+        last = _last_price_fallback(client, ticker, figi) or avg
+        pnl = (last - avg) * lots * lot if avg > 0 else None
+        out["orders"].append({"type": "market_sell", "lots": lots,
+                              "price": round(last, 2), **order})
+        _log_trade(ticker, "SELL", lots, lot, last, pnl, source,
+                   str(order.get("orderId", "")), reason)
+    return out
+
+
+# ---------------- модельный портфель (правая панель) ----------------
+
+@app.get("/api/model-portfolio")
+def model_portfolio(months: int = 2, top: int = 6) -> dict:
+    """«Портфель от модели»: раскладка свободных денег по итогам анализа рынка.
+
+    Анализ ~2 месяца по пулу ликвидных бумаг, отбор топ-N по рангу, веса
+    пропорциональны рангу (потолок 35% на бумагу — тот же секторальный лимит),
+    лоты считаются от свободных денег счёта.
+    """
+    try:
+        pf = _client().get_portfolio()
+        cash = max(0.0, float(pf.get("available_cash_rub") or 0.0))
+    except Exception:  # noqa: BLE001
+        cash = 0.0
+    rec = _build_recommendation(cash, days=max(30, int(months) * 30))
+    picks = [p for p in rec["picks"] if p.get("rank") is not None][:max(1, int(top))]
+    if not picks:
+        return {"total_cash": cash, "items": [], "cash_left": cash,
+                "market_trend": rec.get("market_trend")}
+    ranks = [max(1.0, p["rank"]) for p in picks]
+    s = sum(ranks)
+    items = []
+    used = 0.0
+    for p, r in zip(picks, ranks):
+        weight = min(0.35, r / s)          # потолок на бумагу
+        amount = cash * weight
+        lots = int(amount // p["lot_cost"]) if p["lot_cost"] > 0 else 0
+        used += lots * p["lot_cost"]
+        items.append({"ticker": p["ticker"], "rank": p["rank"], "score": p.get("score"),
+                      "ensemble_vote": p.get("ensemble_vote"),
+                      "news_tone": p.get("news_tone"),
+                      "weight_pct": round(weight * 100, 1),
+                      "amount_rub": round(amount, 0),
+                      "price": p.get("price"), "lot_cost": p["lot_cost"],
+                      "lots": lots})
+    # перенормировка: недобор из-за потолка 35% отдаём в кэш
+    return {"total_cash": round(cash, 2), "items": items,
+            "cash_left": round(cash - used, 2),
+            "market_trend": rec.get("market_trend")}
+
+
+# ---------------- прогноз на 5 / 15 дней ----------------
+
+FORECAST_SYSTEM_PROMPT = (
+    "Ты аналитик Московской биржи. Тебе дают сводки по нескольким бумагам: "
+    "цена, моментум, техскор, голоса стратегий, тон новостей, состояние рынка. "
+    "Спрогнозируй ожидаемое изменение цены каждой бумаги через 5 и 15 торговых дней. "
+    "Ответь СТРОГО JSON без пояснений: {\"items\": [{\"ticker\": str, "
+    "\"change_pct_5d\": число, \"change_pct_15d\": число, \"comment\": \"кратко по-русски\"}]}. "
+    "change_pct — проценты (может быть отрицательным). Не выдумывай тикеров — "
+    "используй только перечисленные."
+)
+
+
+def _tech_forecast(raw: list, rank: float, regime_trend: str | None,
+                   tone: int) -> dict:
+    """Экстраполяция без LLM: моментум с затуханием + поправки рынка/новостей."""
+    try:
+        summary = analysis_summary(raw)
+        mom = summary.get("momentum_%", {}) or {}
+        chg5 = float(mom.get("chg_5") or 0.0)
+        chg20 = float(mom.get("chg_20") or 0.0)
+    except Exception:  # noqa: BLE001
+        chg5, chg20 = 0.0, 0.0
+    f5 = chg5 * 0.5          # недельный моментум затухает примерно вдвое
+    f15 = chg20 * 0.4        # месячный — примерно на 60%
+    if regime_trend == "down":
+        f5, f15 = f5 - 1.0, f15 - 2.0
+    elif regime_trend == "up":
+        f5, f15 = f5 + 0.5, f15 + 1.0
+    f5 += tone * 0.7
+    f15 += tone * 1.2
+    return {"change_pct_5d": round(max(-15.0, min(15.0, f5)), 1),
+            "change_pct_15d": round(max(-25.0, min(25.0, f15)), 1),
+            "comment": f"экстраполяция моментума (ранг {rank}, рынок {regime_trend or '?'}, "
+                       f"новости {'+' if tone > 0 else ''}{tone})"}
+
+
+@app.get("/api/forecast")
+def forecast(top: int = 5) -> dict:
+    """Прогноз «что вырастет через 5 и 15 дней»: LLM по топ-N бумагам пула.
+
+    LLM смотрит сводки (техника + стратегии + новости + рынок) и даёт ожидаемое
+    изменение в %. Без LLM — честная экстраполяция моментума (advice_source=tech).
+    """
+    # подборка с огромным cash — берём весь ранжированный пул без фильтра лотов
+    rec = _build_recommendation(1_000_000_000.0, days=60)
+    picks = [p for p in rec["picks"] if p.get("rank") is not None][:max(1, int(top))]
+    regime_trend = rec.get("market_trend")
+    try:
+        all_news = fetch_news(feeds=_parse_feeds())
+    except Exception:  # noqa: BLE001
+        all_news = []
+    out = []
+    for p in picks:
+        try:
+            raw, source = _fetch_candles(p["ticker"], days=60)
+            _, tone = digest_for_ticker(all_news, p["ticker"])
+            out.append({"ticker": p["ticker"], "rank": p["rank"], "price": p.get("price"),
+                        "score": p.get("score"), "news_tone": tone, "source": source,
+                        **_tech_forecast(raw, p["rank"], regime_trend, tone)})
+        except Exception as exc:  # noqa: BLE001
+            out.append({"ticker": p["ticker"], "error": str(exc)})
+    # LLM-слой поверх техники: один батч-промпт по всем топ-N
+    if out:
+        lines = [f"Рынок в целом: {regime_trend or 'не определён'}."]
+        for r in out:
+            if "error" in r:
+                continue
+            lines.append(
+                f"{r['ticker']}: цена {r.get('price')} руб, техскор {r.get('score')}, "
+                f"тон новостей {r.get('news_tone')}, "
+                f"экстраполяция: 5д {r['change_pct_5d']}%, 15д {r['change_pct_15d']}%")
+        try:
+            answer = chat(FORECAST_SYSTEM_PROMPT, "\n".join(lines), fmt=FORECAST_SCHEMA)
+            data = extract_json(answer)
+            by_ticker = {str(d.get("ticker", "")).upper(): d
+                         for d in data.get("items", []) if isinstance(d, dict)}
+            for r in out:
+                d = by_ticker.get(r.get("ticker", ""))
+                if d:
+                    r["change_pct_5d"] = d.get("change_pct_5d", r["change_pct_5d"])
+                    r["change_pct_15d"] = d.get("change_pct_15d", r["change_pct_15d"])
+                    r["comment"] = d.get("comment", r["comment"])
+                    r["advice_source"] = "llm"
+        except LLMError:
+            for r in out:
+                r["advice_source"] = "tech"
+    else:
+        pass
+    return {"market_trend": regime_trend, "items": out}
+
+
+# ============================== market data ==============================
+
+@app.get("/api/candles/{ticker}")
+def candles(ticker: str, days: int = 30) -> dict:
+    """Свечи + индикаторы (SMA10, EMA10, RSI14) по тикеру. Свечи сохраняются в БД."""
+    raw, source = _fetch_candles(ticker, days)
+    try:
+        _store_candles(ticker, raw, source)
+    except Exception as exc:  # noqa: BLE001 — сохранение не должно ломать выдачу
+        log.warning("store candles %s: %s", ticker, exc)
+    df = calculate_indicators(pd.DataFrame(raw))
+    rows = df.tail(days * 3).to_dict(orient="records")
+    last = df.iloc[-1] if not df.empty else None
+    return {
+        "ticker": ticker.upper(), "source": source, "demo": source == "DEMO",
+        "count": len(rows), "candles": rows,
+        "last": None if last is None else {
+            "ts": str(last.get("ts", "")), "close": float(last["close"]),
+            "sma_10": None if pd.isna(last.get("sma_10")) else float(last["sma_10"]),
+            "ema_10": None if pd.isna(last.get("ema_10")) else float(last["ema_10"]),
+            "rsi_14": None if pd.isna(last.get("rsi_14")) else float(last["rsi_14"]),
+        },
+    }
+
+
+@app.get("/api/news")
+def news(limit: int = 40) -> dict:
+    """Свежие RSS-новости (РБК, Интерфакс, Ведомости, Ъ — или из .env RSS_FEEDS)."""
+    items = fetch_news(feeds=_parse_feeds(), limit_per_feed=limit)
+    return {"count": len(items), "news": items}
+
+
+# ============================== экономика → курс рубля ==============================
+# ВАЖНО: эти роуты объявлены ДО /api/news/{ticker}, иначе FastAPI съедает
+# "directions"/"econ"/"direction" как имя тикера.
+
+# Парсер макро-новостей (ЦБ РФ, РБК-Экономика, Ведомости-Финансы, Ъ-Финансы):
+# сухие выжимки по темам с механикой влияния. Работает без LLM; нарратив — опционально.
+
+@app.get("/api/news/econ")
+def news_econ(hours: int = 24) -> dict:
+    """Сухая выжимка экономических новостей за часы: тема + влияние на рубль."""
+    return econ_digest(hours=hours)
+
+
+@app.get("/api/news/directions")
+def news_directions() -> dict:
+    """Список готовых направлений для фильтра новостей (любой тикер тоже подходит)."""
+    return {"directions": sorted(DIRECTION_KEYWORDS.keys())}
+
+
+@app.get("/api/news/direction/{name}")
+def news_direction(name: str, hours: int = 24) -> dict:
+    """Сухая выжимка новостей ПО ЛЮБОМУ НАПРАВЛЕНИЮ: сектор (нефтегаз, банки,
+    металлы, тех, ритейл, валюта, облигации), макро (econ) или любой тикер.
+    Выбираете направление — новости и механика влияния перестраиваются под него."""
+    name = name.strip()
+    if normalize_direction(name) == "econ":
+        return econ_digest(hours=hours)
+    return direction_digest(name, hours=hours)
+
+
+@app.post("/api/news/direction/{name}/summary")
+def news_direction_summary(name: str, hours: int = 24) -> dict:
+    """LLM-обзор новостей по направлению (перестраивает картину под выбор)."""
+    name = name.strip()
+    digest = (econ_digest(hours=hours) if normalize_direction(name) == "econ"
+              else direction_digest(name, hours=hours))
+    if not digest["items"]:
+        return {"summary": "За окно времени новостей по направлению не найдено.",
+                "count": 0, "direction": digest.get("direction", name)}
+    system = (
+        "Ты — финансовый аналитик. По заголовкам новостей составь сухой обзор "
+        "для частного инвестора ПО ВЫБРАННОМУ НАПРАВЛЕНИЮ: что происходит, "
+        "какие факторы сейчас главные и как они обычно влияют на этот актив/сектор. "
+        "Без советов покупать/продавать. 5-8 предложений по-русски."
+    )
+    user = direction_summary_prompt(digest)
+    try:
+        raw = chat(system, user)
+        from .llm_client import extract_json
+        data = extract_json(raw)
+        summary = str(data.get("summary") or data.get("text") or "").strip()
+        if not summary:
+            summary = "Модель не вернула текст обзора — см. сырые выжимки."
+    except LLMError as exc:
+        raise HTTPException(502, str(exc))
+    return {"summary": summary, "count": digest["count"], "tone": digest["tone"],
+            "direction": digest.get("direction", name)}
+
+
+@app.post("/api/news/econ/summary")
+def news_econ_summary(hours: int = 24) -> dict:
+    """LLM-обзор выжимки экономических новостей (сухой нарратив, JSON)."""
+    digest = econ_digest(hours=hours)
+    if not digest["items"]:
+        return {"summary": "За окно времени экономических новостей не найдено.",
+                "count": 0}
+    system = (
+        "Ты — финансовый аналитик. По заголовкам экономических новостей составь "
+        "сухой обзор для частного инвестора: какие факторы сейчас двигают рубль "
+        "и рынок (ставка ЦБ, нефть, санкции, мировые ЦБ). Без советов покупать/"
+        "продавать. 5-8 предложений по-русски."
+    )
+    user = econ_summary_prompt(digest)
+    try:
+        raw = chat(system, user)
+        from .llm_client import extract_json
+        data = extract_json(raw)
+        summary = str(data.get("summary") or data.get("text") or "").strip()
+        if not summary:
+            summary = "Модель не вернула текст обзора — см. сырые выжимки."
+    except LLMError as exc:
+        raise HTTPException(502, str(exc))
+    return {"summary": summary, "count": digest["count"], "tone": digest["tone"],
+            "themes": digest["themes"]}
+
+
+@app.get("/api/news/{ticker}")
+def news_by_ticker(ticker: str, hours: int = 24) -> dict:
+    """Дайджест новостей по тикеру + суммарная тональность (-2..+2)."""
+    items = fetch_news(feeds=_parse_feeds())
+    digest, tone = digest_for_ticker(items, ticker.upper(), hours=hours)
+    return {"ticker": ticker.upper(), "hours": hours, "tone": tone, "digest": digest}
+
+
+# ============================== глубокий анализ (история 3 года) ==============================
+# Фишка «зашёл — хочу купить доллар — смотрю историю пары за 3 года»: сезонность,
+# выбросы, коридор. Ответ даёт код (числа) + опционально LLM (проговаривание).
+
+@app.get("/api/depth/{ticker}")
+def depth(ticker: str, days: int = 1095, narrative: bool = True) -> dict:
+    """Глубокий анализ истории: сезонность по месяцам, выбросы, коридор 3 лет.
+
+    narrative=true — добавляет сухое текстовое резюме (код, без LLM, всегда быстро).
+    """
+    ticker = ticker.upper().strip()
+    candles, source = collect_history(_fetch_candles, ticker, days=min(days, 1100))
+    stats = depth_analysis(candles)
+    stats["ticker"] = ticker
+    stats["source"] = source
+    if not stats.get("error"):
+        # самокоррекция по журналу прогнозов + запись нового прогноза в журнал
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            if conn is not None:
+                try:
+                    cal = calibration_for(conn, ticker)
+                    if stats.get("forecast"):
+                        pts = stats["forecast"].get("points") or []
+                        if pts:
+                            stats["forecast"]["base_price"] = float(candles[-1]["close"])
+                            # переточек конуса с калибровкой (дрейф/ширина)
+                            fc = forecast_cone(candles, horizon=30, fit_days=120,
+                                               band_mult=cal.get("band_mult", 1.0),
+                                               drift_scale=cal.get("drift_scale", 1.0))
+                            if fc:
+                                stats["forecast"] = fc
+                            record_forecast(conn, ticker, stats["forecast"],
+                                            source="depth", horizon=30,
+                                            fit_days=120,
+                                            base_date=str(candles[-1]["ts"])[:10])
+                    note = correction_note(cal)
+                    if note:
+                        stats["forecast_correction"] = note
+                finally:
+                    conn.close()
+        except Exception as exc:  # noqa: BLE001 — журнал не роняет анализ
+            log.warning("forecast journal (depth %s): %s", ticker, exc)
+    if narrative and not stats.get("error"):
+        stats["narrative"] = narrative_text(stats)
+    return stats
+
+
+@app.get("/api/depth/{ticker}/llm")
+def depth_llm(ticker: str, days: int = 1095) -> dict:
+    """LLM-нарратив по глубокому анализу (объяснение истории человеческим языком)."""
+    ticker = ticker.upper().strip()
+    candles, source = collect_history(_fetch_candles, ticker, days=min(days, 1100))
+    stats = depth_analysis(candles)
+    stats["ticker"] = ticker
+    if stats.get("error"):
+        return {"narrative": stats["error"], "stats": stats}
+    try:
+        raw = chat(
+            "Ты — финансовый аналитик. Отвечай СТРОГО JSON без текста вокруг: "
+            '{"summary": "объяснение по-русски, 6-10 предложений"}. '
+            "Опирайся только на данные пользователя, без советов покупать/продавать.",
+            llm_narrative_prompt(stats), fmt=SUMMARY_SCHEMA)
+        try:
+            data = extract_json(raw)
+            narrative = str(data.get("summary") or data.get("text") or "").strip()
+        except LLMError:
+            narrative = ""
+        if not narrative:
+            narrative = raw.strip() or narrative_text(stats)
+    except LLMError as exc:
+        raise HTTPException(502, f"Ollama недоступна, используй обычный "
+                                 f"/api/depth/{ticker} (текст из кода): {exc}")
+    return {"narrative": narrative, "stats": stats}
+
+
+@app.get("/api/dividends/{ticker}")
+def dividends_endpoint(ticker: str, ahead_days: int = 45) -> dict:
+    """Дивиденды и ближайшая отсечка реестра («дивидендный гэп»).
+
+    Двойной контур: T-Invest GetDividends (если есть токен) → открытый
+    MOEX ISS → source="none". Токен не обязателен: MOEX отдаёт бесплатно.
+    """
+    ticker = ticker.upper().strip()
+    from .dividends import dividends_info
+    client = None
+    if not config.demo_mode():
+        try:
+            client = _client()
+        except Exception as exc:  # noqa: BLE001 — есть фолбэк на MOEX
+            log.warning("dividends: tinkoff client недоступен: %s", exc)
+    return dividends_info(ticker, client=client, ahead_days=ahead_days)
+
+
+# ============================== стратегии, скоринг, бэктест ==============================
+# Супер-проект (25.12): лучшее из открытых проектов Т-Инвестиций —
+# слой стратегий (invest-bot), Калман (NeuroInvest), скоринг-карточки (ttb),
+# бэктест-эмулятор (tinkoff-invest). Всё работает без LLM — мгновенно.
+
+@app.get("/api/strategies/{ticker}")
+def strategies_endpoint(ticker: str, days: int = 60) -> dict:
+    """Голоса всех стратегий по тикеру + итоговый ансамбль-совет."""
+    ticker = ticker.upper().strip()
+    raw, source = _fetch_candles(ticker, days)
+    ens = ensemble(raw)
+    return {"ticker": ticker, "source": source, "bars": len(raw),
+            "vote": ens["vote"], "score": ens["score"], "agree": ens["agree"],
+            "signals": ens.get("signals", [])}
+
+
+@app.get("/api/score/{ticker}")
+def score_endpoint(ticker: str, days: int = 90) -> dict:
+    """Скоринг-карточка инструмента (0..100) с компонентами + режим рынка."""
+    ticker = ticker.upper().strip()
+    raw, source = _fetch_candles(ticker, days)
+    regime = _market_regime(days=90)
+    card = instrument_score(raw, market_trend=regime.get("trend"))
+    card.update({"ticker": ticker, "source": source, "market_regime_source": regime.get("source")})
+    return card
+
+
+@app.get("/api/watchlist-score")
+def watchlist_score(days: int = 90) -> dict:
+    """Скоринг-карточки всех тикеров ватчлиста (для дашборда одним запросом)."""
+    tickers = [t.strip().upper() for t in config.WATCHLIST.split(",") if t.strip()]
+    # режим рынка один на весь ватчлист: сначала IMOEX, фолбэк — композит по кэшу
+    try:
+        regime_trend = _market_regime(days=90).get("trend")
+    except Exception:  # noqa: BLE001 — режим не должен ломать скоринг
+        regime_trend = None
+    out = []
+    for t in tickers:
+        try:
+            raw, source = _fetch_candles(t, days)
+            card = instrument_score(raw, market_trend=regime_trend)
+            out.append({"ticker": t, "source": source, **card})
+        except HTTPException as exc:
+            out.append({"ticker": t, "error": str(exc.detail)})
+        except Exception as exc:  # noqa: BLE001 — один тикер не роняет ватчлист
+            out.append({"ticker": t, "error": str(exc)})
+    out.sort(key=lambda c: (c.get("score") is None, -(c.get("score") or 0)))
+    return {"count": len(out), "scores": out}
+
+
+class BacktestIn(BaseModel):
+    ticker: str
+    days: int = 180
+    strategy: str = "sma_cross"
+    fee: float = 0.003                 # комиссия за сделку (0.0005 — активный тариф)
+    slippage: float = 0.0005           # проскальзывание на сделку (доля)
+    risk_free_annual_pct: float = 0.0  # безрисковая ставка, % годовых (напр. LQDT)
+    max_hold_bars: int | None = None   # свинг: time-stop, баров
+    stop_pct: float | None = None      # свинг: стоп-лосс от входа
+    take_pct: float | None = None      # свинг: тейк-профит от входа
+
+
+@app.post("/api/backtest")
+def backtest(body: BacktestIn) -> dict:
+    """Бэктест: fee + проскальзывание, эталоны buy&hold и безрисковая ставка."""
+    ticker = body.ticker.upper().strip()
+    raw, source = _fetch_candles(ticker, body.days)
+    result = run_backtest(raw, strategy=body.strategy,
+                          fee=body.fee,
+                          slippage=body.slippage,
+                          risk_free_annual_pct=body.risk_free_annual_pct,
+                          max_hold_bars=body.max_hold_bars,
+                          stop_pct=body.stop_pct,
+                          take_pct=body.take_pct)
+    return {"ticker": ticker, "source": source, "bars": len(raw), **result}
+
+
+@app.get("/api/swing")
+def swing_summary(ticker: str, days: int = 180, fee: float = 0.0005,
+                  max_hold_bars: int = 3, stop_pct: float = 0.02,
+                  take_pct: float = 0.03) -> dict:
+    """Свинг-сводка 1–3 дня: сигналы трёх свинг-стратегий + общий вердикт +
+    мини-бэктест каждой (time-stop/стоп/тейк, активный тариф 0.05% по умолчанию).
+
+    Это отдельный режим от общего ансамбля: mean reversion на растущем рынке
+    честно говорит «жди отката», а не «продавай позицию».
+    """
+    tk = ticker.upper().strip()
+    raw, source = _fetch_candles(tk, days)
+    vote = swing_vote(raw)
+    # голос дня пишется в журнал свинг-сигналов (дедуп: тикер+дата+голос)
+    if vote.get("vote") in ("BUY", "SELL") and raw:
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            if conn is not None:
+                try:
+                    record_swing(conn, tk, vote["vote"], vote["score"],
+                                 vote["signals"], float(raw[-1]["close"]))
+                finally:
+                    conn.close()
+        except Exception:  # noqa: BLE001 — журнал не должен ломать выдачу
+            pass
+    backtests = []
+    for name in SWING_STRATEGIES:
+        r = run_backtest(raw, strategy=name, fee=fee,
+                         max_hold_bars=max_hold_bars, stop_pct=stop_pct,
+                         take_pct=take_pct, risk_free_annual_pct=16.0)
+        backtests.append({
+            "strategy": name,
+            "total_return_%": r.get("total_return_%"),
+            "alpha_vs_risk_free_%": r.get("alpha_vs_risk_free_%"),
+            "trades": r.get("trades"),
+            "win_rate_%": r.get("win_rate_%"),
+            "max_drawdown_%": r.get("max_drawdown_%"),
+            "avg_hold_bars": r.get("avg_hold_bars"),
+            "exit_reasons": r.get("exit_reasons"),
+        })
+    return {"ticker": tk, "source": source, "bars": len(raw),
+            "fee_%": round(fee * 100, 3),
+            "params": {"max_hold_bars": max_hold_bars, "stop_pct": stop_pct,
+                       "take_pct": take_pct},
+            **vote, "backtests": backtests}
+
+
+@app.get("/api/swing/accuracy")
+def swing_accuracy_ep() -> dict:
+    """Винрейт свинг-сигналов: всего и по неделям (закрытые сигналы)."""
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        return swing_accuracy(conn)
+    finally:
+        conn.close()
+
+
+@app.post("/api/swing/verify")
+def swing_verify_ep() -> dict:
+    """Сверить открытые свинг-сигналы с фактом (вход на след. открытии, выход через 3 торговых дня)."""
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        return verify_swings(conn, lambda tk, days: _fetch_candles(tk, days)[0])
+    finally:
+        conn.close()
+
+
+# ============================== analyze ==============================
+
+class AnalyzeIn(BaseModel):
+    ticker: str
+
+
+@app.post("/api/analyze")
+def analyze(body: AnalyzeIn) -> dict:
+    """Полный цикл анализа: свечи + индикаторы + новости -> LLM -> риск-фильтр.
+
+    LLM только советует: решение проходит validate() из risk_manager.py.
+    Возвращает решение, вердикт риск-фильтра и список причин запрета.
+    """
+    ticker = body.ticker.upper().strip()
+    if not ticker:
+        raise HTTPException(400, "Пустой тикер")
+
+    # 1. данные
+    raw, source = _fetch_candles(ticker, days=30)
+    df = calculate_indicators(pd.DataFrame(raw))
+    if df.empty or len(df) < 15:
+        raise HTTPException(502, f"Слишком мало свечей по {ticker} ({len(df)}), анализ невозможен")
+    last = df.iloc[-1]
+    price = float(last["close"])
+    prev_close = float(df.iloc[-2]["close"])
+    change_24h = (price / prev_close - 1) * 100 if prev_close else 0.0
+
+    # 2. новости
+    items = fetch_news(feeds=_parse_feeds())
+    news_lines, tone = digest_for_ticker(items, ticker, hours=24)
+    # «горячие слова»: новостные триггеры (дивиденды, санкции, допэмиссия…)
+    hw = hot_words_for(items, ticker, hours=24)
+
+    # 3. портфель и лимиты
+    portfolio = _demo_portfolio_state()
+    limits = _limits()
+
+    # 4. промпт
+    name = ticker
+    # режим рынка («поводырь»): IMOEX → композит по кэшу → None
+    regime_trend = None
+    regime_source = "none"
+    try:
+        _reg = _market_regime(days=90)
+        regime_trend = _reg.get("trend")
+        regime_source = _reg.get("source", "none")
+    except Exception as exc:  # noqa: BLE001 — режим не должен ломать анализ
+        log.warning("market regime %s: %s", ticker, exc)
+    lot = 1
+    try:
+        _ins = _client().get_instrument_by_ticker(ticker)
+        name = _ins.get("name", ticker)
+        lot = int(_ins.get("lot") or 1)
+    except TinkoffError:
+        pass
+    context = {
+        "current_datetime": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M МСК"),
+        "ticker": ticker, "instrument_name": name,
+        "current_price": round(price, 2),
+        "lot_size": lot,
+        "lot_cost": round(price * lot, 2),
+        "price_change_24h": round(change_24h, 2),
+        "sma_10": None if pd.isna(last.get("sma_10")) else round(float(last["sma_10"]), 2),
+        "ema_10": None if pd.isna(last.get("ema_10")) else round(float(last["ema_10"]), 2),
+        "rsi_14": None if pd.isna(last.get("rsi_14")) else round(float(last["rsi_14"]), 2),
+        "period_high": round(float(df["high"].tail(30).max()), 2),
+        "period_low": round(float(df["low"].tail(30).min()), 2),
+        "available_cash_rub": round(portfolio.available_cash_rub, 2),
+        "max_risk_per_trade_rub": limits.max_risk_per_trade_rub,
+        "max_allocation_percent": limits.max_issuer_percent,
+        "min_confidence": limits.min_confidence,
+        "parsed_news_list": news_lines,
+        "news_tone": ("нейтральный" if tone == 0 else
+                      ("позитивный" if tone > 0 else "негативный")) + f" ({tone})",
+        "hot_words": hot_words_text(hw) if hw else "нет за 24 ч",
+        "hot_words_score": sum(h["tone"] for h in hw) if hw else 0,
+    }
+    # Расширенная тех-сводка: Калман-тренд, волатильность, просадка, моментум,
+    # Боллинджер + голоса стратегий (ансамбль). LLM получает готовую математику.
+    try:
+        summary = analysis_summary(raw)
+        context["tech_summary"] = summary
+        # плоские плейсхолдеры для USER_PROMPT_TEMPLATE.md
+        kal = summary.get("kalman", {})
+        context["kalman_trend"] = kal.get("trend", "—")
+        context["kalman_strength"] = kal.get("trend_strength", "—")
+        context["kalman_forecast"] = kal.get("predicted_next", "—")
+        context["vol_annual"] = summary.get("volatility_annual_%", "—")
+        dd = summary.get("drawdown_%", {})
+        context["drawdown_current"] = dd.get("current_dd", "—")
+        mom = summary.get("momentum_%", {})
+        context["momentum_1d"] = mom.get("chg_1", "—")
+        context["momentum_5d"] = mom.get("chg_5", "—")
+        context["momentum_20d"] = mom.get("chg_20", "—")
+        context["volume_ratio"] = (summary.get("volume_vs_avg") or {}).get("ratio", "—")
+        context["market_regime"] = (
+            f"{regime_trend} (источник: {regime_source})" if regime_trend
+            else "не определён")
+        atr14 = summary.get("atr_14") or {}
+        context["atr_14"] = atr14.get("atr", "—")
+        # рекомендуемый технический стоп по ATR: модель не должна ставить стоп «на глаз»
+        s15, s2 = atr14.get("stop_long_1_5x"), atr14.get("stop_long_2x")
+        context["atr_stop_recommended"] = (
+            f"стоп-лосс для лонга 1.5–2 ATR: {s15}–{s2} руб (ATR(14)={atr14.get('atr')})"
+            if s15 and s2 else "—")
+        ens = ensemble(raw)
+        context["strategies_vote"] = {k: v for k, v in ens.items() if k != "signals"}
+        context["strategies_detail"] = [
+            {k: s[k] for k in ("strategy", "action", "confidence", "reasons")}
+            for s in ens.get("signals", [])]
+        # текстовые строки для промпта: "sma_cross: BUY 62 — ..."
+        context["strategies_lines"] = "\n".join(
+            f"- {s['strategy']}: {s['action']} (уверенность {s['confidence']}) — "
+            f"{'; '.join(s['reasons'])}" for s in ens.get("signals", []))
+        context["strategies_vote_text"] = (
+            f"{ens.get('vote', '—')} (баланс {ens.get('score', '—')}, "
+            f"согласие {ens.get('agree', '—')})")
+    except Exception as exc:  # noqa: BLE001 — сводка не должна ломать анализ
+        log.warning("tech_summary %s: %s", ticker, exc)
+    try:
+        answer = chat(load_system_prompt({"min_confidence": limits.min_confidence}),
+                      build_user_prompt(context), fmt=SIGNAL_JSON_SCHEMA)
+        decision = extract_json(answer)
+    except LLMError as exc:
+        raise HTTPException(502, str(exc))
+
+    # 5. подстраховка слабой модели: пересчитываем Risk/Reward.
+    # ВАЖНО: тикер перезаписываем ВСЕГДА — галлюцинированный тикер LLM иначе
+    # ломает проверку концентрации (позиция ищется по несуществующему тикеру).
+    # Базой R/R берём лимитную цену, если задана (та же логика в risk_manager).
+    decision["ticker"] = ticker
+    decision["_current_price"] = price
+    try:
+        stop, target = decision.get("stop_loss_price"), decision.get("take_profit_price")
+        if stop and target:
+            base = float(decision.get("limit_price") or price)
+            decision["risk_reward_ratio"] = round(
+                abs(float(target) - base) / abs(base - float(stop)), 2)
+    except (TypeError, ValueError, ZeroDivisionError):
+        pass
+
+    # 6. жёсткий риск-фильтр
+    phase_name = "TRADING"
+    try:
+        status = _client().get_trading_status(_client().get_instrument_by_ticker(ticker)["figi"])
+        phase_name = str(status.get("trading_status", "TRADING"))
+    except Exception:  # noqa: BLE001 — статус торгов не критичен
+        pass
+    trading_phase = TradingPhase(is_trading=phase_name == "TRADING", name=phase_name)
+    risk_ok, reasons = validate(decision, portfolio, trading_phase, limits)
+    decision.pop("_current_price", None)  # служебное поле — не в журнал и не в UI
+
+    # 7. журналы: llm_answers (все ответы модели + скоринг для будущей
+    #    разбивки винрейта по корзинам) + deals (пропущенные фильтром)
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            signal_score = instrument_score(raw, market_trend=regime_trend).get("score")
+        except Exception:  # noqa: BLE001 — скоринг не обязателен для журнала
+            signal_score = None
+        save_llm_answer(conn, ticker, price, answer, decision, risk_ok, reasons,
+                        signal_score=signal_score)
+        conn.close()
+    except Exception as exc:  # noqa: BLE001 — журнал не должен ломать анализ
+        log.warning("llm_answers journal: %s", exc)
+    if risk_ok and str(decision.get("action", "")).upper() not in ("HOLD", "NONE", ""):
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            create_deal(conn, (ticker, datetime.now(timezone.utc).isoformat(),
+                               str(decision.get("action")),
+                               float(decision.get("limit_price") or price),
+                               int(decision.get("quantity_lots") or 0),
+                               str(decision.get("reason", ""))[:2000]))
+            conn.close()
+        except Exception as exc:  # noqa: BLE001 — журнал не должен ломать анализ
+            log.warning("deal journal: %s", exc)
+
+    return {
+        "ticker": ticker, "source": source, "price": price,
+        "context": context,
+        "decision": decision,
+        "risk_ok": risk_ok, "risk_reasons": reasons,
+        "phase": phase_name,
+        "hot_words": [{"word": h["word"], "tone": h["tone"], "title": h["title"],
+                       "source": h["source"]} for h in hw],
+        "sandbox": config.SANDBOX, "demo_mode": config.demo_mode(),
+    }
+
+
+@app.get("/api/news-impact")
+def news_impact(hours: int = 24) -> dict:
+    """Как свежие новости влияют на каждую открытую позицию портфеля.
+
+    По каждой позиции: тон новостей за N часов, найденные «горячие слова»
+    (с заголовками) и короткий вердикт влияния. Самые тревожные — сверху.
+    """
+    try:
+        pf = _client().get_portfolio()
+    except (TinkoffError, HTTPException) as exc:
+        raise HTTPException(502, f"Портфель недоступен: {getattr(exc, 'detail', exc)}")
+    positions = [p for p in pf.get("positions", []) if p.get("ticker")]
+    if not positions:
+        return {"hours": hours, "positions": []}
+    try:
+        items = fetch_news(feeds=_parse_feeds())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Новости недоступны: {exc}")
+    out: list[dict] = []
+    for p in positions:
+        ticker = p["ticker"]
+        hw = hot_words_for(items, ticker, hours=hours)
+        try:
+            _, tone = digest_for_ticker(items, ticker, hours=hours)
+        except Exception:  # noqa: BLE001
+            tone = 0
+        score = sum(h["tone"] for h in hw)
+        if score <= -3:
+            impact = "⚠️ Негативные новости давят на позицию — риск, стоп должен быть на месте"
+        elif score >= 2:
+            impact = "✅ Новости поддерживают позицию — повод держать"
+        elif tone < 0:
+            impact = "Лёгкий негативный фон — следи за стопом"
+        elif tone > 0 or score > 0:
+            impact = "Позитивный фон"
+        else:
+            impact = "Нейтрально — значимых новостей за период нет"
+        out.append({
+            "ticker": ticker, "name": p.get("name", ""),
+            "lots": p.get("lots"), "pnl": p.get("unrealized_pnl_rub"),
+            "tone": tone, "hot_score": score, "impact": impact,
+            "hot_words": [{"word": h["word"], "tone": h["tone"],
+                           "title": h["title"], "source": h["source"],
+                           "via": h.get("via", "")} for h in hw],
+        })
+    out.sort(key=lambda r: (r["hot_score"], r["tone"]))   # тревожные сверху
+    return {"hours": hours, "positions": out}
+
+
+@app.post("/api/positions-review")
+def positions_review() -> dict:
+    """Полный разбор всех открытых позиций моделью: держать или продавать.
+
+    По каждой позиции — тот же совет, что получает автопилот (LLM, при
+    недоступности техника): действие, уверенность, стоп/тейк, причины,
+    горячие слова. Не больше 8 позиций за раз (LLM считает по очереди).
+    """
+    try:
+        pf = _client().get_portfolio()
+    except (TinkoffError, HTTPException) as exc:
+        raise HTTPException(502, f"Портфель недоступен: {getattr(exc, 'detail', exc)}")
+    positions = [p for p in pf.get("positions", []) if p.get("ticker")][:8]
+    if not positions:
+        return {"review": []}
+    try:
+        regime = _market_regime(days=90).get("trend")
+    except Exception:  # noqa: BLE001
+        regime = None
+    try:
+        all_news = fetch_news(feeds=_parse_feeds())
+    except Exception:  # noqa: BLE001
+        all_news = []
+    cash = float(pf.get("available_cash_rub") or 0.0)
+    review = []
+    for p in positions:
+        try:
+            adv = _advice_for(p["ticker"], "have", regime, all_news,
+                              cash=cash, position=p)
+        except Exception as exc:  # noqa: BLE001 — одна бумага не роняет разбор
+            adv = {"ticker": p["ticker"], "kind": "have", "error": str(exc)}
+        review.append(adv)
+    return {"review": review}
+
+
+@app.get("/api/deals")
+def deals(limit: int = 100) -> dict:
+    """Журнал решений (таблица deals в SQLite)."""
+    import sqlite3
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, ticker, datetime, action, price, quantity, reason "
+            "FROM deals ORDER BY id DESC LIMIT ?", (limit,))
+        rows = [{"id": r[0], "ticker": r[1], "datetime": r[2], "action": r[3],
+                 "price": r[4], "quantity": r[5], "reason": r[6]} for r in cur.fetchall()]
+        return {"count": len(rows), "deals": rows}
+    except sqlite3.Error as exc:
+        raise HTTPException(500, f"Ошибка БД: {exc}")
+    finally:
+        conn.close()
+
+
+# ============================== журнал ответов модели ==============================
+
+@app.get("/api/llm/answers")
+def llm_answers(limit: int = 50, bad_only: bool = False) -> dict:
+    """Журнал ВСЕХ ответов модели (llm_answers в SQLite): сырость + решение
+    + вердикт риск-фильтра. bad_only=true — только забракованные фильтром.
+
+    Зачем: разбор ошибок слабой модели -> правка SYSTEM_PROMPT.md -> снова тест.
+    """
+    import json
+    import sqlite3
+    conn = None
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        cur = conn.cursor()
+        where = "WHERE risk_ok=0" if bad_only else ""
+        cur.execute(
+            f"SELECT id, ticker, ts, price, raw, decision, risk_ok, risk_reasons "
+            f"FROM llm_answers {where} ORDER BY id DESC LIMIT ?", (limit,))
+        rows = [{"id": r[0], "ticker": r[1], "ts": r[2], "price": r[3], "raw": r[4],
+                 "decision": json.loads(r[5]) if r[5] else None,
+                 "risk_ok": bool(r[6]), "risk_reasons": r[7]} for r in cur.fetchall()]
+        cur.execute("SELECT COUNT(*), SUM(risk_ok) FROM llm_answers")
+        total, ok = cur.fetchone()
+        return {"count": len(rows), "total": total or 0,
+                "ok": ok or 0, "answers": rows}
+    except (sqlite3.Error, json.JSONDecodeError) as exc:
+        raise HTTPException(500, f"Ошибка БД: {exc}")
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+@app.get("/api/llm/answers/export")
+def llm_answers_export() -> dict:
+    """Выгрузка журнала ответов модели в CSV (для Excel/обучающих датасетов)."""
+    import csv
+    import io
+    import sqlite3
+    from fastapi import Response
+    conn = None
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        cur = conn.cursor()
+        cur.execute("SELECT id, ticker, ts, price, decision, risk_ok, risk_reasons "
+                    "FROM llm_answers ORDER BY id")
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["id", "ticker", "ts_utc", "price", "decision_json",
+                    "risk_ok", "risk_reasons"])
+        w.writerows(cur.fetchall())
+        return Response(
+            content="﻿" + buf.getvalue(),  # BOM: Excel читает UTF-8
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition":
+                     "attachment; filename=llm_answers.csv"})
+    except sqlite3.Error as exc:
+        raise HTTPException(500, f"Ошибка БД: {exc}")
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+# ============================== накопленное ==============================
+
+@app.get("/api/collect/status")
+def collect_status() -> dict:
+    """Статус накопления: график сбора, сколько данных уже в БД."""
+    conn = create_connection(str(config.DB_PATH))
+    cur = conn.cursor()
+
+    def count(table: str) -> int:
+        try:
+            cur.execute(f"SELECT COUNT(*) FROM {table}")
+            return int(cur.fetchone()[0])
+        except Exception:  # noqa: BLE001 — таблицы может ещё не быть
+            conn.rollback()
+            return 0
+
+    per_ticker = []
+    try:
+        cur.execute(
+            "SELECT ticker, COUNT(*), MIN(datetime), MAX(datetime) "
+            "FROM candles GROUP BY ticker ORDER BY ticker")
+        per_ticker = [
+            {"ticker": r[0], "candles": r[1], "from": r[2], "to": r[3]}
+            for r in cur.fetchall()]
+    except Exception:  # noqa: BLE001
+        conn.rollback()
+    db_counts = {"candles": count("candles"), "news": count("news"),
+                 "deals": count("deals")}
+    conn.close()
+    return {
+        "interval_min": config.COLLECT_INTERVAL_MIN,
+        "watchlist": _watchlist(),
+        "collecting_now": _collector_state["collecting"],
+        "last_run": _collector_state["last_run"],
+        "runs": _collector_state["runs"],
+        "last_stats": _collector_state["last_stats"],
+        "recent_errors": _collector_state["errors"][-5:],
+        "db": db_counts,
+        "candles_per_ticker": per_ticker,
+    }
+
+
+@app.post("/api/collect/run")
+def collect_run() -> dict:
+    """Ручной проход сбора (не дожидаясь таймера)."""
+    stats = _collect_pass()
+    _collector_state["last_run"] = datetime.now(timezone.utc).isoformat()
+    _collector_state["runs"] += 1
+    _collector_state["last_stats"] = stats
+    return stats
+
+
+def _latest_closes(conn) -> dict[str, float]:
+    """Последняя цена закрытия по каждому тикеру из накопленных свечей."""
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT ticker, close FROM candles "
+                    "ORDER BY datetime DESC")
+        out: dict[str, float] = {}
+        for t, c in cur.fetchall():
+            if t not in out and c is not None:
+                out[t] = float(c)
+        return out
+    except Exception:  # noqa: BLE001
+        conn.rollback()
+        return {}
+
+
+@app.get("/api/stats")
+def stats() -> dict:
+    """Анализ накопленного: как «сработали» бы решения из журнала.
+
+    Для каждого решения сравниваем цену на момент решения с последней
+    накопленной ценой закрытия: гипотетический PnL (BUY: рост цены = прибыль,
+    SELL: падение = прибыль). Плюс сводка по накопленным данным.
+    """
+    conn = create_connection(str(config.DB_PATH))
+    cur = conn.cursor()
+    closes = _latest_closes(conn)
+    try:
+        cur.execute("SELECT ticker, datetime, action, price FROM deals ORDER BY id")
+        rows = cur.fetchall()
+    except Exception:  # noqa: BLE001
+        conn.rollback()
+        rows = []
+    items = []
+    wins = losses = 0
+    pnls = []
+    for t, dt, action, price in rows:
+        action = str(action).upper()
+        if t not in closes or not price or action not in ("BUY", "SELL"):
+            continue
+        price = float(price)
+        move = (closes[t] - price) / price * 100.0
+        pnl = move if action == "BUY" else -move
+        wins += 1 if pnl > 0 else 0
+        losses += 1 if pnl <= 0 else 0
+        pnls.append(pnl)
+        items.append({"ticker": t, "datetime": dt, "action": action,
+                      "price": price, "current_price": closes[t],
+                      "pnl_percent": round(pnl, 2)})
+    conn.close()
+    # винрейт самой LLM: разметка WIN/LOSS/EXPIRED по журналу llm_answers
+    # (фоновая авто-сверка + разбивка по корзинам скоринга)
+    llm_summary: dict = {}
+    try:
+        conn2 = create_connection(str(config.DB_PATH))
+        if conn2 is not None:
+            try:
+                llm_summary = llm_winrate_summary(conn2)
+            finally:
+                conn2.close()
+    except Exception as exc:  # noqa: BLE001 — сводка LLM не должна ломать stats
+        log.warning("llm winrate summary: %s", exc)
+    return {
+        "decisions": len(rows), "evaluated": len(items),
+        "wins": wins, "losses": losses,
+        "win_rate": round(wins / (wins + losses) * 100, 1) if wins + losses else None,
+        "avg_pnl_percent": round(sum(pnls) / len(pnls), 2) if pnls else None,
+        "best": max(items, key=lambda x: x["pnl_percent"])["pnl_percent"] if items else None,
+        "worst": min(items, key=lambda x: x["pnl_percent"])["pnl_percent"] if items else None,
+        "llm": llm_summary,
+        "latest_closes": closes,
+        "details": items,
+    }

@@ -1,0 +1,222 @@
+"""Автопилот: фоновый цикл, который сам сканирует счёт и рынок и пишет советы.
+
+Логика прогона (runner) регистрируется из main.py через set_runner() — модуль
+не импортирует main (нет циклического импорта). Журнал прогонов —
+data/agent_log.json (последние 100 записей), его читает UI.
+
+Поток живёт всегда, но пока enabled=False — спит. Включается из UI
+(POST /api/agent/schedule) или разовый прогон POST /api/agent/run.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+
+_LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_log.json"
+_MAX_ENTRIES = 100
+
+_lock = threading.Lock()
+_runner: Callable[[], dict] | None = None
+_auto_exec: Callable[[dict], list] | None = None   # исполнение советов (из main)
+_auto = False                                       # режим автоторговли
+_enabled = False
+_interval_min = 60
+_running = False
+_last_run: str | None = None
+_last_error: str | None = None
+
+_stop = threading.Event()
+_wake = threading.Event()
+_enable = threading.Event()
+_thread: threading.Thread | None = None
+
+
+def set_runner(fn: Callable[[], dict]) -> None:
+    """Регистрирует функцию прогона (определена в main.py)."""
+    global _runner
+    with _lock:
+        _runner = fn
+
+
+def set_auto_executor(fn: Callable[[dict], list]) -> None:
+    """Регистрирует исполнителя советов (ордерная логика из main.py)."""
+    global _auto_exec
+    with _lock:
+        _auto_exec = fn
+
+
+def set_auto(enabled: bool) -> None:
+    """Включить/выключить автоторговлю: агент сам исполняет свои советы."""
+    global _auto
+    _auto = bool(enabled)
+    if _auto:
+        _enable.set()  # разбудить цикл, чтобы прогон начался сразу
+
+
+def _append_entry(entry: dict) -> None:
+    try:
+        _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        entries: list = []
+        if _LOG_PATH.exists():
+            try:
+                entries = json.loads(_LOG_PATH.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                entries = []
+        entries.insert(0, entry)
+        _LOG_PATH.write_text(
+            json.dumps(entries[:_MAX_ENTRIES], ensure_ascii=False, indent=1),
+            encoding="utf-8")
+    except OSError:
+        pass  # журнал не должен ронять агент
+
+
+def _run_once(trigger: str) -> dict | None:
+    """Один прогон: вызывает runner и пишет результат в журнал."""
+    global _running, _last_run, _last_error
+    with _lock:
+        if _running or _runner is None:
+            return None
+        _running = True
+    entry: dict = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                   "trigger": trigger, "advice": []}
+    try:
+        result = _runner()
+        if isinstance(result, dict):
+            entry.update(result)
+            # автоторговля: исполняем советы сразу после прогона
+            if _auto and _auto_exec is not None and not result.get("error"):
+                try:
+                    entry["executions"] = _auto_exec(result)
+                except Exception as exc:  # noqa: BLE001
+                    entry["executions"] = [{"error": str(exc)}]
+        _last_error = None
+    except Exception as exc:  # noqa: BLE001 — ошибка прогона не убивает цикл
+        entry["error"] = str(exc)
+        _last_error = str(exc)
+    finally:
+        with _lock:
+            _running = False
+            _last_run = entry["ts"]
+    _append_entry(entry)
+    return entry
+
+
+def _adaptive_interval() -> int:
+    """Интервал (мин), который агент выбирает сам — по часам МСК.
+
+    Открытый рынок (будни 10:00–18:40 МСК)  — 5 мин: свечи и новости живые.
+    Вокруг открытия/закрытия (09:00–10:00 и 18:40–19:30) — 15 мин.
+    Вечер/ночь/выходные — 60 мин: рынок закрыт, экономим прогон.
+    """
+    msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    wd, hm = msk.weekday(), msk.hour * 100 + msk.minute
+    if wd >= 5:                       # сб/вс
+        return 60
+    if 1000 <= hm < 1840:             # торговая сессия
+        return 5
+    if 900 <= hm < 1930:              # утро перед открытием / вечер после
+        return 15
+    return 60
+
+
+def _effective_interval() -> int:
+    """Сколько минут реально ждать до следующего прогона."""
+    if _auto:
+        return 5
+    if _interval_min == 0:            # 0 = «сам определяет»
+        return _adaptive_interval()
+    return max(1, _interval_min)
+
+
+def _loop() -> None:
+    while not _stop.is_set():
+        # пока выключен (ни таймер, ни автоторговля) — спим на коротком таймауте
+        if not _enabled and not _auto:
+            if _enable.wait(timeout=1.0):
+                _enable.clear()
+            continue
+        _run_once("auto" if _auto else "timer")
+        # в автоторговле смотрим рынок чаще: каждые 5 минут;
+        # interval_min=0 — агент сам выбирает интервал по активности рынка
+        interval = _effective_interval()
+        deadline = time.time() + interval * 60
+        while not _stop.is_set() and time.time() < deadline and not _wake.is_set():
+            time.sleep(1.0)
+        _wake.clear()
+
+
+def start() -> None:
+    """Запустить фоновый поток (идемпотентно)."""
+    global _thread
+    if _thread is None or not _thread.is_alive():
+        _stop.clear()
+        _thread = threading.Thread(target=_loop, name="agent-loop", daemon=True)
+        _thread.start()
+
+
+def stop() -> None:
+    _stop.set()
+    _wake.set()
+    _enable.set()
+
+
+def run_now() -> dict:
+    """Разовый прогон: если цикл спит — будим, иначе отдельный поток."""
+    if _running:
+        return {"started": False, "reason": "прогон уже идёт"}
+    if _thread is not None and _thread.is_alive() and (_enabled or _auto):
+        _wake.set()
+        return {"started": True, "reason": "таймер"}
+    threading.Thread(target=_run_once, args=("manual",),
+                     name="agent-once", daemon=True).start()
+    return {"started": True, "reason": "manual"}
+
+
+def schedule(enabled: bool, interval_min: int = 0) -> dict:
+    """Включить/выключить таймер.
+
+    interval_min=0 (по умолчанию) — агент сам определяет интервал по активности
+    рынка (чаще на сессии, реже ночью). Положительное число — фиксированный.
+    """
+    global _enabled, _interval_min
+    _interval_min = max(0, int(interval_min)) if interval_min > 0 else 0
+    _enabled = bool(enabled)
+    if _enabled:
+        _enable.set()  # разбудить цикл, чтобы прогон начался сразу
+    return status()
+
+
+def status() -> dict:
+    return {
+        "enabled": _enabled,
+        "interval_min": _interval_min,
+        "adaptive": _interval_min == 0,
+        "effective_interval_min": _effective_interval(),
+        "running": _running,
+        "auto": _auto,
+        "last_run": _last_run,
+        "last_error": _last_error,
+    }
+
+
+def history(limit: int = 20) -> list:
+    try:
+        if _LOG_PATH.exists():
+            entries = json.loads(_LOG_PATH.read_text(encoding="utf-8"))
+            return entries[:max(1, limit)]
+    except (json.JSONDecodeError, OSError):
+        pass
+    return []
+
+
+def clear_history() -> dict:
+    """Очистить журнал прогонов (сделки в БД не трогаем)."""
+    try:
+        _LOG_PATH.unlink(missing_ok=True)
+        return {"ok": True}
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}

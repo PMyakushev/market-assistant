@@ -1,0 +1,1228 @@
+"""Тесты супер-проекта: Калман/анализ, стратегии/ансамбль, бэктест, скоринг, клиент v2."""
+import math
+
+import numpy as np
+import pytest
+
+from app.analysis import (analysis_summary, bollinger, drawdown, kalman_adaptive,
+                          kalman_smooth, momentum, volume_anomaly)
+from app.backtest import run_backtest
+from app.score import instrument_score
+from app.strategies import STRATEGIES, ensemble, strategy_rsi_extremes
+from app.tinkoff_client import _quotation_to_float, INTERVALS, TinkoffError
+
+
+# ---------------- фикстуры ----------------
+
+def _trend_candles(n=60, up=True, base=100.0):
+    """Линейный тренд с шумом — детерминированный."""
+    rng = np.random.RandomState(42)
+    out = []
+    price = base
+    for i in range(n):
+        drift = 0.4 if up else -0.4
+        o = price
+        c = price + drift + rng.randn() * 0.3
+        out.append({"ts": f"2026-01-{i:02d}T10:00:00Z", "open": round(o, 2),
+                    "high": round(max(o, c) + 0.2, 2), "low": round(min(o, c) - 0.2, 2),
+                    "close": round(c, 2), "volume": float(10_000 + rng.randint(-3000, 3000))})
+        price = c
+    return out
+
+
+# ---------------- Калман и анализ ----------------
+
+def test_kalman_smooth_removes_noise():
+    # на плоском сигнале Калман обязан шум «давить» (у трендового ряда малый q
+    # даёт лаг — это корректное поведение, не баг)
+    rng = np.random.RandomState(7)
+    true = np.full(50, 110.0)
+    noisy = true + rng.randn(50) * 2.0
+    smooth = kalman_smooth(noisy, q=0.1, r=4.0)
+    assert smooth.shape == (50,)
+    err_noisy = np.abs(noisy - true).mean()
+    err_smooth = np.abs(smooth - true).mean()
+    assert err_smooth < err_noisy
+    # на трендовом ряду адаптивный Калман не отстаёт сильнее шума
+    true_ramp = np.linspace(100, 120, 50)
+    noisy_ramp = true_ramp + rng.randn(50) * 2.0
+    k = kalman_adaptive(noisy_ramp)
+    err_k = np.abs(np.asarray(k["smooth"]) - true_ramp).mean()
+    assert err_k < np.abs(noisy_ramp - true_ramp).mean()
+
+
+def test_kalman_adaptive_detects_trend():
+    k = kalman_adaptive([100 + i * 0.5 for i in range(40)])
+    assert k["trend"] == "up"
+    assert k["trend_strength"] > 0
+    k2 = kalman_adaptive([100 - i * 0.5 for i in range(40)])
+    assert k2["trend"] == "down"
+
+
+def test_analysis_summary_safe_on_short_data():
+    s = analysis_summary([{"close": 100.0, "volume": 1}])
+    assert s["bars"] == 1 and "last_close" in s
+    s2 = analysis_summary([])
+    assert s2["bars"] == 0
+
+
+def test_bollinger_drawdown_momentum_volume():
+    closes = [100, 101, 99, 102, 100] * 8
+    bb = bollinger(closes)
+    assert bb["upper"] > bb["middle"] > bb["lower"] > 0
+    dd = drawdown(closes)
+    assert dd["current_dd"] <= 0 and dd["max_dd"] <= 0
+    m = momentum(closes)
+    assert set(m) == {"chg_1", "chg_5", "chg_20"}
+    va = volume_anomaly([100] * 20 + [300])
+    assert va["ratio"] == 3.0
+
+
+# ---------------- стратегии и ансамбль ----------------
+
+def test_strategies_registry_complete():
+    assert {"sma_cross", "rsi_extremes", "bollinger_bounce",
+            "kalman_trend", "volume_spike"} <= set(STRATEGIES)
+    assert {"swing_zscore", "swing_pullback", "swing_breakout"} <= set(STRATEGIES)
+
+
+def test_rsi_extremes_oversold_buys():
+    # серия падений -> перепроданность
+    candles = [{"close": max(100 - i * 1.5, 1), "volume": 1000, "ts": str(i)}
+               for i in range(30)]
+    sig = strategy_rsi_extremes(candles)
+    assert sig["action"] == "BUY" and sig["reasons"]
+
+
+def test_ensemble_vote_shape():
+    res = ensemble(_trend_candles(60, up=True))
+    assert res["vote"] in ("BUY", "SELL", "HOLD")
+    assert -100 <= res["score"] <= 100
+    assert 0 <= res["agree"] <= 1
+    assert len(res["signals"]) == len(STRATEGIES) - 3   # свинги вне ансамбля
+    # каждый сигнал имеет обязательные поля и аргументы-причины
+    for s in res["signals"]:
+        assert {"strategy", "action", "confidence", "reasons"} <= set(s)
+        assert 0 <= s["confidence"] <= 100
+        if s["action"] in ("BUY", "SELL"):
+            assert s["reasons"], "активный сигнал обязан иметь аргументы"
+
+
+def test_ensemble_up_trend_tends_buy():
+    res = ensemble(_trend_candles(60, up=True))
+    assert res["vote"] in ("BUY", "HOLD")
+    assert res["score"] > 0
+
+
+# ---------------- бэктест ----------------
+
+def test_backtest_metrics_and_errors():
+    r = run_backtest(_trend_candles(80, up=True), strategy="sma_cross")
+    assert "error" not in r
+    assert -100 < r["total_return_%"] < 1000
+    assert r["bars"] == 80
+    assert r["max_drawdown_%"] <= 0
+    assert isinstance(r["trades"], int)
+    bad = run_backtest(_trend_candles(80), strategy="нет такой")
+    assert "error" in bad
+    short = run_backtest(_trend_candles(10), strategy="sma_cross")
+    assert "error" in short
+
+
+def test_backtest_strategies_all_run():
+    for name in STRATEGIES:
+        r = run_backtest(_trend_candles(80, up=False), strategy=name)
+        assert "error" not in r, name
+        assert r["buy_hold_return_%"] < 0  # нисходящий тренд
+
+
+# ---------------- скоринг ----------------
+
+def test_instrument_score_cards():
+    strong = instrument_score(_trend_candles(60, up=True))
+    weak = instrument_score(_trend_candles(60, up=False))
+    assert strong["score"] is not None and weak["score"] is not None
+    assert 0 <= strong["score"] <= 100 and 0 <= weak["score"] <= 100
+    assert strong["score"] > weak["score"], "сильный тренд должен scoring выше"
+    assert set(strong["components"]) == {"trend", "rsi", "momentum", "bollinger", "drawdown"}
+    short = instrument_score(_trend_candles(10))
+    assert short["score"] is None and "мало" in short["verdict"]
+
+
+# ---------------- клиент v2 ----------------
+
+def test_quotation_to_float():
+    assert _quotation_to_float({"units": "123", "nano": 450000000}) == pytest.approx(123.45)
+    assert _quotation_to_float({"units": "-1", "nano": 500000000}) == pytest.approx(-1.5)
+    assert _quotation_to_float(None) == 0.0
+    assert _quotation_to_float(7.5) == 7.5
+
+
+def test_intervals_mapping():
+    assert INTERVALS["day"] == "CANDLE_INTERVAL_DAY"
+    assert INTERVALS["15min"] == "CANDLE_INTERVAL_15_MIN"
+
+
+def test_client_demo_mode_and_order_guard():
+    from app.tinkoff_client import TinkoffClient
+    c = TinkoffClient(token="", sandbox=False)  # без токена -> DEMO
+    assert c.demo is True
+    inst = c.get_instrument_by_ticker("SBER")
+    assert inst["demo"] and inst["figi"].startswith("DEMO-")
+    candles = c.get_candles(inst["figi"], None, None, "day")
+    assert len(candles) > 0 and all("close" in x for x in candles)
+    # даже в DEMO без токена предохранитель не мешает, но на проде без токена demo
+    pf = c.get_portfolio()
+    assert pf["demo"] and pf["positions"]
+
+
+def test_real_account_order_guard():
+    from unittest.mock import patch
+    from app.tinkoff_client import TinkoffClient
+    # имитируем продовый контур (токен есть, sandbox=false): заявки ЗАПРЕЩЕНЫ.
+    # ALLOW_REAL_ORDERS форсируем False — тест не должен зависеть от .env владельца.
+    with patch.object(TinkoffClient, "__init__",
+                      lambda self, token=None, sandbox=None: None), \
+         patch("app.config.config.ALLOW_REAL_ORDERS", False):
+        c = TinkoffClient()
+        c.demo = False
+        c.sandbox = False
+        with pytest.raises(TinkoffError):
+            c.post_market_order("BBG004730N88", 1, "Buy")
+
+
+def test_demo_figi_deterministic():
+    from app.tinkoff_client import _demo_figi, demo_candles_by_figi
+    assert _demo_figi("SBER") == _demo_figi("SBER")
+    assert _demo_figi("SBER") != _demo_figi("GAZP")
+    assert len(demo_candles_by_figi(_demo_figi("SBER"), bars=30)) == 30
+    assert len(demo_candles_by_figi("UNKNOWN-FIGI", bars=5)) == 5
+
+
+def test_math_sanity():
+    assert math.isclose(_quotation_to_float({"units": "0", "nano": 1}), 1e-9, rel_tol=1e-6)
+
+
+# ---------------- фиксы по ревью (22.12–25.12) ----------------
+
+def test_rsi_flat_series_is_neutral():
+    """RSI на плоском ряду (0/0) = 50, а не 100 (фикс ревью)."""
+    from app.analysis import rsi
+    assert rsi([100.0] * 30) == 50.0
+    # чистый рост -> 100, чистое падение -> 0, RSI=0 легитимен
+    assert rsi([float(x) for x in range(100, 125)]) == 100.0
+    assert rsi([float(x) for x in range(125, 100, -1)]) == 0.0
+    # score.py: RSI=0 не должен съедаться 'or 50'
+    up = _trend_candles(60, up=False)  # падающий ряд: RSI низкий
+    card = instrument_score(up)
+    assert card["score"] is not None
+
+
+def test_kalman_adaptive_on_tiny_series():
+    """kalman_adaptive на 5 ценах не падает (фикс IndexError ревью)."""
+    res = kalman_adaptive([100.0, 101.0, 99.5, 100.5, 100.2])
+    assert res["trend"] == "flat"
+    assert res["predicted_next"] == pytest.approx(100.2)
+    # и на пустом тоже
+    assert kalman_adaptive([])["trend"] == "flat"
+
+
+def test_backtest_pnl_net_of_fee():
+    """pnl сделки в бэктесте учитывает комиссию НА ОБЕИХ сторонах (фикс ревью).
+
+    Плоские цены: вход и выход по одной цене -> убыточная сделка ровно на
+    размер двойной комиссии: (1-fee)^2 - 1.
+    """
+    from app.strategies import STRATEGIES
+
+    def stub(candles, **kw):
+        if len(candles) < 34:
+            return Signal_dummy(action="HOLD")
+        return Signal_dummy(action="BUY" if len(candles) < 36 else "SELL")
+
+    STRATEGIES["stub_flat"] = stub
+    try:
+        flat = []
+        for i in range(45):
+            flat.append({"ts": f"2026-02-{i:02d}T10:00:00Z", "open": 100.0,
+                         "high": 100.5, "low": 99.5, "close": 100.0,
+                         "volume": 1000.0})
+        res = run_backtest(flat, strategy="stub_flat", fee=0.003, slippage=0.0)
+        assert res.get("trades") == 1
+        expected = ((1 - 0.003) ** 2 - 1.0) * 100  # ≈ -0.598%
+        assert res["trade_list"][0]["pnl_%"] == pytest.approx(expected, abs=0.01)
+        assert res["total_return_%"] == pytest.approx(expected, abs=0.05)
+    finally:
+        STRATEGIES.pop("stub_flat", None)
+
+
+class Signal_dummy(dict):
+    def __init__(self, action):
+        super().__init__({"action": action, "confidence": 90.0, "reasons": ["stub"]})
+
+
+def test_stop_order_type_stop_loss_not_take_profit():
+    """Стоп-ордер: без лимитной цены -> STOP_LOSS, с лимитом -> STOP_LIMIT;
+    enum направления — СВОЙ для стоп-заявок (STOP_ORDER_DIRECTION_*), accountId
+    обязателен (по докам InvestAPI v2; фикс после реального 30019)."""
+    from unittest.mock import patch
+    from app.tinkoff_client import TinkoffClient
+
+    captured = []
+
+    def fake_request(self, path, body):
+        captured.append(body)
+        return {"stopOrderId": "TEST-1"}
+
+    with patch.object(TinkoffClient, "__init__",
+                      lambda self, token=None, sandbox=None: None), \
+         patch.object(TinkoffClient, "_resolve_account", lambda self, x: "ACC-1"):
+        c = TinkoffClient()
+        c.demo = False
+        c.sandbox = True
+        with patch.object(TinkoffClient, "_request", fake_request):
+            c.post_stop_order("BBG004730N88", 1, 250.0)
+            assert captured[-1]["stopOrderType"] == "STOP_ORDER_TYPE_STOP_LOSS"
+            assert captured[-1]["direction"] == "STOP_ORDER_DIRECTION_SELL"
+            assert captured[-1]["accountId"] == "ACC-1"
+            c.post_stop_order("BBG004730N88", 1, 250.0, limit_price=249.0)
+            assert captured[-1]["stopOrderType"] == "STOP_ORDER_TYPE_STOP_LIMIT"
+            assert captured[-1]["price"] == {"units": "249", "nano": 0}
+
+
+def test_portfolio_currencies_dict_and_list():
+    """availableCurrencies: контракт v2 — список, но обрабатываем и {money: []}
+    (фикс ревью)."""
+    from unittest.mock import patch
+    from app.tinkoff_client import TinkoffClient
+
+    with patch.object(TinkoffClient, "__init__",
+                      lambda self, token=None, sandbox=None: None):
+        c = TinkoffClient()
+        c.demo = False
+        c._instruments = {}
+        # get_portfolio резолвит счёт: кладём кэш, чтобы _resolve_account не звал API
+        c._default_account = "test-account"
+        as_list = {"positions": [], "availableCurrencies": [
+            {"currency": "rub", "units": "12500", "nano": 500000000}]}
+        as_dict = {"positions": [], "availableCurrencies": {"money": [
+            {"currency": "rub", "units": "9900", "nano": 0}]}}
+
+        with patch.object(TinkoffClient, "_request",
+                          lambda self, p, b: as_list):
+            pf = c.get_portfolio()
+            assert pf["available_cash_rub"] == pytest.approx(12500.5)
+
+        with patch.object(TinkoffClient, "_request",
+                          lambda self, p, b: as_dict):
+            pf = c.get_portfolio()
+            assert pf["available_cash_rub"] == pytest.approx(9900.0)
+
+
+# ---------------- риск-менеджер: фиксы ревью ----------------
+
+def _rm_ok_decision(**over):
+    d = {"action": "BUY", "ticker": "SBER", "confidence_score": 90,
+         "limit_price": 300.0, "stop_loss_price": 280.0,
+         "take_profit_price": 340.0, "risk_reward_ratio": 2.0,
+         "quantity_lots": 1}
+    d.update(over)
+    return d
+
+
+def _rm_portfolio(**over):
+    from app.risk_manager import PortfolioState
+    p = PortfolioState(total_rub=100_000.0, available_cash_rub=100_000.0,
+                       daily_pnl_rub=0.0, positions=[])
+    for k, v in over.items():
+        setattr(p, k, v)
+    return p
+
+
+def test_risk_manager_quantity_lots_required():
+    """quantity_lots=0/None у активной сделки — запрет (фикс ревью)."""
+    from app.risk_manager import RiskLimits, TradingPhase, validate
+    limits = RiskLimits()
+    phase = TradingPhase(is_trading=True, name="TRADING")
+    for bad in (0, None):
+        ok, reasons = validate(_rm_ok_decision(quantity_lots=bad),
+                               _rm_portfolio(), phase, limits)
+        assert not ok
+        assert any("quantity_lots" in r for r in reasons)
+
+
+def test_risk_manager_take_profit_side():
+    """Тейк-профит на неправильной стороне цены — запрет (фикс ревью)."""
+    from app.risk_manager import RiskLimits, TradingPhase, validate
+    limits = RiskLimits()
+    phase = TradingPhase(is_trading=True, name="TRADING")
+    ok, reasons = validate(
+        _rm_ok_decision(take_profit_price=290.0),  # <= цены 300 для BUY
+        _rm_portfolio(), phase, limits)
+    assert not ok
+    assert any("Тейк-профит" in r for r in reasons)
+    # зеркально SELL
+    d = _rm_ok_decision(action="SELL", ticker="LKOH", limit_price=300.0,
+                        stop_loss_price=320.0, take_profit_price=310.0)
+    ok, reasons = validate(d, _rm_portfolio(
+        positions=[{"ticker": "LKOH", "value_rub": 30_000}]), phase, limits)
+    assert not ok
+    assert any("Тейк-профит" in r for r in reasons)
+
+
+def test_risk_manager_sell_without_position_blocked():
+    """SELL при отсутствии позиции — запрет (шорт без маржи, фикс ревью)."""
+    from app.risk_manager import RiskLimits, TradingPhase, validate
+    limits = RiskLimits()
+    phase = TradingPhase(is_trading=True, name="TRADING")
+    d = _rm_ok_decision(action="SELL", ticker="GAZP", stop_loss_price=320.0,
+                        take_profit_price=280.0)
+    ok, reasons = validate(d, _rm_portfolio(), phase, limits)
+    assert not ok
+    assert any("позиции нет" in r for r in reasons)
+    # с позицией SELL проходит (при прочих равных)
+    ok, reasons = validate(d, _rm_portfolio(
+        positions=[{"ticker": "GAZP", "value_rub": 30_000}]), phase, limits)
+    assert ok, reasons
+
+
+# ---------------- prompt_builder / database ----------------
+
+def test_prompt_builder_braces_in_template(tmp_path, monkeypatch):
+    """Чужие фигурные скобки в шаблоне (JSON-примеры) не роняют сборку промпта."""
+    from app import prompt_builder as pb
+    tmpl = tmp_path / "USER_PROMPT_TEMPLATE.md"
+    tmpl.write_text("Тикер: {ticker}. Пример JSON: {\"action\": \"BUY\"}\n",  # noqa: P103
+                    encoding="utf-8")
+    monkeypatch.setattr(pb, "load_template", lambda name: tmpl.read_text("utf-8"))
+    text = pb.build_user_prompt({"ticker": "SBER"})
+    assert "SBER" in text  # вернулось без исключения
+
+
+def test_database_init_db_none_conn_raises():
+    from app.database import init_db
+    with pytest.raises(Exception):
+        init_db(None)
+
+
+# ---------------- экономический парсер и глубокий анализ (26.12) ----------------
+
+from datetime import datetime, timedelta, timezone
+
+def test_econ_filter_and_themes():
+    """Макро-фильтр: ключевая ставка/нефть/санкции ловятся, бытовуха — нет."""
+    from app.news import econ_theme, is_economic
+    assert is_economic("ЦБ РФ повысил ключевую ставку до 18%")
+    assert is_economic("Нефть Brent подорожала до $85")
+    assert not is_economic("Звезда открыла новый ресторан в Москве")
+    theme, impact = econ_theme("Банк России повысил ключевую ставку")
+    assert theme == "Ставка ЦБ" and "укрепляет рубль" in impact
+    theme, _ = econ_theme("Санкции против экспорта металлов расширены")
+    assert theme == "Санкции/геополитика"
+
+
+def test_econ_digest_rule_based(monkeypatch):
+    """econ_digest работает без сети и без LLM (fetch_news замокан)."""
+    import app.news as news_mod
+    fake = [
+        {"ts": datetime.now(timezone.utc).isoformat(), "source": "Тест",
+         "title": "ЦБ РФ сохранил ключевую ставку", "link": "x"},
+        {"ts": datetime.now(timezone.utc).isoformat(), "source": "Тест",
+         "title": "Нефть Urals подешевела на фоне санкций", "link": "y"},
+        {"ts": datetime.now(timezone.utc).isoformat(), "source": "Тест",
+         "title": "Спортсмен выиграл матч", "link": "z"},
+    ]
+    monkeypatch.setattr(news_mod, "fetch_news", lambda *a, **kw: fake)
+    d = news_mod.econ_digest(hours=24)
+    assert d["count"] == 2
+    assert set(d["themes"]) == {"Ставка ЦБ", "Нефть"}
+    assert d["items"][0]["theme"] == "Ставка ЦБ"
+    assert "impact" in d["items"][0]
+
+
+def test_depth_analysis_synthetic():
+    """Глубокий анализ на синтетических 3 годах: сезонность, выбросы, коридор."""
+    from app.depth import depth_analysis, narrative_text, outliers
+    rng = np.random.RandomState(7)
+    candles = []
+    price = 100.0
+    base = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    for i in range(1095):
+        # сезонность: декабрь +1%, май -1%
+        month = int((base + timedelta(days=i)).strftime("%m"))
+        drift = 0.01 if month == 12 else (-0.01 if month == 5 else 0.0)
+        close = price * (1 + drift + rng.randn() * 0.004)
+        candles.append({"ts": (base + timedelta(days=i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "open": price, "high": max(price, close) * 1.001,
+                        "low": min(price, close) * 0.999, "close": close,
+                        "volume": 1000.0})
+        price = close
+    stats = depth_analysis(candles)
+    assert stats["bars"] == 1095
+    assert len(stats["seasonality"]) == 12
+    dec = next(r for r in stats["seasonality"] if r["month"] == 12)
+    may = next(r for r in stats["seasonality"] if r["month"] == 5)
+    assert dec["avg_%"] > may["avg_%"]      # сезонность поймана
+    assert stats["range_3y"]["position_%"] is not None
+    assert "НЕ прогноз" in narrative_text(stats)
+    # выбросы на ровном ряду могут отсутствовать — проверяем форму
+    assert isinstance(outliers(candles), list)
+
+
+def test_depth_forecast_and_what_if():
+    """Прогнозный конус (тренд+±1σ) и расчёт «а если бы купил» по истории."""
+    from app.depth import forecast_cone, what_if
+    base = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    candles = []
+    price = 100.0
+    for i in range(400):
+        # рост ~0.15%/день + детерминированный шум (иначе vol=0 и конус вырожден)
+        close = price * (1 + 0.0015 + (0.002 if i % 2 else -0.002))
+        candles.append({"ts": (base - timedelta(days=400 - i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "open": price, "high": max(price, close),
+                        "low": min(price, close), "close": close, "volume": 1000.0})
+        price = close
+    fc = forecast_cone(candles)
+    assert fc is not None and fc["trend"] == "up"
+    assert len(fc["points"]) == 31
+    p = fc["points"][-1]
+    assert p["upper"] > p["center"] > p["lower"]
+    assert fc["change_30d_%"] > 0
+    # даты конуса идут за последнюю свечу
+    assert fc["points"][0]["date"] == candles[-1]["ts"][:10]
+    # мало истории — прогноз не строим
+    assert forecast_cone(candles[:20]) is None
+
+    wi = what_if(candles, amount=100_000.0)
+    labels = [r["label"] for r in wi]
+    assert "3 года" not in labels          # истории всего 400 дней
+    assert "1 год" in labels and "3 месяца" in labels
+    w1 = next(r for r in wi if r["label"] == "1 год")
+    assert w1["pnl_%"] > 20                # 0.15%/день ≈ +73% годовых минус комиссия
+    assert w1["value"] > 100_000.0 and w1["cagr_%"] is not None
+    # на падающей бумаге — убыток
+    down = [{"ts": c["ts"], "close": 200.0 - i * 0.2} for i, c in enumerate(candles)]
+    wd = what_if(down, amount=100_000.0)
+    assert all(r["pnl"] < 0 for r in wd)
+    # выводы включают прибыль и прогноз
+    from app.depth import depth_analysis
+    stats = depth_analysis(candles)
+    text = " ".join(stats["conclusions"])
+    assert "100 000" in text and "Куда пойдёт" in text
+
+
+def test_collect_history_merges_chunks():
+    """collect_history склеивает куски без дублей по ts."""
+    from app.depth import collect_history
+    calls = []
+    def fake_fetch(ticker, days):
+        calls.append(days)
+        # каждый вызов даёт свои свечи
+        base = datetime(2025, 12, 31, tzinfo=timezone.utc) - timedelta(days=sum(calls))
+        return [{"ts": (base + timedelta(days=j)).strftime("%Y-%m-%dT00:00:00Z"),
+                 "close": float(j)} for j in range(3)], "FAKE"
+    candles, src = collect_history(fake_fetch, "SBER", days=700, chunk_days=350)
+    assert src == "FAKE"
+    ts_list = [c["ts"] for c in candles]
+    assert len(ts_list) == len(set(ts_list))
+    assert candles == sorted(candles, key=lambda c: c["ts"])
+
+
+# ---------------- волна 1: ATR-стопы, slippage/LQDT в бэктесте (26.12 вечер) ----------------
+
+def test_atr_and_recommended_stop():
+    """ATR(14) считается по true range, стопы 1.5x/2x ниже последней цены."""
+    from app.analysis import atr
+    candles = _trend_candles(60)
+    a = atr(candles)
+    close = candles[-1]["close"]
+    assert a["atr"] > 0
+    assert a["atr_%"] > 0
+    assert close - a["stop_long_1_5x"] == pytest.approx(1.5 * a["atr"], abs=0.01)
+    assert close - a["stop_long_2x"] == pytest.approx(2.0 * a["atr"], abs=0.01)
+    # чем больше множитель ATR, тем дальше стоп от цены
+    assert close > a["stop_long_1_5x"] > a["stop_long_2x"]
+    # короткий/пустой вход не падает
+    assert atr([])["atr"] == 0.0
+    assert atr(candles[:1])["atr"] == 0.0
+    # ATR попадает в сводку для промпта
+    s = analysis_summary(candles)
+    assert "atr_14" in s and s["atr_14"]["atr"] > 0
+
+
+def test_backtest_slippage_worsens_results():
+    """Проскальзывание ухудшает доходность: чем больше slip, тем хуже итог."""
+    candles = _trend_candles(80)
+    base = run_backtest(candles, strategy="sma_cross", slippage=0.0)
+    worst = run_backtest(candles, strategy="sma_cross", slippage=0.005)
+    assert "slippage_per_trade_%" in base and "annualized_return_%" in base
+    if base["trades"] > 0:
+        assert worst["total_return_%"] < base["total_return_%"]
+
+
+def test_backtest_risk_free_alpha():
+    """alpha_vs_risk_free считается при заданной безрисковой ставке и меньше alpha_."""
+    candles = _trend_candles(80)
+    r = run_backtest(candles, strategy="sma_cross", risk_free_annual_pct=15.0)
+    assert "risk_free_annual_%" in r
+    assert "alpha_vs_risk_free_%" in r
+    # за 80 баров (~0.32 года) LQDT даст ~4.6% — итог minus безрисковая база меньше total_return
+    assert r["alpha_vs_risk_free_%"] < r["total_return_%"]
+    # без ставки поля нет
+    r0 = run_backtest(candles, strategy="sma_cross")
+    assert "alpha_vs_risk_free_%" not in r0
+
+
+# ---------------- волна 2: WAL/schema/поводырь/сектор/авто-сверка (26.12 ночь) ----------------
+
+def test_database_wal_and_outcome_migration(tmp_path):
+    """create_connection включает busy_timeout; миграция добавляет outcome-колонки."""
+    import sqlite3
+    from app.database import create_connection, init_db
+    db = str(tmp_path / "t.db")
+    conn = create_connection(db)
+    assert conn is not None
+    assert int(conn.execute("PRAGMA busy_timeout").fetchone()[0]) == 5000
+    init_db(conn)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(llm_answers)")}
+    assert {"outcome", "signal_score", "evaluated_at"} <= cols
+    # вторая init_db на уже мигрированной БД не падает
+    init_db(conn)
+    conn.close()
+
+
+def test_llm_schema_fallback_on_old_ollama(monkeypatch):
+    """Старая Ollama (400 на схему) -> фолбэк на format=json."""
+    import httpx
+    from app import llm_client as lc
+
+    calls = []
+
+    class FakeResp:
+        def __init__(self, code):
+            self.status_code = code
+            self.text = ""
+
+        def json(self):
+            return {"message": {"content": '{"action": "HOLD"}'}}
+
+    def fake_post(self, url, json=None, timeout=None):
+        calls.append(json.get("format"))
+        return FakeResp(400 if isinstance(json.get("format"), dict) else 200)
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    out = lc.chat("sys", "user", fmt=lc.SIGNAL_JSON_SCHEMA)
+    assert out == '{"action": "HOLD"}'
+    assert calls[0] is lc.SIGNAL_JSON_SCHEMA   # сначала схема
+    assert calls[1] == "json"                  # фолбэк
+    # fmt=None — свободный текст: format в payload не уходит вообще
+    calls.clear()
+    assert lc.chat("sys", "user") == '{"action": "HOLD"}'
+    assert calls == [None]
+    # required-поля схемы
+    assert set(lc.SIGNAL_JSON_SCHEMA["required"]) == {
+        "ticker", "action", "quantity_lots", "confidence_score", "reason"}
+
+
+def test_market_regime_composite_and_penalty():
+    """Композитный режим по большинству трендов + штраф лонгам при down."""
+    from app.market_regime import composite_regime, long_penalty_points, trend_from_candles
+
+    up = _trend_candles(60, up=True)
+    down = _trend_candles(60, up=False)
+    assert trend_from_candles(up) == "up"
+    assert trend_from_candles(down) == "down"
+    assert composite_regime({"SBER": up, "LKOH": up, "GAZP": down}) == "up"
+    assert composite_regime({}) == "flat"
+    # ничья — flat
+    assert composite_regime({"SBER": up, "GAZP": down}) == "flat"
+    assert long_penalty_points("down") == 15.0
+    assert long_penalty_points("flat") == 5.0
+    assert long_penalty_points(None) == 0.0
+    assert long_penalty_points("up") == 0.0
+    # штраф реально снижает скоринг
+    card_no = instrument_score(_trend_candles(60), market_trend="up")
+    card_down = instrument_score(_trend_candles(60), market_trend="down")
+    assert card_down["score"] < card_no["score"] - 10
+    assert card_down["market_regime"]["penalty_applied"] == 15.0
+
+
+def test_sector_limit_in_risk_manager():
+    """LKOH+ROSN+TATN: по 18% эмитент — ок, сектор 54% — ЗАПРЕЩЕНО."""
+    from app.risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
+
+    limits = RiskLimits(max_issuer_percent=20.0, max_sector_percent=35.0)
+    phase = TradingPhase()
+
+    def pos(t, v):
+        return {"ticker": t, "value_rub": v}
+
+    # LKOH 18% + ROSN 18% = сектор уже 36%; покупка TATN должна быть забракована
+    pf = PortfolioState(total_rub=1_000_000.0, available_cash_rub=200_000.0,
+                        positions=[pos("LKOH", 180_000), pos("ROSN", 180_000)])
+    d = {"ticker": "TATN", "action": "BUY", "confidence_score": 90,
+         "limit_price": 700.0, "quantity_lots": 1, "stop_loss_price": 660.0,
+         "take_profit_price": 780.0, "risk_reward_ratio": 2.0}
+    ok, reasons = validate(d, pf, phase, limits)
+    assert not ok
+    assert any("сектора" in r for r in reasons)
+    # а VEON-R (нефтегаза нет в позиции) — пропускаем по секторному правилу
+    pf2 = PortfolioState(total_rub=1_000_000.0, available_cash_rub=200_000.0,
+                         positions=[pos("SBER", 150_000)])
+    d2 = dict(d, ticker="TATN")
+    ok2, reasons2 = validate(d2, pf2, phase, limits)
+    assert ok2, reasons2
+    # неизвестный тикер — секторальный лимит не применяется
+    d3 = dict(d, ticker="UNKX")
+    ok3, reasons3 = validate(d3, pf2, phase, limits)
+    assert ok3, reasons3
+
+
+def test_evaluator_win_loss_ambiguous_and_expiry():
+    """Авто-сверка: WIN, LOSS, двойной пробой = LOSS (консервативно), EXPIRED."""
+    from app.evaluator import _signal_outcome
+
+    def candle(low, high, ts="2026-12-01T10:00:00Z"):
+        return {"ts": ts, "low": low, "high": high}
+
+    # BUY: тейк достигнут -> WIN
+    assert _signal_outcome("BUY", 95.0, 110.0,
+                           [candle(100, 105), candle(101, 111)]) == "WIN"
+    # BUY: стоп пробит -> LOSS
+    assert _signal_outcome("BUY", 95.0, 110.0, [candle(94, 105)]) == "LOSS"
+    # двойной пробой в одной свече -> LOSS (консервативно)
+    assert _signal_outcome("BUY", 95.0, 110.0, [candle(94, 112)]) == "LOSS"
+    # SELL зеркально: стоп сверху, тейк снизу
+    assert _signal_outcome("SELL", 105.0, 90.0, [candle(89, 102)]) == "WIN"
+    assert _signal_outcome("SELL", 105.0, 90.0, [candle(96, 106)]) == "LOSS"
+    # горизонт исчерпан без пробоев -> EXPIRED
+    flat = [candle(99, 101, f"2026-12-{i:02d}T10:00:00Z") for i in range(1, 12)]
+    assert _signal_outcome("BUY", 95.0, 110.0, flat) == "EXPIRED"
+    # горизонт не исчерпан -> ждём
+    assert _signal_outcome("BUY", 95.0, 110.0, flat[:5]) is None
+
+
+def test_evaluator_full_cycle_on_db(tmp_path):
+    """Полный цикл на реальной SQLite: сигнал -> свечи -> outcome + винрейт."""
+    import json as _json
+    from datetime import datetime, timedelta, timezone
+    from app.database import create_connection, init_db, save_llm_answer
+    from app.evaluator import evaluate_pending, llm_winrate_summary
+
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    # свечи ПОСЛЕ момента сигнала (сигнал пишется с ts=now): дни +1..+4,
+    # low убывает 99..96 — стоп 99 пробивается на второй свече
+    base = datetime.now(timezone.utc)
+    for i in range(1, 5):
+        conn.execute(
+            "INSERT INTO candles(ticker, datetime, open, high, low, close, volume, source)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            ("SBER", (base + timedelta(days=i)).strftime("%Y-%m-%dT00:00:00Z"),
+             100.0, 105.0 + i, 100.0 - i, 102.0, 1000, "TEST"))
+    conn.commit()
+    decision = {"action": "BUY", "stop_loss_price": 99.0, "take_profit_price": 120.0,
+                "confidence_score": 80, "quantity_lots": 1}
+    save_llm_answer(conn, "SBER", 100.0, "raw", decision, True, [], signal_score=55.0)
+    stats = evaluate_pending(conn)
+    assert stats["evaluated"] == 1
+    row = conn.execute("SELECT outcome FROM llm_answers").fetchone()
+    assert row[0] == "LOSS"  # стоп 99 <= low 97 на третьей свече
+    # HOLD-сигналы помечаются EXPIRED и не пересматриваются
+    save_llm_answer(conn, "SBER", 100.0, "raw", {"action": "HOLD"}, True, [])
+    stats2 = evaluate_pending(conn)
+    assert stats2["expired"] == 1
+    # винрейт: 0 win / 1 loss по скорингу 55 (корзина 50–70)
+    summary = llm_winrate_summary(conn)
+    assert summary["evaluated"] == 1 and summary["win_rate"] == 0.0
+    bucket = next(b for b in summary["by_score_bucket"]
+                  if b["score_bucket"] == "50–70")
+    assert bucket["losses"] == 1 and bucket["evaluated"] == 1
+    conn.close()
+
+
+# ---------------- Волна 3: дивидендные отсечки (app/dividends.py) ----------------
+
+MOEX_DIVS_JSON = {
+    "dividends": {
+        "columns": ["secid", "registryclosedate", "declaredodate", "value", "currencyid"],
+        "data": [
+            ["SBER", "2025-07-10 00:00:00", "2025-04-20", 15.0, "RUB"],   # в прошлом
+            ["SBER", "2026-07-10 00:00:00", "2026-04-20", 35.5, "RUB"],   # в будущем
+            ["SBER", None, None, 10.0, "RUB"],                             # без даты — пропуск
+        ],
+    }
+}
+
+
+def test_moex_dividends_parse_and_upcoming():
+    """Парсинг MOEX ISS dividends.json: даты, сортировка, ближайшая отсечка."""
+    from datetime import datetime, timedelta
+    from app.dividends import _moex_parse, upcoming_cutoff
+
+    divs = _moex_parse(MOEX_DIVS_JSON)
+    assert len(divs) == 2  # запись без даты отсечена
+    assert [d["date"] for d in divs] == ["2025-07-10", "2026-07-10"]  # старые -> новые
+    assert divs[1]["value"] == 35.5 and divs[1]["currency"] == "RUB"
+
+    now = datetime(2026, 6, 26)  # до отсечки ~14 дней
+    up = upcoming_cutoff(divs, ahead_days=45, now=now)
+    assert up is not None
+    assert up["date"] == "2026-07-10" and up["days_left"] == 14
+    # отсечка в прошлом не «предстоящая»; пустой список — None
+    assert upcoming_cutoff(divs, ahead_days=45,
+                           now=datetime(2026, 8, 1)) is None
+    assert upcoming_cutoff([]) is None
+
+
+def test_dividends_fallback_tinkoff_to_moex(monkeypatch):
+    """Контур: T-Invest ошибся -> фолбэк MOEX; T-Invest ответил -> MOEX не зовётся."""
+    import requests as _requests
+    from app.dividends import dividends_info, fetch_dividends_moex
+
+    moex_calls = []
+
+    def fake_get(url, **kwargs):
+        moex_calls.append(url)
+        class _R:
+            def json(self):
+                return MOEX_DIVS_JSON
+        return _R()
+
+    monkeypatch.setattr(_requests, "get", fake_get)
+
+    class BrokenClient:
+        def get_instrument_by_ticker(self, t):
+            raise TinkoffError("нет токена")
+
+    info = dividends_info("SBER", client=BrokenClient())
+    assert info["source"] == "moex" and len(info["dividends"]) == 2
+    assert len(moex_calls) == 1
+
+    class OkClient:
+        def get_instrument_by_ticker(self, t):
+            return {"figi": "FIGI123", "demo": False}
+
+        def _request(self, sm, body):
+            return {"dividends": [{"recordDate": "2027-07-10 00:00:00",
+                                   "dividendNet": {"units": 35, "nano": 500000000},
+                                   "currency": "RUB"}]}
+
+    moex_calls.clear()
+    info2 = dividends_info("SBER", client=OkClient(), ahead_days=400)
+    assert info2["source"] == "tinkoff" and not moex_calls  # MOEX не нужен
+    assert info2["dividends"][0]["value"] == 35.5
+    assert info2["upcoming"] is not None and info2["upcoming"]["days_left"] >= 0
+    # demo-клиент → сразу MOEX-контур
+    class DemoClient:
+        def get_instrument_by_ticker(self, t):
+            return {"demo": True, "figi": "X"}
+    info3 = dividends_info("SBER", client=DemoClient())
+    assert info3["source"] == "moex"
+
+
+def test_dividends_endpoint_smoke(monkeypatch):
+    """Эндпоинт /api/dividends/{t} в DEMO: клиент не создаётся, MOEX мокается."""
+    import app.dividends as dv
+    from app import main as m
+
+    # тест не должен зависеть от реального токена в .env: форсируем DEMO-контур
+    monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
+    # main импортирует dividends_info внутри функции — патчим модуль-источник
+    monkeypatch.setattr(dv, "fetch_dividends_moex",
+                        lambda t, timeout=10.0: [{"date": "2027-07-10",
+                                                  "value": 35.5, "currency": "RUB"}])
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.get("/api/dividends/sber?ahead_days=400")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ticker"] == "SBER" and data["source"] == "moex"
+    assert data["upcoming"]["value"] == 35.5
+    # вызов невозможного тикера: пусто от MOEX -> source=none, не 500
+    monkeypatch.setattr(dv, "fetch_dividends_moex", lambda t, timeout=10.0: [])
+    r2 = client.get("/api/dividends/ZZZZ")
+    assert r2.status_code == 200 and r2.json()["source"] == "none"
+
+
+# ---------------- автопилот (app/agent.py) ----------------
+
+def test_agent_schedule_run_history(tmp_path, monkeypatch):
+    """Таймер вкл/выкл, разовый прогон пишет журнал, история читается."""
+    from app import agent as ag
+    monkeypatch.setattr(ag, "_LOG_PATH", tmp_path / "agent_log.json")
+    ag.set_runner(lambda: {"cash": 1323.12, "advice": [
+        {"ticker": "SBER", "kind": "buy", "action": "BUY", "advice_source": "tech"}]})
+    try:
+        st = ag.schedule(False, 60)
+        assert st["enabled"] is False
+        st = ag.schedule(True, 5)
+        assert st["enabled"] is True and st["interval_min"] == 5
+        entry = ag._run_once("manual")
+        assert entry is not None and entry["cash"] == 1323.12
+        assert entry["advice"][0]["action"] == "BUY"
+        hist = ag.history(limit=10)
+        assert hist and hist[0]["ts"] == entry["ts"]
+        # повторный прогон во время идущего — не запускается (guard _running)
+        ag._running = True
+        try:
+            assert ag._run_once("manual") is None
+        finally:
+            ag._running = False
+    finally:
+        ag.schedule(False, 60)
+        ag.set_runner(None)
+
+
+def test_agent_endpoint_status(monkeypatch):
+    """GET /api/agent/status и history отвечают 200 (поток спит, таймер выключен)."""
+    from app import main as m
+    monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")  # не дёргать реальный API
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.get("/api/agent/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert {"enabled", "interval_min", "running", "last_run"} <= set(body)
+    r2 = client.get("/api/agent/history?limit=3")
+    assert r2.status_code == 200 and "items" in r2.json()
+
+
+# ---------------- журнал прогнозов: прогноз → факт → самокоррекция (27.12) ----------------
+
+def _fc(candles, horizon=3):
+    from app.depth import forecast_cone
+    return forecast_cone(candles, horizon=horizon, fit_days=60)
+
+
+def _test_candles(days, base_date, base_price=100.0, daily=0.0):
+    # детерминированный шум ±0.1% — иначе vol=0 и конус вырожден (ширина 0)
+    out, price = [], base_price
+    for i in range(days):
+        price = price * (1 + daily + (0.001 if i % 2 else -0.001))
+        out.append({"ts": (base_date - timedelta(days=days - i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "open": price, "high": price, "low": price,
+                    "close": price, "volume": 1000.0})
+    return out
+
+
+def test_forecast_journal_cycle(tmp_path):
+    """Полный цикл журнала: запись → дедуп → сверка с фактом → точность → калибровка."""
+    from app import forecast_journal as fj
+    from app.database import create_connection, init_db
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    base = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    # рост 0.5%/день — прогноз строится и направлен вверх
+    candles = _test_candles(120, base, daily=0.005)
+    fc = _fc(candles)
+    assert fc is not None and fc["trend"] == "up"
+    fid = fj.record_forecast(conn, "SBER", fc, source="test", horizon=3)
+    assert fid > 0
+    # тот же прогноз ещё раз — дедуп, ревизий нет
+    fid2 = fj.record_forecast(conn, "SBER", fc, source="test", horizon=3)
+    assert fid2 == fid
+    from app.database import forecasts_list
+    rows = forecasts_list(conn, 10)
+    assert rows[0]["revisions"] == 0
+    assert rows[0]["status"] == "open"
+    # сверка: пришёл факт точно в центр первого дня → попадание, направление ок
+    p0 = fc["points"][1]                     # points[0] — день 0 (= последняя свеча)
+    fact = [{"ts": p0["date"] + "T10:00:00Z", "close": p0["center"]}]
+    res = fj.verify_pending(conn, lambda tk, days: fact,
+                            today=datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert res["checked_points"] == 1
+    rows = forecasts_list(conn, 10)
+    v = rows[0]["verdicts"]
+    import json as _json
+    verd = _json.loads(v) if isinstance(v, str) else v
+    done_v = [x for x in verd if x.get("actual") is not None]
+    assert len(done_v) == 1 and done_v[0]["in_corridor"] and done_v[0]["dir_ok"]
+    acc = fj.accuracy(conn)
+    assert acc["points_total"] == 1 and acc["hit_rate_%"] == 100.0
+    # калибровка: данных мало → глобальная нейтральная
+    cal = fj.calibration(conn)
+    assert cal["global"]["band_mult"] == 1.0 and cal["global"]["drift_scale"] == 1.0
+    conn.close()
+
+
+def test_forecast_calibration_math(tmp_path):
+    """Много промахов → коридор расширяется; направление хуже монеты → дрейф гасится."""
+    from app import forecast_journal as fj
+    from app.database import create_connection, init_db, save_forecast
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    points = [{"date": "2026-12-24", "center": 100.0, "upper": 102.0, "lower": 98.0}]
+    # 20 прогнозов, все с фактом вне коридора и не в ту сторону
+    for i in range(20):
+        save_forecast(conn, "GAZP", "2026-12-20T00:00:00Z", "2026-12-20",
+                      100.0, 1, 60, "up", "test", _json_dumps(points))
+        # обновим вердикты: факт 110 (вне коридора 98–102, вверх при ап-прогнозе ок…)
+    # проще: один прогноз с 20 точками-фактами
+    many = [{"date": f"2026-12-{i+1:02d}", "center": 100.0, "upper": 102.0,
+             "lower": 98.0} for i in range(20)]
+    fid = save_forecast(conn, "GAZP", "2026-12-01T00:00:00Z", "2026-11-30",
+                        100.0, 20, 60, "up", "test", _json_dumps(many))
+    verd = [{"date": p["date"], "center": 100.0, "upper": 102.0, "lower": 98.0,
+             "actual": 110.0, "in_corridor": False, "dir_ok": True, "dev_%": 10.0}
+            for p in many]
+    from app.database import update_forecast_verdicts
+    update_forecast_verdicts(conn, fid, _json_dumps(verd), "done")
+    cal = fj.calibration_for(conn, "GAZP")
+    assert cal["band_mult"] > 1.5          # промахи → конус шире
+    assert cal["drift_scale"] == 1.0       # направление угадывалось всегда
+    # теперь направление переворачиваем: факт вниз при ап-прогнозе
+    verd2 = [{"date": p["date"], "center": 100.0, "upper": 102.0, "lower": 98.0,
+              "actual": 90.0, "in_corridor": False, "dir_ok": False, "dev_%": -10.0}
+             for p in many]
+    fid2 = save_forecast(conn, "MTSS", "2026-12-01T00:00:00Z", "2026-11-30",
+                         100.0, 20, 60, "up", "test", _json_dumps(many))
+    update_forecast_verdicts(conn, fid2, _json_dumps(verd2), "done")
+    cal2 = fj.calibration_for(conn, "MTSS")
+    assert cal2["drift_scale"] == 0.0      # хуже монеты → дрейф погашен
+    conn.close()
+
+
+def _json_dumps(x):
+    import json
+    return json.dumps(x, ensure_ascii=False)
+
+
+def test_forecast_cone_calibration_params():
+    """band_mult расширяет конус, drift_scale прижимает центр к цене."""
+    from app.depth import forecast_cone
+    base = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    candles = _test_candles(120, base, daily=0.004)
+    plain = forecast_cone(candles, horizon=3)
+    wide = forecast_cone(candles, horizon=3, band_mult=2.0)
+    assert wide["points"][-1]["upper"] > plain["points"][-1]["upper"]
+    assert wide["points"][-1]["lower"] < plain["points"][-1]["lower"]
+    flat = forecast_cone(candles, horizon=3, drift_scale=0.0)
+    assert abs(flat["points"][-1]["center"] - plain["points"][-1]["center"]) > 0.5
+
+
+def test_news_economic_filter_and_affects():
+    """Соц-новости с «рублей»/«европейские» НЕ проходят в макро; affects привязывает тикеры."""
+    from app.news import econ_theme, is_economic, match_direction, news_affects
+    junk1 = ("Многодетным семьям Дудинки начали выдавать аптечные ваучеры "
+             "на 5 тыс. рублей")
+    junk2 = "Олич уверен, что за Батраковым наблюдают европейские гранды"
+    assert not is_economic(junk1)          # один слабый «рубл»
+    assert not is_economic(junk2)          # «евро» в «европейские» — мимо
+    assert not match_direction(junk2, "валюта")
+    # настоящие экономические — проходят
+    assert is_economic("Курс рубля укрепился к доллару на фоне нефти")
+    assert is_economic("Нефть Brent подорожала на решениях ОПЕК")
+    assert is_economic("Рубль окреп, бюджет сверстан с профицитом")   # 2 слабых
+    assert econ_theme("Курс доллара вырос")[0] == "Курс валют"
+    assert econ_theme("Европейский регулятор оштрафовал банк") != "Курс валют"
+    # привязка к тикерам
+    a = news_affects("Сбербанк повысил ставку по депозитам, нефть подешевела")
+    assert "SBER" in a["companies"] and a["macro"]
+    b = news_affects("Газпром подписал контракт на поставки газа")
+    assert "GAZP" in b["companies"]
+
+
+# ---------------- свинг-режим бэктеста: time-stop / стоп / тейк (27.12) ----------------
+
+def _swing_candles():
+    """Ровный ряд с провалом на 10-м баре: -6% в один день, потом возврат."""
+    base = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    out, price = [], 100.0
+    for i in range(60):
+        c = price * (1 + (0.002 if i % 2 else -0.002))
+        if i == 10:
+            c = price * 0.94          # резкий провал (для z-score)
+        out.append({"ts": (base + timedelta(days=i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "open": price, "high": max(price, c) * 1.001,
+                    "low": min(price, c) * 0.999, "close": c, "volume": 1000.0})
+        price = c
+    return out
+
+
+def test_backtest_swing_exits():
+    """time-stop/стоп/тейк закрывают позицию в пределах горизонта и честно по ценам."""
+    from app.backtest import run_backtest
+    candles = _swing_candles()
+    # time-stop: позиция не живёт дольше 3 баров
+    r = run_backtest(candles, strategy="sma_cross", max_hold_bars=3)
+    closed = [t for t in r["trade_list"] if "pnl_%" in t]
+    if closed:
+        assert all(t.get("exit_reason") in ("stop", "take", "time", "signal") for t in closed)
+        assert r["avg_hold_bars"] is None or r["avg_hold_bars"] <= 3.0
+    # стоп: провал 6% при стопе 2% должен закрыться со стопом и убытком ~-2%*
+    r2 = run_backtest(candles, strategy="sma_cross", stop_pct=0.02)
+    stops = [t for t in r2["trade_list"] if t.get("exit_reason") == "stop"]
+    assert all(t["pnl_%"] < 0 for t in stops)
+    # тейк 6% выше любого движения — выходов по тейку не будет
+    r3 = run_backtest(candles, strategy="sma_cross", take_pct=0.06)
+    assert not [t for t in r3["trade_list"] if t.get("exit_reason") == "take"]
+
+
+def test_swing_strategies_signal_shape():
+    """Три свинг-стратегии: форма Signal, осмысленные причины, BUY только с причиной."""
+    from app.strategies import strategy_swing_breakout, strategy_swing_pullback, strategy_swing_zscore
+    candles = _swing_candles()
+    for fn, name in ((strategy_swing_zscore, "swing_zscore"),
+                     (strategy_swing_pullback, "swing_pullback"),
+                     (strategy_swing_breakout, "swing_breakout")):
+        sig = fn(candles)
+        assert sig["action"] in ("BUY", "SELL", "HOLD")
+        assert 0 <= sig["confidence"] <= 100
+        assert sig["reasons"]
+        if sig["action"] in ("BUY", "SELL"):
+            assert len(sig["reasons"]) >= 1 and len(sig["reasons"][0]) > 10
+    # провал на 10-м баре: z-score (окно 10) видит аномалию или коридор
+    s = strategy_swing_zscore(candles[:13], window=10)
+    assert s["reasons"][0].startswith(("цена", "z="))
+
+
+def test_swing_vote_shape_and_independence():
+    """swing_vote: свод трёх свинг-стратегий, не зависит от ensemble."""
+    from app.strategies import ensemble, swing_vote
+    candles = _swing_candles()
+    sv = swing_vote(candles)
+    assert sv["vote"] in ("BUY", "SELL", "HOLD")
+    assert -100 <= sv["score"] <= 100
+    assert len(sv["signals"]) == 3          # только свинги, не 8 стратегий
+    assert {s["strategy"] for s in sv["signals"]} == {
+        "swing_zscore", "swing_pullback", "swing_breakout"}
+    en = ensemble(candles)
+    assert len(en["signals"]) == 5          # ансамбль по-прежнему без свингов
+    assert len(en["signals"]) + len(sv["signals"]) == len(STRATEGIES)
+    # мало свечей — честная ошибка, а не падение
+    short = swing_vote(candles[:5])
+    assert short["vote"] == "HOLD" and short["error"]
+
+
+def test_swing_endpoint_summary(monkeypatch):
+    """GET /api/swing: сигналы + вердикт + 3 мини-бэктеста с заданными params."""
+    import app.main as m
+    candles = _swing_candles()
+    monkeypatch.setattr(m, "_fetch_candles",
+                        lambda tk, days=180: (candles, "TEST"))
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    resp = client.get("/api/swing", params={"ticker": "test"})
+    assert resp.status_code == 200, resp.text
+    d = resp.json()
+    assert d["ticker"] == "TEST"
+    assert d["vote"] in ("BUY", "SELL", "HOLD")
+    assert len(d["signals"]) == 3
+    assert len(d["backtests"]) == 3
+    for b in d["backtests"]:
+        assert b["strategy"] in ("swing_zscore", "swing_pullback", "swing_breakout")
+        assert "total_return_%" in b and "win_rate_%" in b
+    assert d["params"] == {"max_hold_bars": 3, "stop_pct": 0.02, "take_pct": 0.03}
+    assert d["fee_%"] == 0.05               # активный тариф по умолчанию
+
+
+def test_backtest_endpoint_fee_and_swing_params(monkeypatch):
+    """POST /api/backtest принимает fee и свинг-параметры (time-stop/стоп/тейк)."""
+    import app.main as m
+    candles = _swing_candles()
+    monkeypatch.setattr(m, "_fetch_candles",
+                        lambda tk, days=180: (candles, "TEST"))
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    resp = client.post("/api/backtest", json={
+        "ticker": "test", "strategy": "swing_pullback",
+        "fee": 0.0005, "max_hold_bars": 3, "stop_pct": 0.02, "take_pct": 0.03,
+        "risk_free_annual_pct": 16.0})
+    assert resp.status_code == 200, resp.text
+    d = resp.json()
+    assert d["fee_per_trade_%"] == 0.05
+    assert "alpha_vs_risk_free_%" in d
+    assert d["trades"] >= 0
+
+
+def test_swing_journal_cycle(tmp_path, monkeypatch):
+    """Журнал свинг-сигналов: запись с дедупом → сверка с фактом → винрейт."""
+    from datetime import datetime, timedelta
+    import app.database as db
+    import app.swing_journal as sj
+    db_path = tmp_path / "swing_test.db"
+    conn = db.create_connection(str(db_path))
+    db.init_db(conn)
+
+    base = datetime(2026, 12, 28)  # после «сегодня» — сигнал дня датирован реальным today
+    candles = []
+    price = 100.0
+    for i in range(12):
+        d = base + timedelta(days=i)
+        price = price * (1.03 if i in (1, 2, 3) else 0.999)   # рост после сигнала
+        candles.append({"ts": d.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "open": price * 0.999, "high": price * 1.001,
+                        "low": price * 0.998, "close": price, "volume": 100.0})
+    # сигнал BUY в день 0, вход = open дня 1, выход = open дня 4 → рост = WIN
+    sid = sj.record_swing(conn, "TEST", "BUY", 70.0,
+                          [{"strategy": "swing_zscore", "action": "BUY"}],
+                          float(candles[0]["close"]))
+    assert sid > 0
+    assert sj.record_swing(conn, "TEST", "BUY", 70.0, [], 100.0) == sid  # дедуп
+    assert sj.record_swing(conn, "TEST", "HOLD", 35.0, [], 100.0) == -1  # HOLD не пишем
+    res = sj.verify_swings(conn, lambda tk, days: candles)
+    assert res["checked"] == 1 and res["closed"] == 1
+    acc = sj.swing_accuracy(conn)
+    assert acc["total"]["n"] == 1 and acc["total"]["win"] == 1
+    assert acc["total"]["win_rate_%"] == 100.0
+    assert acc["weeks"] and acc["weeks"][0]["week"].startswith("2026-W")
+    conn.close()
+
+
+def test_swing_journal_loss_and_flat(tmp_path):
+    """LOSS при движении против голоса; FLAT внутри полосы не считается."""
+    from datetime import datetime, timedelta
+    import app.database as db
+    import app.swing_journal as sj
+    conn = db.create_connection(str(tmp_path / "s2.db"))
+    db.init_db(conn)
+    base = datetime(2026, 12, 28)
+    def mk(drift):
+        out, p = [], 100.0
+        for i in range(8):
+            d = base + timedelta(days=i)
+            p *= (1 + drift if 1 <= i <= 4 else 1.0)
+            out.append({"ts": d.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "open": p * 0.999, "high": p * 1.001,
+                        "low": p * 0.998, "close": p, "volume": 100.0})
+        return out
+    sj.record_swing(conn, "AAA", "BUY", 60.0, [], 100.0)   # рост после сигнала → WIN
+    res = sj.verify_swings(conn, lambda tk, days: mk(0.02))
+    assert res["closed"] == 1
+    sj.record_swing(conn, "BBB", "BUY", 60.0, [], 100.0)   # падение → LOSS
+    sj.verify_swings(conn, lambda tk, days: mk(-0.02))
+    sj.record_swing(conn, "CCC", "SELL", 60.0, [], 100.0)  # полоса ±0.1% → FLAT
+    sj.verify_swings(conn, lambda tk, days: mk(0.0002))  # 3 бара × 0.02% < полосы 0.1%
+    acc = sj.swing_accuracy(conn)
+    assert acc["total"]["win"] == 1 and acc["total"]["loss"] == 1
+    assert acc["total"]["win_rate_%"] == 50.0
+    # FLAT не попадает в винрейт
+    assert acc["total"]["n"] == 2
+    conn.close()
+
+
+def test_swing_accuracy_endpoint_and_record(monkeypatch):
+    """GET /api/swing/accuracy; /api/swing пишет голос дня в swing_journal."""
+    import sqlite3
+    import app.main as m
+    candles = _swing_candles()
+    monkeypatch.setattr(m, "_fetch_candles", lambda tk, days=180: (candles, "TEST"))
+    # init_db: таблица swing_journal должна существовать и в живой базе
+    conn = m.create_connection(str(m.config.DB_PATH))
+    assert conn is not None
+    m.init_db(conn)
+    conn.close()
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.get("/api/swing", params={"ticker": "zzz"})
+    assert r.status_code == 200
+    r2 = client.get("/api/swing/accuracy")
+    assert r2.status_code == 200
+    acc = r2.json()
+    assert "total" in acc and "weeks" in acc
+    # голос дня действительно записан в живую базу приложения
+    conn = sqlite3.connect(str(m.config.DB_PATH))
+    n = conn.execute("SELECT COUNT(*) FROM swing_journal WHERE ticker='ZZZ'").fetchone()[0]
+    conn.close()
+    assert n >= 1

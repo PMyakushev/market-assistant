@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Assistant — как это работает</title>
+<style>
+  :root {
+    --bg:#14161a; --panel:#1d2128; --border:#2c323c; --text:#e8eaf0;
+    --muted:#8b93a1; --accent:#005bff; --green:#22c55e; --red:#ef4444; --yellow:#eab308;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:'Segoe UI', system-ui, sans-serif; line-height:1.55; }
+  .wrap { max-width:960px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h1 .accent { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 28px; }
+  h2 { font-size:18px; margin:36px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin:14px 0; }
+  code { background:#0f1114; border:1px solid var(--border); border-radius:6px;
+         padding:1px 7px; font-size:13px; font-family:Consolas, monospace; color:#9ecbff; }
+  pre { background:#0f1114; border:1px solid var(--border); border-radius:10px;
+        padding:14px 16px; overflow-x:auto; font-size:13px; font-family:Consolas, monospace; }
+  pre .c { color:var(--muted); }
+  .step { display:flex; gap:14px; margin:14px 0; align-items:flex-start; }
+  .step .num { min-width:32px; height:32px; border-radius:50%; background:var(--accent);
+               color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:600; }
+  .badge.demo { background:rgba(0,91,255,.15); color:var(--accent); }
+  .badge.ok { background:rgba(34,197,94,.15); color:var(--green); }
+  .badge.warn { background:rgba(234,179,8,.15); color:var(--yellow); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .flow { display:flex; flex-direction:column; gap:0; }
+  .fnode { background:#0f1114; border:1px solid var(--border); border-radius:10px;
+           padding:10px 16px; font-size:14px; }
+  .fnode b { color:var(--accent); }
+  .farrow { text-align:center; color:var(--muted); font-size:18px; padding:2px 0; }
+  .warn { border-left:3px solid var(--yellow); padding:10px 14px; background:rgba(234,179,8,.06);
+          border-radius:0 10px 10px 0; margin:14px 0; font-size:14px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:720px){ .cols { grid-template-columns:1fr; } }
+</style>
+<!--PRINT-A4-->
+<style>
+/* === Печать A4 (авто-инъекция 26.12.2026) === */
+@page { size: A4 portrait; margin: 12mm 10mm; }
+@media print {
+  html, body {
+    background: #fff !important; color: #111 !important;
+    font-size: 10.5pt !important; line-height: 1.35 !important;
+    min-height: 0 !important; display: block !important; flex: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* тёмные темы -> чёрный текст на белом */
+  * {
+    color: #111 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* цвет оставляем смыслу (плюс/минус, статусы) */
+  .buy, .sell, .ok, .badge, .error, .green, .red, .up, .down, .warn,
+  [style*="color:#22c55e"], [style*="color:#ef4444"] {
+    color: inherit !important;
+  }
+  .buy, .up, .green { color: #0a7d33 !important; }
+  .sell, .down, .red, .error { color: #b3261e !important; }
+  /* кнопки/панели интерфейса на бумаге не нужны */
+  .__printbtn, button, nav, .no-print { display: none !important; }
+  /* таблицы компактно и не рвутся посреди строки */
+  table { font-size: 8.5pt !important; border-collapse: collapse !important; }
+  th, td { border: 0.5pt solid #999 !important; padding: 2pt 4pt !important; }
+  thead { display: table-header-group; }
+  tr, li, .card, .panel, .tile, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; font-size: inherit; }
+  h1 { font-size: 20pt !important; }
+  h2 { font-size: 15pt !important; }
+  h3 { font-size: 12.5pt !important; }
+  pre, code, blockquote { white-space: pre-wrap !important; word-break: break-word; }
+  a { text-decoration: none; color: #111 !important; }
+  img, svg, canvas { max-width: 100% !important; height: auto !important; }
+  /* флекс-сетка -> одна колонка */
+  .grid, .row, .score-grid { display: block !important; }
+  .grid > *, .row > *, .score-grid > * { margin: 4pt 0 !important; }
+}
+.__printbtn {
+  position: fixed; top: 10px; right: 10px; z-index: 99999;
+}
+.__printbtn button {
+  background: #005bff; color: #fff; border: none; border-radius: 8px;
+  padding: 10px 18px; font: 600 14px "Segoe UI", Arial, sans-serif;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.__printbtn button:hover { background: #0048c8; }
+</style></head>
+<body><div class="__printbtn no-print"><button onclick="window.print()" title="Печать A4">🖨 Печать (A4)</button></div>
+<div class="wrap">
+
+<h1>Market Assistant <span class="accent">— как это работает</span></h1>
+<p class="sub">Локальный биржевой помощник: React-интерфейс + FastAPI + Ollama (локальная LLM) + T-Invest API.
+Автоторговли нет — система только СОВЕТУЕТ, ордер отсекает жёсткий риск-фильтр.</p>
+
+<h2>1. Из чего состоит</h2>
+<table>
+  <tr><th>Блок</th><th>Технология</th><th>Файлы</th></tr>
+  <tr><td>Веб-интерфейс</td><td>React 18 + Vite + TypeScript + графики lightweight-charts</td><td><code>frontend/</code></td></tr>
+  <tr><td>Сервер (API)</td><td>FastAPI + uvicorn, порт <b>8920</b></td><td><code>run.py</code>, <code>app/main.py</code></td></tr>
+  <tr><td>Котировки</td><td>T-Invest InvestAPI v2 → fallback MOEX ISS → DEMO (синтетика)</td><td><code>app/tinkoff_client.py</code>, <code>app/prices.py</code></td></tr>
+  <tr><td>Новости</td><td>RSS + направления (макро/сектор/любой тикер) + тональность</td><td><code>app/news.py</code></td></tr>
+  <tr><td>Аналитик</td><td>Ollama (qwen-coder-32k на RTX 5060 Ti, контекст 32k)</td><td><code>app/llm_client.py</code>, <code>prompts/</code></td></tr>
+  <tr><td>Глубина</td><td>История 3 года: сезонность, выбросы, коридор</td><td><code>app/depth.py</code></td></tr>
+  <tr><td>Защита</td><td>Жёсткий риск-фильтр кодом (не LLM): стоп, R/R, лимиты</td><td><code>app/risk_manager.py</code></td></tr>
+  <tr><td>Журнал</td><td>SQLite <code>market_assistant.db</code> (свечи + решения)</td><td><code>app/database.py</code></td></tr>
+</table>
+
+<h2>2. Поток анализа (что происходит при нажатии «Проанализировать»)</h2>
+<div class="flow">
+  <div class="fnode">🖱️ <b>UI (React, :5174)</b> — кнопка «Проанализировать» → <code>POST /api/analyze {"ticker":"SBER"}</code></div>
+  <div class="farrow">↓ прокси Vite <code>/api</code> → <code>:8920</code></div>
+  <div class="fnode">⚙️ <b>FastAPI</b> — <code>app/main.py: analyze()</code> собирает срез данных</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">📈 <b>Свечи + индикаторы</b> — T-Invest / MOEX; SMA(10), EMA(10), RSI(14), ATR-стоп</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">📰 <b>Новости за 24ч</b> — дайджест по тикеру + тональность −2…+2</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">📝 <b>Промпт</b> — шаблоны <code>prompts/*.md</code>, данные подставляются плейсхолдерами</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">🧠 <b>Ollama</b> — модель возвращает СТРОГО JSON: action, уверенность, стоп, тейк, лоты, объяснение</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">🛡️ <b>Риск-фильтр</b> — уверенность ≥ 75, стоп задан и «правильной» стороны, R/R ≥ 1.5,
+      риск на сделку ≤ 15 000 ₽, доля эмитента ≤ 20 %, дневная просадка ≤ 3 %</div>
+  <div class="farrow">↓</div>
+  <div class="fnode">💾 <b>Журнал + ответ</b> — решение в SQLite (deals); UI показывает решение
+      и вердикт: <span class="badge ok">пропущено</span> или <span class="badge warn">запрещено + причины</span></div>
+</div>
+
+<h2>3. Первый запуск (5 минут)</h2>
+<div class="step"><div class="num">1</div><div>
+  <b>Backend.</b> В папке проекта:
+  <pre>pip install -r requirements.txt
+python run.py   <span class="c"># http://127.0.0.1:8920</span></pre>
+  <span class="badge demo">Пока без токена — DEMO-режим</span> синтетические свечи и портфель:
+  всё можно проверить ещё до получения токена.
+</div></div>
+<div class="step"><div class="num">2</div><div>
+  <b>Frontend.</b> Новое окно терминала:
+  <pre>cd frontend
+npm install
+npm run dev   <span class="c"># http://localhost:5174</span></pre>
+</div></div>
+<div class="step"><div class="num">3</div><div>
+  <b>Ввод токена T-Invest в веб-интерфейсе.</b>
+  Вкладка «Настройки» → поле «Токен T-Invest» → «Сохранить настройки».
+  Токен записывается в файл <code>.env</code> в корне проекта
+  (в git не попадает) и применяется сразу, без перезапуска.
+  <span class="badge ok">DEMO выключится сам</span>
+</div></div>
+<div class="step"><div class="num">4</div><div>
+  <b>Ollama.</b> Модель <code>qwen-coder-32k</code> уже установлена — просто запустите
+  приложение через <span class="kbd">АГЕНТ_АВТОЗАПУСК.bat</span> (он поднимет Ollama с ускорением
+  под RTX и прогреет модель) или вручную:
+  <pre>ollama serve</pre>
+  На вкладке «Настройки» нажмите «Проверить Ollama» — увидите список моделей.
+</div></div>
+<div class="step"><div class="num">5</div><div>
+  <b>Проверка.</b> Вкладка «Анализ» → тикер SBER → «Проанализировать»:
+  график свечей, решение модели и вердикт риск-фильтра. Там же карточки
+  «Скоринг ватчлиста» (клик по карточке = тикер) и кнопка «История за 3 года».
+  Кнопка «Проверить токен T-Invest» покажет, что данные идут из реального API.
+</div></div>
+
+<h2>4. Команды API (для проверки и интеграций)</h2>
+<pre><span class="c"># статус: demo-режим, токен, ollama</span>
+curl http://127.0.0.1:8920/api/health
+
+<span class="c"># свечи + SMA/EMA/RSI</span>
+curl "http://127.0.0.1:8920/api/candles/SBER?days=60"
+
+<span class="c"># все новости / дайджест по тикеру / новости по направлению</span>
+curl http://127.0.0.1:8920/api/news
+curl http://127.0.0.1:8920/api/news/SBER?hours=24
+curl "http://127.0.0.1:8920/api/news/direction/нефтегаз"
+
+<span class="c"># история за 3 года: сезонность + выбросы + коридор</span>
+curl "http://127.0.0.1:8920/api/depth/SBER?days=1095&narrative=true"
+
+<span class="c"># полный анализ (LLM + риск-фильтр)</span>
+curl -X POST http://127.0.0.1:8920/api/analyze -H "Content-Type: application/json" -d "{\"ticker\":\"SBER\"}"
+
+<span class="c"># журнал решений</span>
+curl http://127.0.0.1:8920/api/deals
+
+<span class="c"># сохранить токен (то же, что кнопка в UI)</span>
+curl -X POST http://127.0.0.1:8920/api/settings -H "Content-Type: application/json" -d "{\"t_invest_token\":\"ВАШ_ТОКЕН\"}"</pre>
+
+<h2>5. Как подключить свою локальную модель к проекту</h2>
+<div class="panel">
+  Полное описание системы — <b>ПАСПОРТ_ПРОЕКТА.html</b> (архитектура, файлы, API, настройки,
+  история версий). Для модели-агента — <b>ИНСТРУКЦИЯ_ДЛЯ_МОДЕЛИ.md</b>: карта всех файлов,
+  точные команды запуска, откуда какие данные и где хранятся креды.
+  Дайте модели команду «изучи папку и прочитай ИНСТРУКЦИЯ_ДЛЯ_МОДЕЛИ.md» — дальше она
+  сама найдёт нужный файл по карте и не будет ничего придумывать.
+</div>
+
+<h2>6. Что менять под себя</h2>
+<table>
+  <tr><th>Что</th><th>Где</th><th>Как</th></tr>
+  <tr><td>Правила трейдера и формат JSON-ответа</td><td><code>prompts/SYSTEM_PROMPT.md</code></td><td>править текст; связаны с риск-фильтром</td></tr>
+  <tr><td>Состав данных для анализа</td><td><code>prompts/USER_PROMPT_TEMPLATE.md</code></td><td>добавить {плейсхолдер} + ключ в context в <code>app/main.py</code></td></tr>
+  <tr><td>Лимиты риска</td><td><code>.env</code></td><td>MAX_RISK_PER_TRADE_RUB, MIN_CONFIDENCE и др.</td></tr>
+  <tr><td>Список RSS-лент</td><td><code>.env</code></td><td>RSS_FEEDS=Источник|url,Источник|url</td></tr>
+  <tr><td>Ключевые слова тикеров в новостях</td><td><code>app/news.py</code></td><td>словарь TICKER_KEYWORDS</td></tr>
+</table>
+
+<div class="warn">
+  ⚠️ Безопасность: токен T-Invest хранится только в <code>.env</code> (в git не попадает).
+  По умолчанию включена песочница (SANDBOX). Даже если модель рекомендует сделку,
+  ордер не отправится без прохождения всех проверок риск-фильтра.
+  Модель может ошибаться — решения носят рекомендательный характер.
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,316 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Assistant — паспорт проекта (полное описание)</title>
+<style>
+  :root { --bg:#12151b; --panel:#1d2128; --border:#2c323c; --text:#e8eaf0; --muted:#8b93a1;
+          --accent:#005bff; --green:#22c55e; --red:#ef4444; --yellow:#eab308; --cyan:#22d3ee; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:'Segoe UI', system-ui, sans-serif; line-height:1.6; }
+  .wrap { max-width:1000px; margin:0 auto; padding:28px 20px 80px; }
+  h1 { font-size:28px; margin:18px 0 4px; }
+  h2 { font-size:21px; margin:40px 0 10px; padding-top:16px; border-top:1px solid var(--border); }
+  h3 { font-size:16px; margin:20px 0 8px; color:var(--cyan); }
+  p, li { font-size:15px; }
+  .sub { color:var(--muted); }
+  .badge { display:inline-block; background:var(--panel); border:1px solid var(--border);
+           border-radius:20px; padding:3px 12px; font-size:13px; color:var(--muted); margin:2px 6px 2px 0; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin:14px 0; }
+  .ok { border-left:4px solid var(--green); } .bad { border-left:4px solid var(--red); }
+  .warn { border-left:4px solid var(--yellow); } .info { border-left:4px solid var(--accent); }
+  code, .kbd { background:#262b34; border-radius:5px; padding:1px 7px; font-size:13px; }
+  pre { background:#0f1114; border:1px solid var(--border); border-radius:10px;
+        padding:14px 16px; overflow-x:auto; font-size:12.5px; font-family:Consolas, monospace; line-height:1.55; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; background:var(--panel); }
+  .g { color:var(--green); font-weight:600; } .r { color:var(--red); font-weight:600; } .y { color:var(--yellow); font-weight:600; }
+  .toc { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px 22px; margin:18px 0; }
+  .toc a { color:var(--accent); text-decoration:none; display:block; padding:2px 0; }
+  .toc a:hover { text-decoration:underline; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:720px){ .cols { grid-template-columns:1fr; } }
+</style>
+<!--PRINT-A4-->
+<style>
+/* === Печать A4 (авто-инъекция 26.12.2026) === */
+@page { size: A4 portrait; margin: 12mm 10mm; }
+@media print {
+  html, body {
+    background: #fff !important; color: #111 !important;
+    font-size: 10.5pt !important; line-height: 1.35 !important;
+    min-height: 0 !important; display: block !important; flex: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* тёмные темы -> чёрный текст на белом */
+  * {
+    color: #111 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* цвет оставляем смыслу (плюс/минус, статусы) */
+  .buy, .sell, .ok, .badge, .error, .green, .red, .up, .down, .warn,
+  [style*="color:#22c55e"], [style*="color:#ef4444"] {
+    color: inherit !important;
+  }
+  .buy, .up, .green { color: #0a7d33 !important; }
+  .sell, .down, .red, .error { color: #b3261e !important; }
+  /* кнопки/панели интерфейса на бумаге не нужны */
+  .__printbtn, button, nav, .no-print { display: none !important; }
+  /* таблицы компактно и не рвутся посреди строки */
+  table { font-size: 8.5pt !important; border-collapse: collapse !important; }
+  th, td { border: 0.5pt solid #999 !important; padding: 2pt 4pt !important; }
+  thead { display: table-header-group; }
+  tr, li, .card, .panel, .tile, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; font-size: inherit; }
+  h1 { font-size: 20pt !important; }
+  h2 { font-size: 15pt !important; }
+  h3 { font-size: 12.5pt !important; }
+  pre, code, blockquote { white-space: pre-wrap !important; word-break: break-word; }
+  a { text-decoration: none; color: #111 !important; }
+  img, svg, canvas { max-width: 100% !important; height: auto !important; }
+  /* флекс-сетка -> одна колонка */
+  .grid, .row, .score-grid { display: block !important; }
+  .grid > *, .row > *, .score-grid > * { margin: 4pt 0 !important; }
+}
+.__printbtn {
+  position: fixed; top: 10px; right: 10px; z-index: 99999;
+}
+.__printbtn button {
+  background: #005bff; color: #fff; border: none; border-radius: 8px;
+  padding: 10px 18px; font: 600 14px "Segoe UI", Arial, sans-serif;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.__printbtn button:hover { background: #0048c8; }
+</style></head>
+<body><div class="__printbtn no-print"><button onclick="window.print()" title="Печать A4">🖨 Печать (A4)</button></div>
+<div class="wrap">
+
+<h1>📋 Market Assistant — паспорт проекта</h1>
+<p class="sub">Полное описание системы: архитектура, файлы, API, настройки, безопасность, история. Версия от 26.12.2026.</p>
+<div>
+  <span class="badge">InvestAPI v2 (invest-public-api.tbank.ru)</span>
+  <span class="badge">FastAPI :8920 + React :5174</span>
+  <span class="badge">Ollama · qwen-coder-32k · контекст 32k</span>
+  <span class="badge">тесты 55/55 ✅</span>
+</div>
+
+<div class="toc">
+  <b>Содержание</b>
+  <a href="#s1">1. Что это (одним абзацем)</a>
+  <a href="#s2">2. Железо и модель</a>
+  <a href="#s3">3. Архитектура и поток данных</a>
+  <a href="#s4">4. Карта файлов</a>
+  <a href="#s5">5. Аналитический слой (что считает код)</a>
+  <a href="#s6">6. Все API-эндпоинты</a>
+  <a href="#s7">7. Настройки .env</a>
+  <a href="#s8">8. Безопасность: что можно и что заблокировано</a>
+  <a href="#s9">9. Запуск и проверка</a>
+  <a href="#s10">10. Карта документации</a>
+  <a href="#s11">11. История версий</a>
+  <a href="#s12">12. Что дальше (бэклог)</a>
+</div>
+
+<h2 id="s1">1. Что это (одним абзацем)</h2>
+<div class="panel info">
+Локальный биржевой <b>советник</b> для Мосбиржи: качает свечи через T-Invest InvestAPI v2
+(нет токена — DEMO-синтетика, сбой — MOEX ISS), считает тех-анализ <b>кодом</b> (Калман,
+RSI, Боллинджер, ATR, волатильность, 5 стратегий → ансамбль, скоринг 0–100), кладёт
+готовую математику в промпт локальной LLM (Ollama) и прогоняет ответ через
+<b>жёсткий риск-фильтр</b>. Ордера не отправляются никогда: <code>_order_guard</code>
+блокирует прод-заявки на уровне клиента. Решение всегда за человеком.
+</div>
+
+<h2 id="s2">2. Железо и модель</h2>
+<table>
+<tr><th>Компонент</th><th>Значение</th></tr>
+<tr><td>GPU</td><td>NVIDIA GeForce RTX 5060 Ti, 16 ГБ GDDR7 (CUDA — основной путь ускорения)</td></tr>
+<tr><td>CPU / ОЗУ</td><td>AMD Ryzen 9 9950X3D (16 ядер) / 48 ГБ</td></tr>
+<tr><td>Модель</td><td><code>qwen-coder-32k</code> — уже установлена в Ollama; <code>LLM_NUM_CTX=32768</code></td></tr>
+<tr><td>Запасные</td><td><code>qwen2.5-coder:7b</code> (слабые машины), <code>qwen-coder:32b</code> (64+ ГБ ОЗУ)</td></tr>
+<tr><td>VRAM-правило</td><td>целиком в 16 ГБ влезают модели до ~14b Q4; 32k частично на CPU — нормально для 48 ГБ, контроль: <code>ollama ps</code></td></tr>
+<tr><td>Ускорение Ollama</td><td>АГЕНТ_АВТОЗАПУСК.bat задаёт <code>OLLAMA_FLASH_ATTENTION=1</code>, <code>OLLAMA_KV_CACHE_TYPE=q8_0</code> (KV-кэш 32k вдвое меньше) и <code>OLLAMA_KEEP_ALIVE=24h</code> (модель не выгружается из VRAM)</td></tr>
+</table>
+
+<h2 id="s3">3. Архитектура и поток данных</h2>
+<pre>T-Invest InvestAPI v2 (invest-public-api.tbank.ru, Bearer-токен из .env)
+    │  нет токена → DEMO-синтетика   ошибка → MOEX ISS (app/prices.py)
+    ▼
+app/tinkoff_client.py ──► SQLite market_assistant.db (candles, deals, news, llm_answers)
+    │                          ▲ фоновый коллектор каждые 30 мин (COLLECT_INTERVAL_MIN)
+    ▼
+app/analysis.py (Калман, Боллинджер, ATR, волатильность, просадка, моментум)
+app/strategies.py (5 стратегий → ensemble)   app/score.py (скоринг 0..100)
+app/backtest.py (fee 0.3% + slippage, vs buy&amp;hold vs безрисковая ставка)
+    ▼
+app/prompt_builder.py → app/llm_client.py (Ollama /api/chat, format=json)
+    ▼
+app/risk_manager.py (жёсткий фильтр) → UI (React :5174)</pre>
+<div class="panel warn">
+<b>Принцип:</b> математику считает код, модель только интерпретирует готовые числа.
+Это делает качественным даже слабую локальную модель и защищает от галлюцинаций в цифрах.
+</div>
+
+<h2 id="s4">4. Карта файлов</h2>
+<table>
+<tr><th>Файл</th><th>Ответственность</th></tr>
+<tr><td><code>run.py</code></td><td>точка входа бэкенда (uvicorn, порт из .env)</td></tr>
+<tr><td><code>app/main.py</code></td><td>ВСЕ роуты /api/* + фоновый коллектор + сборка контекста analyze()</td></tr>
+<tr><td><code>app/config.py</code></td><td>настройки из .env; секреты только тут</td></tr>
+<tr><td><code>app/tinkoff_client.py</code></td><td>InvestAPI v2 (POST /tinkoff.public.invest.api.contract.v1.&lt;Service&gt;/&lt;Method&gt;), FIGI-кэш, Quotation units+nano, <code>_order_guard</code>; DEMO-режим</td></tr>
+<tr><td><code>app/prices.py</code></td><td>MOEX ISS — fallback свечей без токена</td></tr>
+<tr><td><code>app/indicators.py</code></td><td>SMA(10), EMA(10), RSI(14)</td></tr>
+<tr><td><code>app/analysis.py</code></td><td>kalman_smooth/adaptive, bollinger, volatility_daily, drawdown, momentum, volume_anomaly, <b>atr (стопы 1.5–2 ATR)</b>, analysis_summary</td></tr>
+<tr><td><code>app/strategies.py</code></td><td>sma_cross, rsi_extremes, bollinger_bounce, kalman_trend, volume_spike + ensemble (взвешенный голос; нет аргументов → HOLD)</td></tr>
+<tr><td><code>app/backtest.py</code></td><td>run_backtest: сигнал на close → исполнение по open след. свечи с проскальзыванием, fee 0.3%, годизованная доходность, alpha vs buy&amp;hold и vs безрисковая ставка (LQDT)</td></tr>
+<tr><td><code>app/score.py</code></td><td>instrument_score 0..100: тренд 35% + RSI 20% + моментум 20% + Боллинджер 15% + просадка 10%</td></tr>
+<tr><td><code>app/news.py</code></td><td>RSS + тональность; дайджест по тикеру; <b>направления</b>: макро (econ), секторы (валюта/нефтегаз/банки/металлы/тех/ритейл/энергетика/облигации), любой тикер — direction_digest(); сухие выжимки без LLM</td></tr>
+<tr><td><code>app/depth.py</code></td><td>глубокий анализ: ~3 года свечей кусками (collect_history), сезонность по месяцам, выбросы |z|&gt;3, коридор 3 лет, итоги по годам, нарратив кодом или LLM</td></tr>
+<tr><td><code>app/market_regime.py</code></td><td>режим рынка: IMOEX (MOEX ISS, борт SNDX) → композит по 7 голубым фишкам; штраф лонгам down −15 / flat −5 в score.py</td></tr>
+<tr><td><code>app/evaluator.py</code></td><td>авто-сверка «прогноз → факт» журнала llm_answers: WIN/LOSS/EXPIRED по свечам (двойной пробой → консервативно LOSS), винрейт + корзины скоринга в /api/stats</td></tr>
+<tr><td><code>app/dividends.py</code></td><td>дивидендные отсечки: T-Invest GetDividends → открытый MOEX ISS dividends.json → none; ближайшая отсечка + предупреждение о гэпе</td></tr>
+<tr><td><code>app/llm_client.py</code></td><td>Ollama /api/chat, format=json, num_ctx из .env (32768), extract_json</td></tr>
+<tr><td><code>app/prompt_builder.py</code></td><td>подстановка данных в шаблоны prompts/ (устойчив к чужим фигурным скобкам)</td></tr>
+<tr><td><code>app/risk_manager.py</code></td><td>validate(): уверенность, стоп нужной стороны, R/R ≥ 1.5, риск ≤ 15 000 ₽, эмитент ≤ 20%, дневная просадка ≤ 3%</td></tr>
+<tr><td><code>app/database.py</code></td><td>SQLite: candles, deals, news, llm_answers (журнал ВСЕХ ответов LLM)</td></tr>
+<tr><td><code>prompts/</code></td><td>SYSTEM_PROMPT.md ({min_confidence} подставляется), USER_PROMPT_TEMPLATE.md (включая {atr_stop_recommended}), Modelfile_qwen32k / _qwen7b / _qwen32b</td></tr>
+<tr><td><code>frontend/</code></td><td>React 18 + Vite + TS + lightweight-charts; Dashboard (график + скоринг-карточки ватчлиста + «История за 3 года»), News (селект направлений), Settings</td></tr>
+<tr><td><code>tests/</code></td><td>pytest, <b>55 passed</b> (запуск: <code>pytest</code> из корня)</td></tr>
+<tr><td>bat-файлы</td><td>УСТАНОВКА (1 раз), ЗАПУСК (самоустановка + старт), АГЕНТ_АВТОЗАПУСК (Ollama+прогрев+бэк+фронт), СОЗДАТЬ_МОДЕЛЬ (спец-модель market-assistant), АГЕНТ_В_АВТОЗАГРУЗКУ</td></tr>
+</table>
+
+<h2 id="s5">5. Аналитический слой (что считает код)</h2>
+<div class="cols">
+<div class="panel">
+<h3>Тех-анализ (analysis.py)</h3>
+<ul>
+<li><b>Калман-фильтр</b> — сглаженный тренд без шума последней свечи</li>
+<li><b>ATR(14)</b> — готовый ориентир стопа «1.5–2 ATR» в промпте: модель не ставит стоп «на глаз» (ближе — выбьет шумом, дальше — испортит R/R)</li>
+<li>Боллинджер, годовая волатильность, просадка, моментум 1/5/20 дней, аномалия объёма</li>
+</ul>
+</div>
+<div class="panel">
+<h3>Стратегии и скоринг</h3>
+<ul>
+<li>5 стратегий голосуют BUY/SELL/HOLD с уверенностью → ансамбль (мгновенно, без LLM)</li>
+<li>Скоринг 0..100 по всему ватчлисту — карточки на дашборде</li>
+<li>Бэктест: честные издержки (fee 0.3% + slippage 0.05%), эталоны buy&amp;hold и безрисковая ставка (например LQDT)</li>
+</ul>
+</div>
+<div class="panel">
+<h3>Новости (news.py)</h3>
+<ul>
+<li>Направления: макро, валюта, нефтегаз, банки, металлы, тех, ритейл, энергетика, облигации, любой тикер</li>
+<li>Сухие выжимки <b>без LLM</b>: тон, темы, механика влияния; LLM-обзор — опционально</li>
+<li>Макро-ленты: ЦБ РФ, РБК-Экономика, Ведомости-Финансы, Ъ-Финансы</li>
+</ul>
+</div>
+<div class="panel">
+<h3>История за 3 года (depth.py)</h3>
+<ul>
+<li>Сбор ~3 лет свечей кусками по 350 дней (без дублей)</li>
+<li>Сезонность по месяцам (среднее/медиана/win-rate за годы)</li>
+<li>Дни-выбросы |z|&gt;3, коридор 3 лет, итоги по годам</li>
+<li>Это картина прошлого, <b>НЕ прогноз</b></li>
+</ul>
+</div>
+</div>
+
+<h2 id="s6">6. Все API-эндпоинты</h2>
+<table>
+<tr><th>Метод и путь</th><th>Что делает</th></tr>
+<tr><td>GET /api/health</td><td>статус: демо-режим, токен, Ollama</td></tr>
+<tr><td>GET /api/candles/{ticker}?days=</td><td>свечи + SMA/EMA/RSI (пишутся в SQLite)</td></tr>
+<tr><td>GET /api/news · /api/news/{ticker}?hours=</td><td>все ленты · дайджест по тикеру + тональность</td></tr>
+<tr><td>GET /api/news/econ</td><td>макро-выжимка (ЦБ, инфляция, бюджет…)</td></tr>
+<tr><td>GET /api/news/directions · /api/news/direction/{name}</td><td>список направлений · новости/тон/механика по направлению</td></tr>
+<tr><td>POST /api/news/direction/{name}/summary</td><td>LLM-обзор направления (сухой, 5–8 предложений)</td></tr>
+<tr><td>GET /api/depth/{ticker}?days=1095&amp;narrative=true</td><td>история 3 года: сезонность, выбросы, коридор, годы + резюме</td></tr>
+<tr><td>GET /api/depth/{ticker}/llm</td><td>LLM-нарратив истории</td></tr>
+<tr><td>GET /api/dividends/{ticker}?ahead_days=45</td><td>дивиденды и ближайшая отсечка реестра (MOEX, без токена)</td></tr>
+<tr><td>POST /api/analyze {"ticker"}</td><td>полный цикл: свечи+новости+стратегии → LLM → риск-фильтр → журнал</td></tr>
+<tr><td>GET /api/deals · /api/llm/answers?limit&amp;bad_only · /export</td><td>журнал решений · все ответы LLM · CSV-экспорт</td></tr>
+<tr><td>GET /api/strategies/{ticker} · /api/score/{ticker} · /api/watchlist-score</td><td>голоса ансамбля · скоринг 0..100 · карточки всего ватчлиста</td></tr>
+<tr><td>POST /api/backtest {ticker, days, strategy, slippage, risk_free_annual_pct}</td><td>бэктест с честными издержками</td></tr>
+<tr><td>GET/POST /api/settings · POST /api/settings/test-ollama · /test-tinkoff</td><td>настройки (токен → .env) · проверки</td></tr>
+<tr><td>GET /api/collect/status · POST /api/collect/run · GET /api/stats</td><td>фоновый сбор · ручной проход · гипотетический PnL решений</td></tr>
+</table>
+
+<h2 id="s7">7. Настройки .env</h2>
+<table>
+<tr><th>Ключ</th><th>По умолчанию</th><th>Смысл</th></tr>
+<tr><td>T_INVEST_TOKEN</td><td>— (через UI)</td><td>токен T-Invest (read-only достаточно)</td></tr>
+<tr><td>T_INVEST_SANDBOX</td><td>false</td><td>песочница (виртуальный счёт)</td></tr>
+<tr><td>OLLAMA_URL</td><td>http://localhost:11434</td><td>адрес Ollama</td></tr>
+<tr><td>LLM_MODEL</td><td>qwen-coder-32k</td><td>модель (спец-модель market-assistant после СОЗДАТЬ_МОДЕЛЬ.bat)</td></tr>
+<tr><td>LLM_NUM_CTX</td><td>32768</td><td>контекст Ollama</td></tr>
+<tr><td>LLM_TIMEOUT / API_PORT</td><td>300 / 8920</td><td>таймаут LLM / порт бэкенда</td></tr>
+<tr><td>COLLECT_INTERVAL_MIN</td><td>30</td><td>период фонового сбора</td></tr>
+<tr><td>WATCHLIST</td><td>SBER,GAZP,LKOH,GMKN</td><td>тикеры фонового сбора</td></tr>
+<tr><td>MAX_RISK_PER_TRADE_RUB</td><td>15000</td><td>максимальный риск на сделку, ₽</td></tr>
+<tr><td>MAX_ISSUER_PERCENT</td><td>20</td><td>лимит на одного эмитента, %</td></tr>
+<tr><td>DAILY_MAX_LOSS_PERCENT</td><td>3</td><td>дневной стоп-лосс, %</td></tr>
+<tr><td>MIN_CONFIDENCE / MIN_RISK_REWARD</td><td>75 / 1.5</td><td>пороги риск-фильтра</td></tr>
+<tr><td>RSS_FEEDS</td><td>—</td><td>свои ленты «Источник|url,…»</td></tr>
+</table>
+
+<h2 id="s8">8. Безопасность</h2>
+<table>
+<tr><th class="g">Можно / устроено</th><th class="r">Нельзя / заблокировано</th></tr>
+<tr><td>Котировки, портфель, история (read-only токен)</td><td><b>Заявки на проде</b> — <code>_order_guard</code> в клиенте</td></tr>
+<tr><td>Песочница (виртуальный счёт)</td><td>Full-access токен — не нужен</td></tr>
+<tr><td>Токен только в .env, ввод через UI</td><td>Печатать токен в логах/ответах — запрещено кодом</td></tr>
+<tr><td>Всё локально: Ollama, SQLite, RSS</td><td>Отправлять данные в облако</td></tr>
+<tr><td>Старый REST v1 не используется (мёртв с 2023)</td><td>Использовать api-invest.tinkoff.ru/openapi</td></tr>
+</table>
+
+<h2 id="s9">9. Запуск и проверка</h2>
+<div class="panel">
+<b>Windows (под ключ):</b> УСТАНОВКА.bat (1 раз) → ЗАПУСК.bat (или ярлык).<br>
+<b>Ручной:</b> <code>pip install -r requirements.txt</code> → <code>python run.py</code>; в соседнем окне <code>cd frontend && npm run dev</code>.<br><br>
+<b>Проверка:</b> <code>pytest</code> (55 passed) · <code>curl http://127.0.0.1:8920/api/health</code> · UI http://localhost:5174 · Swagger http://127.0.0.1:8920/docs
+</div>
+
+<h2 id="s10">10. Карта документации</h2>
+<table>
+<tr><th>Документ</th><th>Когда читать</th></tr>
+<tr><td><b>ИНСТРУКЦИЯ_КАК_ТОРГОВАТЬ.html</b></td><td>начать с этого: принципы, цикл дня, размер позиции, психология</td></tr>
+<tr><td><b>ПАСПОРТ_ПРОЕКТА.html</b> (этот файл)</td><td>полное описание системы</td></tr>
+<tr><td><b>СУПЕР_ИНСТРУКЦИЯ.html</b></td><td>токен Т-Банка пошагово, запуск, сценарий дня, FAQ</td></tr>
+<tr><td><b>ИНСТРУКЦИЯ_как_это_работает.html</b></td><td>наглядная схема для быстрого старта</td></tr>
+<tr><td><b>ИНСТРУКЦИЯ_ДЛЯ_МОДЕЛИ.md</b></td><td>руководство для LLM-агента: карта файлов, что можно/нельзя</td></tr>
+<tr><td><b>mega_project_and_llm_training_prompt.md</b></td><td>паспорт + готовые промпты А–Д для любой LLM</td></tr>
+<tr><td><b>ПРОМПТЫ_ДЛЯ_МОДЕЛИ.txt</b></td><td>готовые команды + регистрация токена</td></tr>
+</table>
+
+<h2 id="s11">11. История версий</h2>
+<table>
+<tr><th>Дата</th><th>Что сделано</th></tr>
+<tr><td>23.12.2026</td><td>Перевод со Streamlit на React+FastAPI; креды через UI; фоновый коллектор; журнал llm_answers + CSV; автозапуск bat-ами; тесты 21</td></tr>
+<tr><td>25.12.2026</td><td>Миграция с мёртвого REST v1 на InvestAPI v2; Калман/Боллинджер/волатильность; 5 стратегий + ансамбль; бэктест; скоринг; тесты 38</td></tr>
+<tr><td>26.12.2026</td><td>Финал интеграции 11 ZIP-проектов (фиксы risk_manager/analysis/backtest/клиента, telegram-алерты*, скоринг-карточки); конфиг под домашний ПК (qwen-coder-32k, контекст 32k); новости по направлениям; история 3 года (depth.py); ИНСТРУКЦИЯ_КАК_ТОРГОВАТЬ.html</td></tr>
+<tr><td>26.12 вечер</td><td><b>Волна 1 оптимизаций:</b> OLLAMA_FLASH_ATTENTION/KV_CACHE q8_0/KEEP_ALIVE=24h в АГЕНТ_АВТОЗАПУСК.bat; ATR(14) + рекомендуемый стоп в промпте; бэктест с проскальзыванием и безрисковой базой (LQDT); модуль telegram* удалён по решению владельца. Тесты 55</td></tr>
+</table>
+<p class="sub">* telegram-алерты были добавлены и затем удалены — владелец счёл модуль ненужным.</p>
+
+<h2 id="s12">12. Что дальше (бэклог)</h2>
+<div class="panel">
+<ol>
+<li><b>Строгая JSON Schema</b> в llm_client.py (format=схема вместо format="json") — модель физически не сможет сломать формат ответа</li>
+<li><b>Режим рынка IMOEX</b> («поводырь»): штраф лонгам, когда индекс по Калману вниз — отсекает «падающие ножи»</li>
+<li><b>Секторальный лимит</b> в risk_manager (например ≤35% на сектор, а не только ≤20% на эмитента)</li>
+<li><b>Авто-сверка «прогноз → факт»</b>: фоновая разметка старых записей llm_answers (дошёл тейк или стоп) + винрейт по бакетам скоринга в /api/stats</li>
+<li>~~Дивидендные отсечки~~ — сделано 26.12: app/dividends.py + GET /api/dividends/{ticker} (T-Invest GetDividends → MOEX ISS → none); гэп пока НЕ учитывается в скоринге/бэктесте</li>
+<li>Bulk-история через официальный <code>/history-data</code> (архивы с 2017, 30 запросов/мин)</li>
+</ol>
+</div>
+
+<p class="sub" style="margin-top:36px">⚠️ Ничто здесь не является индивидуальной инвестиционной рекомендацией.
+Система показывает вероятности и историю, а не будущее. Решение и риск — всегда ваши.</p>
+
+</div>
+</body>
+</html>

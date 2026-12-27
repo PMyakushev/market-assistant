@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/forecast.ts","./src/main.tsx","./src/components/candlechart.tsx","./src/components/depthcharts.tsx","./src/pages/dashboard.tsx","./src/pages/news.tsx","./src/pages/settings.tsx"],"version":"5.9.3"}

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Assistant — как торговать и анализировать</title>
+<style>
+  :root { --bg:#12151b; --panel:#1d2128; --border:#2c323c; --text:#e8eaf0; --muted:#8b93a1;
+          --accent:#005bff; --green:#22c55e; --red:#ef4444; --yellow:#eab308; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:'Segoe UI',system-ui,sans-serif; line-height:1.55; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 26px; margin: 24px 0 4px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 16px; margin: 22px 0 8px; color: var(--text); }
+  p, li { font-size: 15px; }
+  .sub { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin: 14px 0; }
+  .good { border-left: 4px solid var(--green); }
+  .bad  { border-left: 4px solid var(--red); }
+  .warn { border-left: 4px solid var(--yellow); }
+  .info { border-left: 4px solid var(--accent); }
+  code, .kbd { background:#262b34; border-radius:5px; padding:2px 7px; font-size:13px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+  th, td { text-align:left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .g { color: var(--green); font-weight: 600; } .r { color: var(--red); font-weight: 600; }
+  .y { color: var(--yellow); font-weight: 600; }
+  ol, ul { padding-left: 24px; }
+  .steps li { margin: 6px 0; }
+  .check li { list-style: none; margin: 4px 0; }
+  .check li::before { content: "☐ "; color: var(--accent); }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:50%;
+         width:22px; height:22px; text-align:center; line-height:22px; font-size:13px; margin-right:8px; }
+</style>
+<!--PRINT-A4-->
+<style>
+/* === Печать A4 (авто-инъекция 26.12.2026) === */
+@page { size: A4 portrait; margin: 12mm 10mm; }
+@media print {
+  html, body {
+    background: #fff !important; color: #111 !important;
+    font-size: 10.5pt !important; line-height: 1.35 !important;
+    min-height: 0 !important; display: block !important; flex: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* тёмные темы -> чёрный текст на белом */
+  * {
+    color: #111 !important; background: transparent !important;
+    border-color: #999 !important; box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* цвет оставляем смыслу (плюс/минус, статусы) */
+  .buy, .sell, .ok, .badge, .error, .green, .red, .up, .down, .warn,
+  [style*="color:#22c55e"], [style*="color:#ef4444"] {
+    color: inherit !important;
+  }
+  .buy, .up, .green { color: #0a7d33 !important; }
+  .sell, .down, .red, .error { color: #b3261e !important; }
+  /* кнопки/панели интерфейса на бумаге не нужны */
+  .__printbtn, button, nav, .no-print { display: none !important; }
+  /* таблицы компактно и не рвутся посреди строки */
+  table { font-size: 8.5pt !important; border-collapse: collapse !important; }
+  th, td { border: 0.5pt solid #999 !important; padding: 2pt 4pt !important; }
+  thead { display: table-header-group; }
+  tr, li, .card, .panel, .tile, figure { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; font-size: inherit; }
+  h1 { font-size: 20pt !important; }
+  h2 { font-size: 15pt !important; }
+  h3 { font-size: 12.5pt !important; }
+  pre, code, blockquote { white-space: pre-wrap !important; word-break: break-word; }
+  a { text-decoration: none; color: #111 !important; }
+  img, svg, canvas { max-width: 100% !important; height: auto !important; }
+  /* флекс-сетка -> одна колонка */
+  .grid, .row, .score-grid { display: block !important; }
+  .grid > *, .row > *, .score-grid > * { margin: 4pt 0 !important; }
+}
+.__printbtn {
+  position: fixed; top: 10px; right: 10px; z-index: 99999;
+}
+.__printbtn button {
+  background: #005bff; color: #fff; border: none; border-radius: 8px;
+  padding: 10px 18px; font: 600 14px "Segoe UI", Arial, sans-serif;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.__printbtn button:hover { background: #0048c8; }
+</style></head>
+<body><div class="__printbtn no-print"><button onclick="window.print()" title="Печать A4">🖨 Печать (A4)</button></div>
+<div class="wrap">
+
+<h1>📈 Как торговать и анализировать</h1>
+<p class="sub">Практическое руководство для Market Assistant. Система <b>советует — решаете вы</b>.
+Реальные заявки приложением не отправляются (заблокированы в коде).</p>
+
+<h2>1. Главные принципы (прочитай до первой сделки)</h2>
+<div class="card bad">
+<b>Правило №1: защита капитала важнее прибыли.</b> Пропущенная сделка стоит 0 рублей.
+Убыточная без стопа может стоить 20–30% депозита. Модель обязана отвечать HOLD
+при любом сомнении — это фича, а не баг.
+</div>
+<div class="card warn">
+<b>Правило №2: риск на сделку ≤ 1–2% депозита.</b> С депозитом 100 000 ₽ максимальный
+убыток при срабатывании стопа — 1 000–2 000 ₽. Приложение считает это за вас
+(лимит в .env <code>MAX_RISK_PER_TRADE_RUB</code>).
+</div>
+<div class="card good">
+<b>Правило №3: только сделки с R/R ≥ 1.5.</b> Risk/Reward — отношение прибыли до тейка
+к убытку до стопа. R/R 2.0 значит: risking 1000 ₽ ради 2000 ₽. При R/R 2 достаточно
+угадывать в 40% случаев, чтобы быть в плюсе.
+</div>
+<div class="card info">
+<b>Правило №4: журнал и статистика вместо памяти.</b> Не помнишь, почему купил? —
+Журнал: вкладка «Настройки» → журнал ответов модели (CSV скачивается), гипотетический
+PnL всех решений — <code>/api/stats</code>. Раз в неделю смотри: какие решения сработали и почему.
+</div>
+
+<h2>2. Рабочий цикл дня (15 минут утром)</h2>
+<ol class="steps">
+<li><span class="num">1</span><b>Открой дашборд.</b> Карточки «Скоринг ватчлиста» дают мгновенную картину:
+что технически сильно (≥65, зелёный), что слабо (≤35, красный). Клик по карточке — график этого тикера.</li>
+<li><span class="num">2</span><b>Новости по направлению.</b> Вкладка «Новости» → выбери направление
+(макро, валюта, нефтегаз, банки, металлы, тех, ритейл, облигации — или любой тикер в поле дайджеста).
+Новости <b>перестроятся под выбранное направление</b>: тон, темы, механика влияния. Кнопка
+«Сухой обзор от LLM» — 5–8 предложений о том, что двигает рынок.</li>
+<li><span class="num">3</span><b>Если интересна бумага — глубокая история.</b> Кнопка «История за 3 года»:
+сезонность по месяцам, крупные выбросы, где цена в 3-летнем коридоре. Купил бы ты бумагу, которая
+исторически падает в этом месяце 4 года из 5? — Вот зачем это.</li>
+<li><span class="num">4</span><b>Полный анализ.</b> Кнопка «Проанализировать»: LLM получает теханализ +
+голоса 5 стратегий + новости + портфель и возвращает решение. Риск-фильтр проверяет его по жёстким
+правилам. <b>Фильтр важнее модели</b>: «риск-фильтр: ЗАПРЕЩЕНО» = сделки нет, точка.</li>
+<li><span class="num">5</span><b>Решение.</b> BUY/SELL прошёл фильтр? Ты решаешь: вводи заявку вручную
+в приложении брокера, аккуратно по цифрам (цена, лоты, стоп, тейк — из карточки решения).</li>
+</ol>
+
+<h2>3. Как читать сигнал</h2>
+<table>
+<tr><th>Что показывает</th><th>Где</th><th>Как понимать</th></tr>
+<tr><td>Скоринг 0..100</td><td>карточки ватчлиста</td><td>65+ технически сильна, 35- слаба, между — нейтрально. Это <b>состояние</b>, не приказ покупать</td></tr>
+<tr><td>Голос ансамбля</td><td>карточка + /api/strategies/{t}</td><td>5 стратегий голосуют BUY/SELL/HOLD с весами. BUY при 3+ голосах — аргумент; 1 голос — шум</td></tr>
+<tr><td>RSI 14</td><td>шапка графика, карточки</td><td>&gt;70 перекупленность (осторожно с покупкой), &lt;30 перепроданность (возможен отскок)</td></tr>
+<tr><td>Калман-тренд</td><td>анализ, история</td><td>up/down/flat — сглаженный тренд без шума последней свечи</td></tr>
+<tr><td>Стоп и тейк</td><td>карточка решения</td><td>цена выхода с убытком и с прибылью. Нет стопа → фильтр бракует сделку автоматически</td></tr>
+<tr><td>Фаза торгов</td><td>карточка решения</td><td>«Торги закрыты» — ордера не отправляются, сделки нет</td></tr>
+</table>
+
+<h2>4. Расчёт размера позиции (самое важное в трейдинге)</h2>
+<div class="card">
+Формула, по которой работает и риск-фильтр:<br><br>
+<b>Лоты = Риск в рублях ÷ |Цена − Стоп|</b><br><br>
+Пример: депозит 200 000 ₽, риск 2% = 4 000 ₽. Хотим купить SBER по 300 ₽,
+стоп 290 ₽ (10 ₽ риска на штуку). Лоты (штук) = 4000 / 10 = 400 штук максимум.
+Тейк при R/R 2 = 300 + 2×10 = 320 ₽.
+</div>
+
+<h2>5. Чек-лист перед КАЖДОЙ сделкой</h2>
+<ul class="check">
+<li>Скрин/запись решения модели и голосов стратегий сохранён (журнал llm_answers)</li>
+<li>Риск-фильтр показал «пропущено» (зелёный), а не «запрещено»</li>
+<li>Я знаю точную цифру: сколько потеряю, если сработает стоп (≤ 2% депозита)</li>
+<li>R/R ≥ 1.5, а лучше ≥ 2.0</li>
+<li>Стоп выставлен У БРОКЕРА сразу после входа, а не «в голове»</li>
+<li>Новости: нет красных событий сегодня (ставка ЦБ, санкции, отчёты)</li>
+<li>Это не 5-я сделка за день (переторговка = слив на комиссиях и эмоциях)</li>
+<li>Я готов, что стоп сработает, и это не изменит мой месяц</li>
+</ul>
+
+<h2>6. Путь новичка: три ступени</h2>
+<table>
+<tr><th>Ступень</th><th>Сколько</th><th>Что делаем</th></tr>
+<tr><td><span class="y">1. DEMO</span></td><td>2–4 недели</td><td>Приложение без токена работает на синтетике. Учимся читать карточки, журналы, сигналы. Реальных денег нет.</td></tr>
+<tr><td><span class="y">2. Песочница T-Invest</span></td><td>1–2 месяца</td><td>Создаёшь sandbox-счёт в личном кабинете (тестовый контур, виртуальные деньги). Токен sandbox → приложение показывает реальный рынок, сделки — виртуальные.</td></tr>
+<tr><td><span class="g">3. Реальный счёт</span></td><td>постоянно</td><td>Малые суммы (10–20% от планируемого депозита). Приложение остаётся советником: ордера вводишь руками. Только read-only токен.</td></tr>
+</table>
+
+<h2>7. Психология: почему сливают 90% новичков</h2>
+<ul>
+<li><b>Усреднение в минус без плана</b> — «докуплю ещё дешевле». Без стопа и причины — это ловушка.</li>
+<li><b>Месть рынку</b> — после убытка удвоить сделку. После двух стопов подряд — стоп на день, гуляй.</li>
+<li><b>FOMO</b> — «растёт без меня!». Покупка на RSI 80 у максимумов — классический вход в разворот.</li>
+<li><b>Переторговка</b> — комиссия 0.3% за круг + спред. 100 сделок в месяц ≈ −30% только издержками.</li>
+<li><b>Отмена стопа</b> — «сейчас отскочит». Стоп — это страховка, которую не отменяют после аварии.</li>
+</ul>
+<p> antidot у всех один: <b>правила, написанные заранее</b> — их здесь и исполняет риск-фильтр.</p>
+
+<h2>8. Глоссарий</h2>
+<table>
+<tr><th>Термин</th><th>Смысл</th></tr>
+<tr><td>Стоп-лосс</td><td>Автоматический ордер на продажу, если цена упала до выбранной — ограничивает убыток</td></tr>
+<tr><td>Тейк-профит</td><td>Ордер фиксации прибыли при достижении цели</td></tr>
+<tr><td>R/R (Risk/Reward)</td><td>Отношение потенциальной прибыли к потенциальному убытку</td></tr>
+<tr><td>Просадка (drawdown)</td><td>Падение от максимума в %. Макс. просадка 3 лет — насколько больно было держать</td></tr>
+<tr><td>Волатильность</td><td>Размах колебаний, годовая %. 20% — спокойная бумага, 60%+ — качели</td></tr>
+<tr><td>Сезонность</td><td>Средняя доходность месяца за годы наблюдений. История, не гарантия</td></tr>
+<tr><td>Выброс (outlier)</td><td>День с аномально большим движением (|z|&gt;3) — обычно новость, отчет или паника</td></tr>
+<tr><td>Лот</td><td>Единица торговли: 1 лот SBER = 10 акций; для валюты USD/RUB лот = 1000 $</td></tr>
+<tr><td>Коридор 3 лет</td><td>Минимум–максимум цены за период; позиция % показывает, близко ли к краям</td></tr>
+</table>
+
+<h2>9. Про валюту (доллар) — короткий разбор</h2>
+<div class="card info">
+Пара USD/RUB (тикер <code>USD000000TOD</code> на Мосбирже) двигается четырьмя силами:
+<b>нефть</b> (главная: дорожает — рубль крепнет), <b>ставка ЦБ РФ</b> (выше — рубль крепче),
+<b>санкции/геополитика</b> (жёстче — рубль слабее), <b>ФРС США</b> (мягче — доллар слабее globally).
+В приложении: Новости → направление «валюта» + «История за 3 года» по <code>USD000000TOD</code>
+покажет сезонность и коридор. Кнопка «Проанализировать» даёт полное ревью.
+</div>
+
+<p class="sub" style="margin-top:40px">⚠️ Ничто здесь не является индивидуальной инвестиционной рекомендацией.
+Инструменты показывают вероятности и историю, а не будущее. Решение и риск — всегда ваши.</p>
+
+</div>
+</body>
+</html>

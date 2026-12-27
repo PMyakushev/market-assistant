@@ -1,0 +1,123 @@
+"""Конфигурация market-assistant — чтение .env и значения по умолчанию.
+
+Секреты (токен T-Invest) хранятся ТОЛЬКО в .env в корне проекта.
+.env в git не попадает (.gitignore). Токен можно ввести через веб-интерфейс
+(вкладка «Настройки») — POST /api/settings запишет его в .env сам.
+"""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Корень проекта (папка выше app/) — там лежат .env и prompts/
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# Загружаем .env при импорте модуля
+for candidate in (PROJECT_ROOT / ".env", Path(__file__).resolve().parent / ".env"):
+    if candidate.is_file():
+        load_dotenv(candidate, override=False)
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    """Читает булеву переменную окружения ('true'/'1'/'yes' = True)."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on", "да")
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+class Config:
+    """Все настройки приложения. Секреты хранятся ТОЛЬКО в .env."""
+
+    # --- T-Invest ---
+    T_INVEST_TOKEN: str = os.getenv("T_INVEST_TOKEN", "").strip()
+    # 27.12.2026: песочница по умолчанию ВЫКЛЮЧЕНА (владелец работает на боевом
+    # счёте; вернуть можно T_INVEST_SANDBOX=1 в .env)
+    SANDBOX: bool = _env_bool("T_INVEST_SANDBOX", False)
+    # Полуавтомат: клик «Исполнить» по совету агента на РЕАЛЬНОМ счёте.
+    # По умолчанию ВЫКЛЮЧЕНО (прод-ордера запрещены). Включается осознанно:
+    # ALLOW_REAL_ORDERS=1 в .env + перезапуск. Решение о сделке всегда за человеком.
+    ALLOW_REAL_ORDERS: bool = _env_bool("ALLOW_REAL_ORDERS", False)
+
+    # --- Ollama (локальная LLM; ПК: RTX 5060 Ti 16 ГБ + 48 ГБ ОЗУ) ---
+    OLLAMA_URL: str = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+    # Модель пользователя, уже установленная в Ollama (контекст 32k)
+    LLM_MODEL: str = os.getenv("LLM_MODEL", "qwen-coder-32k")
+    LLM_TIMEOUT: int = int(_env_float("LLM_TIMEOUT", 300))
+    # Контекст Ollama: 32k — влезает и промпт с новостями, и трёхлетняя история
+    LLM_NUM_CTX: int = int(_env_float("LLM_NUM_CTX", 32768))
+
+    # --- Переключатель движка анализа: ollama | claude ---
+    # ollama  — локальная модель на этом ПК (дефолт);
+    # claude  — API Anthropic: впишите СВОЙ ключ (console.anthropic.com)
+    #           в ANTHROPIC_API_KEY в .env. Ключ хранится только в .env.
+    LLM_ENGINE: str = os.getenv("LLM_ENGINE", "ollama").strip().lower()
+    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    ANTHROPIC_MODEL: str = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip()
+
+    # --- Риск-лимиты (дефолты; совпадают с RiskLimits в risk_manager.py) ---
+    MAX_RISK_PER_TRADE_RUB: float = _env_float("MAX_RISK_PER_TRADE_RUB", 15000)
+    MAX_ISSUER_PERCENT: float = _env_float("MAX_ISSUER_PERCENT", 20)
+    # секторальный лимит: LKOH+ROSN+TATN по 18% — формально ок по эмитенту,
+    # но 54% в одном секторе недопустимы
+    MAX_SECTOR_EXPOSURE_PCT: float = _env_float("MAX_SECTOR_EXPOSURE_PCT", 35)
+    DAILY_MAX_LOSS_PERCENT: float = _env_float("DAILY_MAX_LOSS_PERCENT", 3)
+    MIN_CONFIDENCE: int = int(_env_float("MIN_CONFIDENCE", 75))
+    MIN_RISK_REWARD: float = _env_float("MIN_RISK_REWARD", 1.5)
+
+    # --- Сервис ---
+    API_PORT: int = int(_env_float("API_PORT", 8920))
+
+    # --- Накопление данных (фоновый сборщик) ---
+    COLLECT_INTERVAL_MIN: int = int(_env_float("COLLECT_INTERVAL_MIN", 30))
+    # Тикеры для фонового сбора свечей (через запятую)
+    WATCHLIST: str = os.getenv("WATCHLIST", "SBER,GAZP,LKOH,GMKN").strip()
+
+    # --- Новости (RSS, без ключей) ---
+    RSS_FEEDS: str = os.getenv("RSS_FEEDS", "").strip()   # "Источник|url,Источник|url"
+
+    # --- Пути ---
+    PROJECT_ROOT: Path = PROJECT_ROOT
+    # БД SQLite: market_assistant.db в корне проекта (путь можно переопределить в .env)
+    _db_raw = os.getenv("DB_PATH", "").strip()
+    DB_PATH: Path = (Path(_db_raw) if Path(_db_raw).is_absolute()
+                     else PROJECT_ROOT / _db_raw) if _db_raw \
+        else PROJECT_ROOT / "market_assistant.db"
+    PROMPTS_DIR: Path = PROJECT_ROOT / "prompts"
+
+    # --- Безопасность ---
+    @classmethod
+    def demo_mode(cls) -> bool:
+        """DEMO-режим: токена нет — работаем на синтетических данных."""
+        return not cls.T_INVEST_TOKEN
+
+    @classmethod
+    def as_dict(cls) -> dict:
+        """Словарь настроек для отдачи в веб-интерфейс. Токен не отдаём."""
+        return {
+            "tinkoff_token_set": bool(cls.T_INVEST_TOKEN),
+            "sandbox": cls.SANDBOX,
+            "allow_real_orders": cls.ALLOW_REAL_ORDERS,
+            "demo_mode": cls.demo_mode(),
+            "ollama_url": cls.OLLAMA_URL,
+            "llm_model": cls.LLM_MODEL,
+            "llm_engine": cls.LLM_ENGINE,
+            "claude_key_set": bool(cls.ANTHROPIC_API_KEY),
+            "llm_timeout": cls.LLM_TIMEOUT,
+            "max_risk_per_trade_rub": cls.MAX_RISK_PER_TRADE_RUB,
+            "max_issuer_percent": cls.MAX_ISSUER_PERCENT,
+            "daily_max_loss_percent": cls.DAILY_MAX_LOSS_PERCENT,
+            "min_confidence": cls.MIN_CONFIDENCE,
+            "min_risk_reward": cls.MIN_RISK_REWARD,
+            "api_port": cls.API_PORT,
+        }
+
+
+config = Config()

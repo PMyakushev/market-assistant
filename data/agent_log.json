@@ -1,0 +1,5902 @@
+[
+ {
+  "ts": "2026-12-27 11:28",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4743,
+    "micro_trend": "за 170 мин: -0.26%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.77,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.07
+    },
+    "atr_stop_recommended": 271.5864,
+    "micro_trend": "за 345 мин: -0.08%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.07
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 11:22",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.2
+    },
+    "atr_stop_recommended": 0.4741,
+    "micro_trend": "за 170 мин: -0.26%, последний час: -0.26%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.88,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.1
+    },
+    "atr_stop_recommended": 271.6964,
+    "micro_trend": "за 345 мин: -0.12%, последний час: +0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.1
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 11:17",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4742,
+    "micro_trend": "за 165 мин: -0.24%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.74,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.02
+    },
+    "atr_stop_recommended": 271.5607,
+    "micro_trend": "за 345 мин: -0.16%, последний час: -0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.02
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 11:11",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.4
+    },
+    "atr_stop_recommended": 0.4737,
+    "micro_trend": "за 160 мин: -0.34%, последний час: -0.26%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.85,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.07
+    },
+    "atr_stop_recommended": 271.675,
+    "micro_trend": "за 345 мин: -0.04%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.07
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 11:05",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.0
+    },
+    "atr_stop_recommended": 0.4735,
+    "micro_trend": "за 150 мин: -0.38%, последний час: -0.22%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.83,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.05
+    },
+    "atr_stop_recommended": 271.655,
+    "micro_trend": "за 345 мин: -0.04%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.05
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 11:00",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.0
+    },
+    "atr_stop_recommended": 0.4735,
+    "micro_trend": "за 150 мин: -0.38%, последний час: -0.22%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.88,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.09
+    },
+    "atr_stop_recommended": 271.705,
+    "micro_trend": "за 340 мин: -0.11%, последний час: +0.03%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.09
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:54",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 2.8
+    },
+    "atr_stop_recommended": 0.4734,
+    "micro_trend": "за 145 мин: -0.40%, последний час: -0.18%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.88,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.1
+    },
+    "atr_stop_recommended": 271.705,
+    "micro_trend": "за 340 мин: -0.11%, последний час: -0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 2.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.1
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:48",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4737,
+    "micro_trend": "за 140 мин: -0.34%, последний час: -0.14%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.9,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.12
+    },
+    "atr_stop_recommended": 271.725,
+    "micro_trend": "за 340 мин: -0.11%, последний час: -0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.12
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:43",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.4
+    },
+    "atr_stop_recommended": 0.4737,
+    "micro_trend": "за 135 мин: -0.34%, последний час: -0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.89,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.11
+    },
+    "atr_stop_recommended": 271.715,
+    "micro_trend": "за 340 мин: -0.12%, последний час: -0.13%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.11
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:37",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4742,
+    "micro_trend": "за 130 мин: -0.14%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.92,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.745,
+    "micro_trend": "за 340 мин: -0.11%, последний час: -0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:31",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.5,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 1.0
+    },
+    "atr_stop_recommended": 0.4725,
+    "micro_trend": "за 130 мин: -0.48%, последний час: -0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.89,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.11
+    },
+    "atr_stop_recommended": 271.715,
+    "micro_trend": "за 335 мин: -0.12%, последний час: -0.14%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 1.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.11
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:25",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.474,
+    "micro_trend": "за 120 мин: -0.18%, последний час: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.92,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.06
+    },
+    "atr_stop_recommended": 271.745,
+    "micro_trend": "за 335 мин: +0.00%, последний час: -0.14%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.06
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:19",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.2,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4754,
+    "micro_trend": "за 115 мин: +0.10%, последний час: +0.32%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 277.0,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.22
+    },
+    "atr_stop_recommended": 271.825,
+    "micro_trend": "за 330 мин: -0.08%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.22
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:14",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.4
+    },
+    "atr_stop_recommended": 0.4747,
+    "micro_trend": "за 115 мин: +0.16%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 277.0,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.22
+    },
+    "atr_stop_recommended": 271.8336,
+    "micro_trend": "за 335 мин: -0.08%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.22
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:08",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.2,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.6
+    },
+    "atr_stop_recommended": 0.4754,
+    "micro_trend": "за 110 мин: +0.30%, последний час: +0.30%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.98,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.21
+    },
+    "atr_stop_recommended": 271.8136,
+    "micro_trend": "за 335 мин: -0.08%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.21
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 10:02",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4744,
+    "micro_trend": "за 105 мин: +0.10%, последний час: +0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.94,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.7811,
+    "micro_trend": "за 335 мин: -0.10%, последний час: -0.13%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:56",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.08%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 330 мин: +0.00%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:50",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.08%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 335 мин: +0.00%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:44",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.08%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 340 мин: +0.00%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:39",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: -0.12%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.11%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:33",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: -0.12%, последний час: +0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.48
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.01%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.48
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:27",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: -0.10%, последний час: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.49
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.02%, последний час: +0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.49
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:21",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.12%, последний час: -0.26%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.5
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.02%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.5
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:15",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.02%, последний час: -0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.25
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.12%, последний час: -0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.25
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:09",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.02%, последний час: -0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 345 мин: -0.01%, последний час: +0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 09:04",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.02%, последний час: -0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.53
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.00%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.53
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:58",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.02%, последний час: -0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.14%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:52",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 85 мин: -0.12%, последний час: -0.34%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.53
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.13%, последний час: -0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.53
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:46",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: -0.61%, последний час: -0.34%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.52
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: +0.13%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.52
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:40",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.08%, последний час: -0.34%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.51
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.10%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.51
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:34",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.16%, последний час: -0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.47
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 345 мин: -0.12%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.47
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:28",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.16%, последний час: -0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.49
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.03%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.49
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:23",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.16%, последний час: -0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.2
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.13%, последний час: -0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.2
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:17",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 85 мин: +0.06%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.51
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.04%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.51
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:11",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.00%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.28
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.15%, последний час: -0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.28
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 08:05",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.00%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.25
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 350 мин: -0.18%, последний час: -0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.25
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:59",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.00%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 345 мин: -0.11%, последний час: +0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:53",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.00%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 340 мин: -0.11%, последний час: +0.09%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:47",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.4
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 80 мин: +0.12%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.24
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 335 мин: -0.22%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.24
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:42",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.52
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 330 мин: -0.12%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.52
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:36",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.53
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 320 мин: -0.12%, последний час: -0.02%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.53
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:30",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.55
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 320 мин: -0.11%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.55
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:24",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.53
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 310 мин: -0.12%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.53
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:19",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.52
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 300 мин: -0.12%, последний час: +0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.52
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:13",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 70 мин: +0.14%, последний час: +0.20%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 300 мин: -0.11%, последний час: +0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:07",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 65 мин: +0.16%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.54
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 295 мин: -0.11%, последний час: +0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.54
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 07:01",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 65 мин: +0.16%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.29
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 290 мин: -0.20%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.29
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:56",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 60 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.56
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 285 мин: -0.10%, последний час: +0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.56
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:50",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 60 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.29
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 275 мин: -0.20%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.29
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:44",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 55 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.57
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 270 мин: -0.10%, последний час: +0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.57
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:38",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 55 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.27
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 265 мин: -0.21%, последний час: +0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.27
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:32",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 55 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.58
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 260 мин: -0.10%, последний час: +0.13%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.58
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:26",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.0
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 55 мин: +0.08%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.32
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 255 мин: -0.19%, последний час: -0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.32
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:21",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 7.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.5
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 250 мин: -0.13%, последний час: +0.03%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 7.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.5
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:15",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 7.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.42
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 240 мин: -0.15%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 7.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.42
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:09",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 7.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.42
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: -0.15%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 7.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.42
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 06:03",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 7.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.42
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: -0.15%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 7.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.42
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:58",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 7.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.43
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: -0.15%, последний час: +0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 7.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.43
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:52",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 40 мин: +0.36%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.18
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: -0.15%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.18
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:46",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 45 мин: +0.32%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.20%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:40",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 50 мин: +0.26%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.11%, последний час: +0.11%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:34",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 55 мин: +0.38%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.17
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.02%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.17
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:29",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 65 мин: +0.52%, последний час: +0.52%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.42
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: +0.06%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.42
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:23",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 6.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 65 мин: +0.42%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.42
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: +0.05%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 6.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.42
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:17",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 65 мин: +0.42%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.41
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: +0.07%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.41
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:11",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 70 мин: +0.44%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.15
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.03%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.15
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 05:05",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.40%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.41
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.12%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.41
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:59",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 75 мин: +0.40%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.41
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 220 мин: +0.10%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.41
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:54",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 85 мин: +0.40%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: +0.15%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:48",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 85 мин: +0.40%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 225 мин: +0.25%, последний час: +0.11%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:42",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.50%, последний час: +0.42%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.25%, последний час: +0.11%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:36",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 85 мин: +0.30%, последний час: +0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.14%, последний час: -0.11%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:30",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 90 мин: +0.18%, последний час: +0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.14%, последний час: -0.11%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:25",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.18%, последний час: +0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.25%, последний час: +0.00%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:19",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: +0.14%, последний час: +0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.25%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:13",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.34%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.26%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:07",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 95 мин: +0.34%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.25%, последний час: -0.06%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 04:02",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.25%, последний час: -0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:56",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.25%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:50",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.25%, последний час: +0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:44",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.18%, последний час: -0.13%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:38",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 5.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 110 мин: +0.32%, последний час: +0.40%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.14
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.07%, последний час: -0.24%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.14
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:32",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 105 мин: +0.20%, последний час: +0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.17%, последний час: -0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:27",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 110 мин: +0.20%, последний час: +0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.44
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.09%, последний час: -0.04%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.44
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:21",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 115 мин: +0.38%, последний час: +0.28%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.58
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.14%, последний час: -0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.58
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:15",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 4.8
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 120 мин: +0.40%, последний час: +0.30%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.58
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.13%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 4.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.58
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:09",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 9.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 120 мин: +0.90%, последний час: +0.78%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.62
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.12%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 9.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.62
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 03:03",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 9.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 125 мин: +0.90%, последний час: +0.78%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.57
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.13%, последний час: -0.10%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 9.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.57
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:58",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 9.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 130 мин: +0.66%, последний час: +0.78%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.72
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.18%, последний час: +0.30%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 9.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.72
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:52",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 9.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 135 мин: +0.74%, последний час: +0.78%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.15
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.01%, последний час: +0.01%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 9.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.15
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:46",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 2.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 130 мин: +0.04%, последний час: +0.18%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.8
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.21%, последний час: +0.25%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 2.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.8
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:40",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 2.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.8
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.25%, последний час: +0.19%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 2.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.8
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:34",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.82
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.22%, последний час: +0.20%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.82
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:29",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.56
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.10%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.56
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:23",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 135 мин: +0.02%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.61
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.12%, последний час: +0.19%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.61
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:17",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 135 мин: +0.02%, последний час: +0.12%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.8
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: +0.19%, последний час: +0.26%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.8
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:11",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.2
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 135 мин: +0.32%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.01
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: -0.10%, последний час: -0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.01
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:06",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 140 мин: +0.34%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.85
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: +0.21%, последний час: +0.41%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.85
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 02:00",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 145 мин: +0.10%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -0.1
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 230 мин: -0.14%, последний час: +0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -0.1
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-27 01:54",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": 3.6
+    },
+    "atr_stop_recommended": 0.4717,
+    "micro_trend": "за 145 мин: +0.10%, последний час: +0.16%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.78,
+    "score": 67.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -0.1
+    },
+    "atr_stop_recommended": 271.4218,
+    "micro_trend": "за 235 мин: -0.14%, последний час: +0.05%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": 3.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -0.1
+   }
+  ],
+  "executions": []
+ }
+]

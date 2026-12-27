@@ -1,0 +1,659 @@
+import logging
+import re
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+log = logging.getLogger("market_assistant.news")
+
+# RSS-ленты экономических новостей (можно переопределить в .env: RSS_FEEDS=url1,url2)
+# 26.12.2026: РБК убил rssexport.rbc.ru (404 на всех лентах) — заменён на ТАСС и РИА
+DEFAULT_FEEDS = [
+    ("Интерфакс", "https://www.interfax.ru/rss.asp"),
+    ("Ведомости", "https://www.vedomosti.ru/rss/news"),
+    ("Коммерсантъ", "https://www.kommersant.ru/RSS/news.xml"),
+    ("Ъ-Финансы", "https://www.kommersant.ru/RSS/section-finance.xml"),
+    ("Ъ-Бизнес", "https://www.kommersant.ru/RSS/section-business.xml"),
+    ("ТАСС", "https://tass.ru/rss/v2.xml"),
+    ("РИА", "https://ria.ru/export/rss2/archive/index.xml"),
+]
+
+# ==================== Словарь сущностей: компании, отрасли, макро ====================
+# В новостях редко пишут LKOH или SBER — пишут «Лукойл», «Сбербанк», «Герман Греф»
+# или вообще про отрасль («ЦБ поднял ставку», «Нефть Brent упала»). Поэтому
+# привязка новости к тикеру трёхуровневая, с убывающим весом:
+#   company (1.0) — прямое упоминание компании/бренда/первого лица;
+#   sector  (0.6) — новость про отрасль, к которой относится тикер;
+#   macro   (0.4) — общерыночная новость (ставка ЦБ, инфляция, санкции, IMOEX);
+# для банков макро-новость весит 0.7: ставка и кредитный канал бьют по ним сильнее.
+
+# Ключи — корни слов (ловим падежи: «роснефт» находит и «Роснефть», и «Роснефти»)
+TICKER_KEYWORDS = {
+    "SBER": ["сбербанк", "сбер", "греф", "sber"],
+    "GAZP": ["газпром", "миллер", "gazp"],
+    "LKOH": ["лукойл", "алекперов", "lkoh"],
+    "YDEX": ["яндекс", "yandex", "ydex"],
+    "ROSN": ["роснефт", "сечин", "rosn"],
+    "NVTK": ["новатэк", "nvtk"],
+    "GMKN": ["норникель", "норильский никель", "гмк", "потанин", "gmkn"],
+    "MTSS": ["мтс", "mtss"],
+    "TATN": ["татнефт", "tatn"],
+    "VTBR": ["втб", "костин", "vtbr"],
+    "MOEX": ["мосбирж", "московская биржа", "moex"],
+    "OZON": ["озон", "ozon"],
+    "AFLT": ["аэрофлот", "савельев", "aflt"],
+    "PLZL": ["полюс", "плзл", "plzl"],
+    "CHMF": ["северстал", "чмф", "chmf"],
+    "MGNT": ["магнит", "mgnt"],
+    "RUAL": ["русал", "rual"],
+    "PHOR": ["фосагро", "phor"],
+    "IRAO": ["русгидро", "irao"],
+    "FEES": ["росети", "россет", "fees"],
+    "SNGS": ["сургутнефтегаз", "сургут", "sngs"],
+    "ALRS": ["алрос", "alrs"],
+    "T": ["т-технологии", "т-банк", "тинькофф", "tbank", "т-технолог"],
+}
+
+# тикер -> отрасль (для отраслевого и макро-маппинга)
+SECTOR_OF_TICKER = {
+    "GAZP": "нефтегаз", "LKOH": "нефтегаз", "ROSN": "нефтегаз",
+    "NVTK": "нефтегаз", "TATN": "нефтегаз", "SNGS": "нефтегаз",
+    "SBER": "банки", "VTBR": "банки", "T": "банки", "MOEX": "банки",
+    "GMKN": "металлы", "RUAL": "металлы", "ALRS": "металлы",
+    "PLZL": "металлы", "CHMF": "металлы",
+    "YDEX": "тех", "OZON": "тех",
+    "MGNT": "ритейл",
+    "IRAO": "энергетика", "FEES": "энергетика",
+    "AFLT": "авиа",
+}
+
+# отрасль -> фрагменты заголовков отраслевых новостей (корни слов, ловим падежи)
+SECTOR_NEWS_WORDS = {
+    "нефтегаз": ["нефт", "brent", "urals", "юралс", "опек", "газопровод",
+                 "эмбарго", "потолок цен", "ндпи"],
+    "банки": ["ипотек", "кредитн", "депозит", "розничн кредит", "просрочк"],
+    "металлы": ["сталь", "стали", "никел", "медь", "медн", "алюмин", "золот",
+                "lme", "рудн"],
+    "тех": ["маркетплейс", "ит-компан", "онлайн-торг", "интернет-компан"],
+    "ритейл": ["розничн", "оборот розниц", "потребительск"],
+    "энергетика": ["электроэнерг", "тариф", "мощност"],
+    "авиа": ["авиаперевоз", "авиакомпан", "авиац", "аэропорт", "билетов"],
+}
+
+# макро-новости: влияют на весь рынок (тег MACRO_MOEX), на банки — сильнее.
+# Фрагменты — корни слов (ловим падежи: «ключев» находит и «ключевая», и «ключевую»)
+MACRO_WORDS = ["ключев", "ставка цб", "цб рф", "банк россии",
+               "центробанк", "инфляц", "индекс мосбирж", "imoex", "офз",
+               "масштабирован", "санкц", "девальвац"]
+MACRO_ACCENT_SECTOR = "банки"   # кому макро бьёт больнее всего
+# вес привязки: насколько сильно эта новость относится к тикеру
+WEIGHT_COMPANY, WEIGHT_SECTOR, WEIGHT_MACRO, WEIGHT_MACRO_ACCENT = 1.0, 0.6, 0.4, 0.7
+
+# Грубый словарь тональности (обрезки слов, чтобы ловить формы)
+POSITIVE_WORDS = [
+    "выросл", "рост", "прибыл", "рекорд", "дивиденд", "выплат", "купил",
+    "покупа", "контракт", "одобрил", "повышен", "прогноз повыш", "преми",
+    "запуск", "расширил", "открыл", "поддержк", "субсид", "снизил ставк",
+]
+NEGATIVE_WORDS = [
+    "упал", "паден", "обвал", "убыток", "штраф", "санкц", "допэмисс",
+    "расследован", "снизил", "сокраща", "увольн", "дефолт", "банкрот",
+    "пожар", "авари", "инцидент", "приостанов", "отзыв лицензи", "иск к",
+    "повышен тариф", "забастовк", "отрицательн",
+]
+
+# ==================== «Горячие слова» — новостные триггеры ====================
+# Словарь маркеров, которые реально двигают цены на МосБирже. Каждый маркер —
+# (фрагмент в заголовке, человекочитаемая метка, вес: +позитив / −негатив).
+# Сильные триггеры (±3) — то, что меняет оценку бумаги в тот же день.
+HOT_WORDS: list[tuple[str, str, int]] = [
+    # --- позитив ---
+    ("рекомендовал дивиденд", "рекомендация дивидендов", 3),
+    ("отмена дивиденд", "отмена дивидендов", -3),   # проверяется ДО «дивиденд»
+    ("дивиденд", "дивиденды", 2),
+    ("байбэк", "байбэк", 2),
+    ("выкуп акций", "выкуп акций", 2),
+    ("рекордн", "рекордный результат", 2),
+    ("прогноз повыш", "повышение прогноза", 2),
+    ("повысил прогноз", "повышение прогноза", 2),
+    ("повышен рейтинг", "повышение рейтинга", 2),
+    ("сплит", "сплит", 1),
+    ("одобрил", "одобрение (совет директоров)", 1),
+    ("контракт", "контракт", 1),
+    ("прибыл", "прибыль в отчёте", 1),
+    ("вырос", "рост показателей", 1),
+    ("запуск", "запуск проекта", 1),
+    # --- негатив ---
+    ("санкц", "санкции", -3),
+    ("допэмисс", "допэмиссия (размывание)", -3),
+    ("дефолт", "дефолт", -3),
+    ("банкрот", "банкротство", -3),
+    ("расследован", "расследование", -2),
+    ("штраф", "штраф", -2),
+    ("убыток", "убыток", -2),
+    ("приостанов", "приостановка деятельности", -2),
+    ("пожар", "авария/пожар", -2),
+    ("авари", "авария", -2),
+    ("иск к", "иск к компании", -2),
+    ("снизил прогноз", "снижение прогноза", -2),
+    ("понизил прогноз", "снижение прогноза", -2),
+]
+
+
+def hot_words_for(news: list[dict], ticker: str, hours: int = 24,
+                  max_items: int = 6) -> list[dict]:
+    """Свежие «горячие слова» по тикеру.
+
+    Возвращает список {'word', 'tone', 'title', 'ts', 'source', 'via'} — по одному
+    маркеру на заголовок (самый сильный), максимум max_items штук.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    hits: list[dict] = []
+    seen: set[str] = set()
+    for n in news:
+        ts = _iso(n.get("ts"))
+        if not ts or datetime.fromisoformat(ts) < cutoff:
+            continue
+        title = n.get("title", "")
+        if title in seen:      # одна новость может прийти из двух лент
+            continue
+        ok, via, _w = match_ticker_detail(title, ticker)
+        if not ok:
+            continue
+        t = title.lower()
+        # самый сильный маркер заголовка (отмена дивидендов важнее «дивиденд»)
+        best = None
+        for frag, label, weight in HOT_WORDS:
+            if frag in t and (best is None or abs(weight) > abs(best[2])):
+                best = (frag, label, weight)
+        if best is not None:
+            seen.add(title)
+            hits.append({"word": best[1], "tone": best[2],
+                         "title": title[:160], "ts": ts,
+                         "source": n.get("source", ""), "via": via})
+            if len(hits) >= max_items:
+                break
+    return hits
+
+
+def hot_words_text(hits: list[dict]) -> str:
+    """Компактная строка для промпта: «+дивиденды (+2), −штраф (−2)»."""
+    return ", ".join(f"{'+' if h['tone'] > 0 else ''}{h['word']} ({h['tone']:+d})"
+                     for h in hits)
+
+
+_HTTP_TIMEOUT = 15
+_UA = "MarketAssistant/1.0 (personal analytics tool)"   # UA — только ASCII (HTTP-заголовок)
+
+# Общий клиент для всех лент: одно соединение на ленту вместо нового TLS на каждый сбор
+_HTTP = httpx.Client(timeout=_HTTP_TIMEOUT, headers={"User-Agent": _UA},
+                     follow_redirects=True)
+
+# Корпоративный прокси может подменять TLS-сертификаты (MITM): при
+# CERTIFICATE_VERIFY_FAILED повторяем запрос без проверки сертификата.
+# Допустимо: ленты публичные, read-only, без секретов и cookie.
+_HTTP_INSECURE = httpx.Client(timeout=_HTTP_TIMEOUT, headers={"User-Agent": _UA},
+                              follow_redirects=True, verify=False)
+
+
+def _get_feed(url: str) -> str | None:
+    """GET RSS-ленты с фолбэком без проверки сертификата. None — не скачалось."""
+    try:
+        resp = _HTTP.get(url)
+        resp.raise_for_status()
+        return resp.text
+    except Exception as exc:  # noqa: BLE001 — лента может временно лежать
+        if "certificate" in str(exc).lower():
+            try:
+                resp = _HTTP_INSECURE.get(url)
+                resp.raise_for_status()
+                return resp.text
+            except Exception as exc2:  # noqa: BLE001
+                log.warning("RSS %s: %s", url, exc2)
+                return None
+        log.warning("RSS %s: %s", url, exc)
+        return None
+
+
+def fetch_news(feeds: list[tuple[str, str]] | None = None,
+               limit_per_feed: int = 40) -> list[dict]:
+    """Тянет RSS-ленты. Возвращает [{ts, source, title, link}] (свежие сверху).
+
+    Упавшая лента не ломает сбор остальных — ошибка пишется в лог.
+    Лимит — по КАЖДОЙ ленте отдельно: раньше глобальная обрезка позволяла
+    частым лентам (ТАСС/РИА) вытеснять экономику целиком.
+    """
+    items: list[dict] = []
+    for source, url in (feeds or DEFAULT_FEEDS):
+        text = _get_feed(url)
+        if text is None:
+            continue
+        try:
+            parsed = _parse_rss(text, source)
+        except Exception as exc:  # noqa: BLE001 — кривой XML одной ленты не ломает сбор
+            log.warning("RSS parse %s (%s): %s", source, url, exc)
+            continue
+        parsed.sort(key=lambda x: x["ts"], reverse=True)
+        items.extend(parsed[:limit_per_feed])
+    items.sort(key=lambda x: x["ts"], reverse=True)
+    return items
+
+
+def _parse_rss(xml_text: str, source: str) -> list[dict]:
+    """Разбор RSS 2.0 / Atom (что отдаёт лента) — только нужные поля.
+
+    Namespace-устойчиво: теги ищутся по локальному имени (Atom-ленты носят
+    xmlns, и root.iter('entry') по голому имени их не находит).
+    """
+    out: list[dict] = []
+    try:
+        root = ET.fromstring(xml_text.encode("utf-8"))
+    except ET.ParseError as exc:
+        log.warning("RSS %s: не разобрать XML: %s", source, exc)
+        return out
+
+    def local(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    def child_text(el, name: str) -> str:
+        for ch in el:
+            if local(ch.tag) == name and ch.text:
+                return ch.text.strip()
+        return ""
+
+    entries = [el for el in root.iter() if local(el.tag) in ("item", "entry")]
+    for entry in entries:
+        is_atom = local(entry.tag) == "entry"
+        title = child_text(entry, "title")
+        link = ""
+        for ch in entry:
+            if local(ch.tag) == "link":
+                link = ch.get("href") or (ch.text or "").strip()
+                if link:
+                    break
+        pub = child_text(entry, "pubDate") if not is_atom else \
+            child_text(entry, "updated") or child_text(entry, "published")
+        out.append({"ts": _parse_date(pub), "source": source,
+                    "title": _clean(title), "link": link})
+    return out
+
+
+def _parse_date(raw: str) -> str:
+    """Дата ленты -> ISO UTC; не распознали — берём текущее время."""
+    raw = raw.strip()
+    for fmt in ("%a, %d %b %Y %H:%M:%S %z", "%a, %d %b %Y %H:%M:%S %Z",
+                "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.strptime(raw, fmt).astimezone(timezone.utc).isoformat()
+        except ValueError:
+            continue
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _clean(title: str) -> str:
+    return re.sub(r"\s+", " ", title).strip()[:300]
+
+
+def match_ticker_detail(title: str, ticker: str) -> tuple[bool, str, float]:
+    """Привязка новости к тикеру по словарю сущностей, с весом.
+
+    Возвращает (касается?, как, вес): как ∈
+      "company" — прямое упоминание (компания/бренд/первое лицо/сам тикер);
+      "sector:<отрасль>" — новость про отрасль тикера;
+      "macro" / "macro+банки" — общерыночная новость (MACRO_MOEX);
+      "" — не касается.
+    """
+    t = title.lower()
+    tk = ticker.upper()
+    # 1) компания: синонимы + сам тикер (латиницей)
+    if tk in TICKER_KEYWORDS:
+        for w in TICKER_KEYWORDS[tk]:
+            if w in t:
+                return True, "company", WEIGHT_COMPANY
+    if tk.lower() in t and re.search(rf"(?<![\w.]){re.escape(tk.lower())}(?![\w.])", t):
+        return True, "company", WEIGHT_COMPANY
+    # 2) отрасль тикера
+    sector = SECTOR_OF_TICKER.get(tk)
+    if sector and any(w in t for w in SECTOR_NEWS_WORDS.get(sector, [])):
+        return True, f"sector:{sector}", WEIGHT_SECTOR
+    # 3) макро (весь рынок; банкам — с акцентом)
+    if any(w in t for w in MACRO_WORDS):
+        if sector == MACRO_ACCENT_SECTOR:
+            return True, "macro+банки", WEIGHT_MACRO_ACCENT
+        return True, "macro", WEIGHT_MACRO
+    return False, "", 0.0
+
+
+def match_ticker(title: str, ticker: str) -> bool:
+    """Новость касается тикера? (компания / отрасль / макро — по словарю сущностей)"""
+    return match_ticker_detail(title, ticker)[0]
+
+
+def news_tone(title: str) -> int:
+    """Грубая тональность заголовка: >0 позитив, <0 негатив, 0 нейтрально."""
+    t = title.lower()
+    score = sum(1 for w in POSITIVE_WORDS if w in t) - \
+        sum(1 for w in NEGATIVE_WORDS if w in t)
+    return max(-1, min(1, score))
+
+
+def digest_for_ticker(news: list[dict], ticker: str, hours: int = 24,
+                      max_items: int = 5) -> tuple[str, int]:
+    """Промпт-строки по тикеру за часы + суммарная тональность.
+
+    Привязка — по словарю сущностей (компания > отрасль > макро), тон считается
+    с весом привязки: новость про отрасль/макро двигает оценку слабее прямой
+    новости о компании. Возвращает (текст для {parsed_news_list}, tone -2..+2).
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    lines, tone_sum, tone_w = [], 0.0, 0.0
+    seen: set[str] = set()
+    for n in news:
+        ts = _iso(n.get("ts"))
+        if not ts or datetime.fromisoformat(ts) < cutoff:
+            continue
+        title = n.get("title", "")
+        if title in seen:      # одна новость может прийти из двух лент
+            continue
+        ok, via, weight = match_ticker_detail(title, ticker)
+        if not ok:
+            continue
+        local = datetime.fromisoformat(ts).astimezone(timezone(timedelta(hours=3)))
+        tag = {"company": ""}.get(via, via)   # company без пометки, остальное с тегом
+        lines.append(f"[{local:%H:%M} {n.get('source')}"
+                     + (f" · {via}]" if tag else "]")
+                     + f" {title}")
+        seen.add(title)
+        tone_sum += news_tone(n.get("title", "")) * weight
+        tone_w += weight
+        if len(lines) >= max_items:
+            break
+    if not lines:
+        return "заголовков по бумаге нет: анализ только технический", 0
+    tone = max(-2, min(2, round(tone_sum / max(tone_w, 1e-9) * 2)))
+    return "\n".join("- " + ln for ln in lines), tone
+
+
+def _iso(value) -> str | None:
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc).isoformat()
+    try:
+        return datetime.fromisoformat(str(value)).astimezone(timezone.utc).isoformat()
+    except ValueError:
+        return None
+
+
+# ==================== Экономический парсер (макро → курс рубля) ====================
+# Фильтр «что влияет на курс»: macro-ленты + словарь тем. Каждая тема получает
+# короткую каноничную строку механики влияния — «сухие выжимки» без LLM.
+
+# 26.12.2026: экономические RSS-варианты (Ъ-Финансы, Ведомости-Финансы, РИА-Экономика)
+# умерли (404/403) — макро-лента строится по общим + ЦБ РФ + ТАСС
+ECON_DEFAULT_FEEDS = [
+    ("ЦБ РФ", "https://cbr.ru/rss/RSSPress"),
+    ("Ъ-Финансы", "https://www.kommersant.ru/RSS/section-finance.xml"),
+    ("ТАСС", "https://tass.ru/rss/v2.xml"),
+    ("Интерфакс", "https://www.interfax.ru/rss.asp"),
+]
+
+MACRO_KEYWORDS = [
+    "ключевая ставка", "ставка цб", "цб рф", "банк россии", "центробанк",
+    "инфляц", "нефть", "brent", "urals", "юралс", "опек",
+    "санкц", "эмбарго", "ограничен",
+    "курс доллара", "курс рубля", "курс евро", "доллар", "рубл", "евро", "юань",
+    "офз", "минфин", "бюджет", "налог", "ввп", "ввп",
+    "фрс", "федрезерв", "fed", "ецб",
+    "дефолт", "девальвац", "ипотек", "кредитн", "депозит",
+    "индекс мосбирж", "imoex", "валютн", "таможенн", "геополитик",
+]
+
+# Сильные макро-слова: одно упоминание = экономическая новость.
+MACRO_STRONG = [
+    "ключевая ставка", "ставка цб", "цб рф", "банк россии", "центробанк",
+    "инфляц", "нефть", "brent", "urals", "юралс", "опек", "санкц", "эмбарго",
+    "курс доллара", "курс рубля", "курс евро", "доллар", "фрс", "федрезерв",
+    "ецб", "дефолт", "девальвац", "офз", "минфин", "ввп",
+    "индекс мосбирж", "imoex", "валютн",
+]
+# Слабые: «рубл» есть почти в любой соц-новости («5 тыс рублей»),
+# «евро» — в «европейский». Экономической считаем новость при ДВУХ слабых.
+MACRO_WEAK = ["рубл", "евро", "юань", "налог", "бюджет", "ипотек", "кредитн",
+              "депозит", "геополитик", "таможенн", "ограничен"]
+
+# слова-ловушки: фрагмент встречается внутри слов другого смысла
+_KEYWORD_GUARDS = {"евро": ("европ", "евроспорт"), "ai": ("raid", "maid")}
+
+
+def _kw_in(words, t: str) -> bool:
+    """Совпадение ключевого слова с защитой от ложных («европейский» ≠ «евро»)."""
+    for w in words:
+        if w in t:
+            g = _KEYWORD_GUARDS.get(w)
+            if g and any(x in t for x in g):
+                continue
+            return True
+    return False
+
+
+def is_economic(title: str) -> bool:
+    """Заголовок про макроэкономику/факторы курса?
+
+    Сильное слово — достаточно; только слабые — нужно два (иначе социальная
+    новость «…на 5 тыс рублей» или «европейские гранды» попала бы в макро).
+    """
+    t = title.lower()
+    if _kw_in(MACRO_STRONG, t):
+        return True
+    return sum(1 for w in MACRO_WEAK if _kw_in((w,), t)) >= 2
+
+# Тема → (шаблон распознавания, механика влияния на рубль/рынок)
+THEMES = [
+    ("Ставка ЦБ", ["ключевая ставка", "ставка цб", "цб рф", "банк россии", "центробанк"],
+     "Ставка: повышение обычно укрепляет рубль (доходность рублёвых активов растёт), но давит на акции; снижение — наоборот."),
+    ("Нефть", ["нефть", "brent", "urals", "юралс", "опек"],
+     "Нефть: дорожает — валютная выручка растёт, рубль крепче; дешевеет — рубль слабеет. Главный внешний драйвер."),
+    ("Санкции/геополитика", ["санкц", "эмбарго", "ограничен", "геополитик", "конфликт"],
+     "Санкции: новые ограничения обычно ослабляют рубль и бьют по затронутым бумагам; смягчение — поддержка."),
+    ("Курс валют", ["курс доллара", "курс рубля", "курс евро", "доллар", "рубл", "евро", "юань", "валютн"],
+     "Валюта: решения о курсе/регулировании напрямую двигают пару USD/RUB и валютные прогнозы."),
+    ("Инфляция/бюджет", ["инфляц", "индекс потребц", "бюджет", "минфин", "офз", "налог"],
+     "Инфляция/бюджет: высокая инфляция — повод ЦБ держать ставку выше дольше; это давит на акции, поддерживает рубль."),
+    ("Мировые ЦБ", ["фрс", "федрезерв", "fed", "ецб"],
+     "ФРС/ЕЦБ: их ставки двигают доллар глобально; мягкий ФРС = слабый доллар = крепче рубль и эмержинг."),
+    ("Макростатистика", ["ввп", "пми", "безработиц", "тorgt", "торговый баланс"],
+     "Макростатистика: сильные данные экономики поддерживают рубль и рынок; слабые — наоборот."),
+]
+
+
+def econ_theme(title: str) -> tuple[str, str]:
+    """Возвращает (тема, механика влияния). Не совпало — ('Прочее', '')."""
+    t = title.lower()
+    for theme, words, impact in THEMES:
+        if _kw_in(words, t):
+            return theme, impact
+    return "Прочее", ""
+
+
+def news_affects(title: str) -> dict:
+    """На что влияет новость: какие тикеры, отрасли, весь ли рынок.
+
+    Возвращает {companies: [тикеры прямого упоминания], sectors: [отрасли],
+    macro: bool (общерыночная)}. Используется в UI обзоров: под новостью
+    видно, на какой тикет она влияет.
+    """
+    t = title.lower()
+    companies = [tk for tk, kws in TICKER_KEYWORDS.items() if any(w in t for w in kws)]
+    sectors = sorted({s for s, words in SECTOR_NEWS_WORDS.items() if any(w in t for w in words)})
+    macro = is_economic(title)   # общерыночная = проходит макро-фильтр
+    return {"companies": companies[:5], "sectors": sectors, "macro": macro}
+
+
+def econ_digest(feeds: list[tuple[str, str]] | None = None,
+                hours: int = 24, max_items: int = 40) -> dict:
+    """Сухая выжимка экономических новостей за часы: события + тема + механика.
+
+    Работает БЕЗ LLM (правила), поэтому всегда доступна. Формат элемента:
+    {ts, source, title, link, theme, impact, tone}.
+    """
+    raw = fetch_news(feeds or ECON_DEFAULT_FEEDS, limit_per_feed=40)
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    items = []
+    theme_count: dict[str, int] = {}
+    tone_sum = 0
+    for n in raw:
+        ts = _iso(n.get("ts"))
+        if not ts or datetime.fromisoformat(ts) < cutoff:
+            continue
+        title = n.get("title", "")
+        if not is_economic(title):
+            continue
+        theme, impact = econ_theme(title)
+        tone = news_tone(title)
+        tone_sum += tone
+        theme_count[theme] = theme_count.get(theme, 0) + 1
+        items.append({"ts": ts, "source": n.get("source"), "title": title,
+                      "link": n.get("link", ""), "theme": theme,
+                      "impact": impact, "tone": tone,
+                      "affects": news_affects(title)})
+        if len(items) >= max_items:
+            break
+    tone = max(-2, min(2, round(tone_sum / len(items) * 2))) if items else 0
+    themes_sorted = dict(sorted(theme_count.items(), key=lambda kv: -kv[1]))
+    return {"hours": hours, "count": len(items), "tone": tone,
+            "themes": themes_sorted, "items": items}
+
+
+def econ_summary_prompt(digest: dict) -> str:
+    """Собирает компактный текст выжимки для LLM-нарратива (экономический обзор)."""
+    lines = [f"Экономические новости за {digest['hours']} ч (тон: {digest['tone']:+d}):"]
+    for it in digest["items"][:25]:
+        local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
+        lines.append(f"[{local:%d.%m %H:%M} {it['source']} | {it['theme']}] {it['title']}")
+    return "\n".join(lines)
+
+
+# ==================== Направления (любой сектор/актив/тикер) ====================
+# Пользователь выбирает НАПРАВЛЕНИЕ («валюта», «нефтегаз», «банки», SBER, «металлы»…)
+# — и новости, их тональность и механика влияния перестраиваются под него.
+# Это общий механизм: работает для любого сектора и любого тикера.
+
+DIRECTION_KEYWORDS = {
+    "валюта": {
+        "words": ["курс доллара", "курс рубля", "курс евро", "доллар", "рубл",
+                  "евро", "юань", "валютн", "фрс", "федрезерв", "ецб", "дефолт",
+                  "девальвац", "масштабирован"],
+        "impact": ("Валюта: пара USD/RUB двигается нефтью, ставкой ЦБ, санкциями и "
+                   "глобальным долларом (ФРС). Крепче рубль = дешевле доллар."),
+    },
+    "нефтегаз": {
+        "words": ["нефть", "brent", "urals", "юралс", "опек", "газпром", "новатэк",
+                  "роснефть", "лукойл", "татнефть", "трубопровод", "экспорт", "эмбарго",
+                  "потолок цен", "нефтепродукт"],
+        "impact": ("Нефтегаз: цены нефти/газа и условия экспорта определяют и выручку "
+                   "сектора, и курс рубля (валютная выручка)."),
+    },
+    "банки": {
+        "words": ["сбер", "сбербанк", "втб", "альфа-банк", "банк", "ключевая ставка",
+                  "кредитн", "ипотек", "депозит", "розничн"],
+        "impact": ("Банки: маржа зависит от ключевой ставки (кредиты vs депозиты) и "
+                   "роста кредитного портфеля. Высокая ставка — неоднозначно."),
+    },
+    "металлы": {
+        "words": ["металл", "сталь", "норникель", "гмк", "никел", "медь", "алюмин",
+                  "русал", "серверстал", "северсталь", "руд", "золот"],
+        "impact": ("Металлы: мировые цены (LME) + спрос Китая. Курс рубля влияет на "
+                   "выручку экспортёров (крепче рубль = меньше выручка в рублях)."),
+    },
+    "тех": {
+        "words": ["яндекс", "ozon", "озон", "технолог", "ит-", "ai", "искусственн",
+                  "вк", "вконтакте", "маркетплейс", "электронн"],
+        "impact": ("Тех-сектор: чувствителен к ставке (дисконт будущей прибыли) и "
+                   "потребительской активности."),
+    },
+    "ритейл": {
+        "words": ["магнит", "x5", "лента", "ритейл", "продаж", "потребительск",
+                  "оборотн розниц", "маркетплейс"],
+        "impact": ("Ритейл: реальные доходы населения и ставка по потребительским "
+                   "кредитам. Инфляция давит на маржу."),
+    },
+    "энергетика": {
+        "words": ["русгидро", "росети", "энерго", "электроэнерг", "тариф"],
+        "impact": ("Энергетика: регулируемые тарифы. Рост тарифов = рост выручки, "
+                   "но решение за государством."),
+    },
+    "облигации": {
+        "words": ["офз", "облигац", "доходност", "минфин", "аукцион", "купон"],
+        "impact": ("Облигации: доходность ОФЗ — якорь всего рынка. Рост доходности = "
+                   "падение цен облигаций и давление на акции."),
+    },
+}
+
+
+def normalize_direction(direction: str) -> str:
+    """«Нефтегаз», «НЕФТЬ И ГАЗ» -> ключ направления; неизвестное -> как есть."""
+    d = direction.strip().lower()
+    for key in DIRECTION_KEYWORDS:
+        if key in d or d in key:
+            return key
+    return d
+
+
+def match_direction(title: str, direction: str) -> bool:
+    """Новость касается направления? Тикер -> по TICKER_KEYWORDS, сектор -> словарь."""
+    t = title.lower()
+    d = normalize_direction(direction)
+    if d in DIRECTION_KEYWORDS:
+        return _kw_in(DIRECTION_KEYWORDS[d]["words"], t)
+    # неизвестное направление: тикер или свободный набор слов
+    if d.upper() in TICKER_KEYWORDS:
+        return match_ticker(title, d)
+    words = [w.strip() for w in d.replace(",", " ").split() if len(w.strip()) > 2]
+    return bool(words) and _kw_in(words, t)
+
+
+def direction_digest(direction: str, feeds: list[tuple[str, str]] | None = None,
+                     hours: int = 24, max_items: int = 40) -> dict:
+    """Сухая выжимка новостей ПО ЛЮБОМУ НАПРАВЛЕНИЮ (сектор/актив/тикер).
+
+    Выбираете направление — новости, темы и механика влияния перестраиваются.
+    Работает без LLM; для любого тикера использует TICKER_KEYWORDS.
+    """
+    raw = fetch_news(feeds or DEFAULT_FEEDS, limit_per_feed=40)
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    d = normalize_direction(direction)
+    # механика влияния: у направления-сектора своя, у тикера — от сектора тикера
+    impact = DIRECTION_KEYWORDS.get(d, {}).get("impact", "")
+    if not impact and d.upper() in TICKER_KEYWORDS:
+        impact = f"Тикер {d.upper()}: смотрим новости компании и её сектора."
+    items = []
+    tone_sum = 0
+    for n in raw:
+        ts = _iso(n.get("ts"))
+        if not ts or datetime.fromisoformat(ts) < cutoff:
+            continue
+        title = n.get("title", "")
+        if not match_direction(title, direction):
+            continue
+        theme, _th_impact = econ_theme(title)
+        tone = news_tone(title)
+        tone_sum += tone
+        items.append({"ts": ts, "source": n.get("source"), "title": title,
+                      "link": n.get("link", ""), "theme": theme or d,
+                      "impact": impact, "tone": tone,
+                      "affects": news_affects(title)})
+        if len(items) >= max_items:
+            break
+    tone = max(-2, min(2, round(tone_sum / len(items) * 2))) if items else 0
+    return {"direction": d, "hours": hours, "count": len(items), "tone": tone,
+            "impact": impact, "items": items}
+
+
+def direction_summary_prompt(digest: dict) -> str:
+    """Промпт LLM-обзора по выбранному направлению."""
+    lines = [f"Направление: {digest['direction']}. Новости за {digest['hours']} ч "
+             f"(тон: {digest['tone']:+d}):"]
+    for it in digest["items"][:25]:
+        local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
+        lines.append(f"[{local:%d.%m %H:%M} {it['source']}] {it['title']}")
+    return "\n".join(lines)

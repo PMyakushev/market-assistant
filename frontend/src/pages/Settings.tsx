@@ -1,0 +1,360 @@
+import { useEffect, useState } from 'react';
+import { api, Settings } from '../api';
+
+interface CollectStatus {
+  interval_min: number;
+  watchlist: string[];
+  collecting_now: boolean;
+  last_run: string | null;
+  runs: number;
+  last_stats: Record<string, number>;
+  db: { candles: number; news: number; deals: number };
+}
+
+interface Stats {
+  decisions: number;
+  evaluated: number;
+  wins: number;
+  losses: number;
+  win_rate: number | null;
+  avg_pnl_percent: number | null;
+}
+
+export default function SettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [collect, setCollect] = useState<CollectStatus | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [token, setToken] = useState('');
+  const [ollamaUrl, setOllamaUrl] = useState('');
+  const [llmModel, setLlmModel] = useState('');
+  const [llmEngine, setLlmEngine] = useState('ollama');
+  const [claudeKey, setClaudeKey] = useState('');
+  const [models, setModels] = useState<string[]>([]);
+  const [showToken, setShowToken] = useState(false);
+  const [risk, setRisk] = useState({
+    max_risk_per_trade_rub: 15000, max_issuer_percent: 20,
+    daily_max_loss_percent: 3, min_confidence: 75, min_risk_reward: 1.5,
+  });
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => {
+    api.get<Settings>('/api/settings').then((s) => {
+      setSettings(s);
+      setOllamaUrl(s.ollama_url);
+      setLlmModel(s.llm_model);
+      setLlmEngine(s.llm_engine || 'ollama');
+      setRisk({
+        max_risk_per_trade_rub: s.max_risk_per_trade_rub,
+        max_issuer_percent: s.max_issuer_percent,
+        daily_max_loss_percent: s.daily_max_loss_percent,
+        min_confidence: s.min_confidence,
+        min_risk_reward: s.min_risk_reward,
+      });
+    }).catch((e) => setError((e as Error).message));
+    api.get<CollectStatus>('/api/collect/status').then(setCollect).catch(() => {});
+    api.get<Stats>('/api/stats').then(setStats).catch(() => {});
+    loadModels();
+  }, []);
+
+  const loadModels = () => {
+    api.get<{ ok: boolean; models: string[]; error?: string }>('/api/settings/llm-models')
+      .then((r) => { setModels(r.models); if (!r.ok) setError(r.error ?? ''); })
+      .catch(() => {});
+  };
+
+  const collectNow = async () => {
+    setBusy('collect');
+    try {
+      await api.post('/api/collect/run');
+      setCollect(await api.get<CollectStatus>('/api/collect/status'));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const save = async () => {
+    setBusy('save'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        ollama_url: ollamaUrl, llm_model: llmModel,
+        llm_engine: llmEngine,
+        anthropic_api_key: claudeKey || undefined,
+      });
+      setSettings(updated);
+      setClaudeKey('');
+      setMessage('Настройки LLM сохранены. Перезапуск не нужен.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveToken = async () => {
+    if (!token.trim()) { setError('Введите токен'); return; }
+    setBusy('token'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        t_invest_token: token,
+      });
+      setSettings(updated);
+      setToken('');
+      setMessage('Токен заменён. Перезапуск не нужен — проверьте кнопкой «Проверить токен».');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveRisk = async () => {
+    setBusy('risk'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', risk);
+      setSettings(updated);
+      setMessage('Риск-лимиты сохранены и применены сразу (перезапуск не нужен).');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const test = async (which: 'ollama' | 'tinkoff') => {
+    setBusy(which); setError(''); setMessage('');
+    try {
+      const r = await api.post<Record<string, unknown>>(`/api/settings/test-${which}`);
+      if (r.ok) {
+        setMessage(which === 'ollama'
+          ? `Ollama отвечает. Модели: ${(r.models as string[]).join(', ') || '(нет)'}`
+          : `T-Invest: ${r.instrument} — счёт боевой`);
+        if (which === 'ollama') loadModels();
+      } else {
+        setError(String(r.error));
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  if (!settings) return <div className="panel">{error || 'Загрузка...'}</div>;
+
+  return (
+    <>
+      <div className="panel">
+        <h2>Токен T-Invest</h2>
+        <p className="muted">
+          Токен хранится в .env (в git не попадает). Чтобы заменить: введите новый
+          токен и нажмите «Заменить токен» — перезапуск не нужен. Взять новый:
+          T-Invest → Настройки → API-токены (tinkoffinvest token).
+        </p>
+        {settings.demo_mode && (
+          <p className="badge demo" style={{ marginBottom: 10, display: 'inline-block' }}>
+            Сейчас DEMO-режим: токена нет, свечи и портфель синтетические
+          </p>
+        )}
+        <div className="row">
+          <input
+            type={showToken ? 'text' : 'password'}
+            className="grow"
+            placeholder={settings.tinkoff_token_set ? 'токен сохранён — введите новый, чтобы заменить' : 'токен T-Invest (tinkoffinvest token)'}
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+          <button className="secondary" title={showToken
+            ? 'Спрятать токен за звёздочками (он остаётся сохранённым, скрытие — только визуальное)'
+            : 'Показать токен в поле ввода открытым текстом — это личное приложение, маскировка не обязательна'}
+                  onClick={() => setShowToken(!showToken)}>
+            {showToken ? '🙈 Скрыть' : '👁 Показать'}
+          </button>
+          <button className="primary" onClick={saveToken} disabled={busy !== ''}
+                  title="Сохранить введённый токен T-Invest в .env и применить сразу, без перезапуска. Старый токен перезапишется. Взять новый: Т-Банк → Настройки → API-токены.">
+            {busy === 'token' ? 'Сохранение...' : 'Заменить токен'}
+          </button>
+          <button className="secondary" onClick={() => test('tinkoff')} disabled={busy !== ''}
+                  title="Проверить токен: приложение отправит тестовый запрос в T-Invest API и покажет, что счёт боевой и токен рабочий. Токен не расходуется и не отправляется никуда кроме Т-Банка.">
+            {busy === 'tinkoff' ? 'Проверка...' : 'Проверить токен'}
+          </button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Локальная LLM (Ollama на этом ПК)</h2>
+        <p className="muted">
+          Подключение за один шаг: запусти Ollama, укажи URL, выбери модель из
+          списка и нажми «Проверить Ollama». Все промпты анализа уже встроены —
+          модель сразу готова работать.
+        </p>
+        <div className="row">
+          <label className="muted">URL Ollama:</label>
+          <input value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)}
+                 placeholder="http://localhost:11434" className="grow" />
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <label className="muted">Модель:</label>
+          {models.length > 0 ? (
+            <select value={llmModel} onChange={(e) => setLlmModel(e.target.value)}
+                    style={{ minWidth: 260 }}>
+              {!models.includes(llmModel) && llmModel && <option value={llmModel}>{llmModel} (текущая)</option>}
+              {models.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          ) : (
+            <input value={llmModel} onChange={(e) => setLlmModel(e.target.value)}
+                   placeholder="qwen-coder-32k" />
+          )}
+          <button className="secondary" onClick={loadModels} disabled={busy !== ''}
+                  title="Запросить у Ollama (localhost:11434) список установленных моделей для выбора. Если список пуст — Ollama не запущена: запустите её (ollama serve или АГЕНТ_АВТОЗАПУСК.bat) и нажмите снова.">
+            {models.length ? '↻ Обновить список' : 'Получить список моделей'}
+          </button>
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <label className="muted">Движок:</label>
+          <label>
+            <input
+              type="radio" name="llm_engine" value="ollama"
+              checked={llmEngine === 'ollama'}
+              onChange={() => setLlmEngine('ollama')}
+            /> Ollama (этот ПК, бесплатно)
+          </label>
+          <label>
+            <input
+              type="radio" name="llm_engine" value="claude"
+              checked={llmEngine === 'claude'}
+              onChange={() => setLlmEngine('claude')}
+            /> Claude API (платно, точнее)
+          </label>
+          {llmEngine === 'claude' && (
+            <input
+              type="password"
+              className="grow"
+              placeholder={settings.claude_key_set ? 'ключ Anthropic сохранён — введите новый, чтобы заменить' : 'ANTHROPIC_API_KEY (console.anthropic.com)'}
+              value={claudeKey}
+              onChange={(e) => setClaudeKey(e.target.value)}
+            />
+          )}
+        </div>
+        {llmEngine === 'claude' && !settings.claude_key_set && (
+          <p className="muted" style={{ marginTop: 6 }}>
+            Ключ ещё не задан: без него при движке «claude» анализ упадёт с ошибкой 401.
+          </p>
+        )}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="primary" onClick={save} disabled={busy !== ''}
+                  title="Сохранить URL Ollama, выбранную модель и движок анализа (Ollama или Claude API). Применяется сразу, перезапуск не нужен.">
+            {busy === 'save' ? 'Сохранение...' : 'Сохранить настройки LLM'}
+          </button>
+          <button className="secondary" onClick={() => test('ollama')} disabled={busy !== ''}
+                  title="Проверить связь с Ollama: покажет список моделей, если всё работает. При ошибке — подскажет, что Ollama не запущена.">
+            {busy === 'ollama' ? 'Проверка...' : 'Проверить Ollama'}
+          </button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Встроенные промпты анализа (профили)</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Модель получает готовые промпты автоматически, настраивать не нужно.
+          Три профиля анализа данных:
+        </p>
+        <div className="kv">
+          <span className="k"><b>Вертикальный</b></span>
+          <span>Глубокий разбор ОДНОЙ бумаги: техскор и стратегии, микротренд по
+            5-мин свечам, новости с горячими словами, стоп/тейк, риск-фильтр.
+            Кнопки «▲ КУПИТЬ / ◆ ДЕРЖАТЬ / ▼ ПРОДАТЬ» во вкладке «Анализ».</span>
+          <span className="k"><b>Горизонтальный</b></span>
+          <span>Разбор ВСЕХ открытых позиций по очереди: держать / докупать /
+            продавать, уверенность, стоп и тейк по каждой. Кнопка
+            «🤖 Полный разбор моделью» во вкладке «Новости».</span>
+          <span className="k"><b>Плоский</b></span>
+          <span>Обзор рынка целиком: макро-фон по направлениям (ставка ЦБ,
+            нефть, санкции, валюта) и механика влияния на позиции. Кнопка
+            «Сухой обзор от LLM» во вкладке «Новости».</span>
+        </div>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Промпты лежат в папке prompts/ проекта (SYSTEM_PROMPT.md и др.) —
+          их можно править, изменения подхватываются без перезапуска.
+        </p>
+      </div>
+
+      <div className="panel">
+        <h2>Накопление данных</h2>
+        <p className="muted">
+          Пока приложение открыто, фоновый сборщик каждые {collect?.interval_min ?? 30} мин
+          сохраняет свечи по списку {collect?.watchlist?.join(', ') ?? '—'} и новости в базу
+          (SQLite). Чем дольше работает — тем больше истории для анализа.
+        </p>
+        {collect && (
+          <div className="kv">
+            <span className="k">Свечей в базе</span><span>{collect.db.candles}</span>
+            <span className="k">Новостей в базе</span><span>{collect.db.news}</span>
+            <span className="k">Решений в журнале</span><span>{collect.db.deals}</span>
+            <span className="k">Проходов сбора</span><span>{collect.runs}</span>
+          </div>
+        )}
+        {stats && stats.evaluated > 0 && (
+          <p style={{ marginTop: 10 }}>
+            Проверка решений: {stats.wins} в плюс / {stats.losses} в минус
+            (win rate {stats.win_rate}%, средний PnL {stats.avg_pnl_percent}%)
+          </p>
+        )}
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="secondary" onClick={collectNow} disabled={busy !== ''}
+                  title="Запустить фоновый сбор прямо сейчас, не дожидаясь таймера: свечи по бумагам ватчлиста + свежие новости всех лент сохраняются в базу SQLite. Чем больше истории накоплено — тем точнее анализ.">
+            {busy === 'collect' ? 'Сбор...' : 'Собрать сейчас'}
+          </button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Риск-лимиты</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Ограничения риск-фильтра: он проверяет КАЖДОЕ решение модели и блокирует
+          опасные сделки. Значения можно менять — применяются сразу.
+        </p>
+        <div className="kv">
+          <span className="k">Макс. риск на сделку, руб</span>
+          <input type="number" min={1000} step={500}
+                 value={risk.max_risk_per_trade_rub}
+                 onChange={(e) => setRisk({ ...risk, max_risk_per_trade_rub: Number(e.target.value) })} />
+          <span className="k">Макс. доля эмитента, %</span>
+          <input type="number" min={5} max={100} step={1}
+                 value={risk.max_issuer_percent}
+                 onChange={(e) => setRisk({ ...risk, max_issuer_percent: Number(e.target.value) })} />
+          <span className="k">Дневная просадка (стоп автоторговли), %</span>
+          <input type="number" min={0.5} max={20} step={0.5}
+                 value={risk.daily_max_loss_percent}
+                 onChange={(e) => setRisk({ ...risk, daily_max_loss_percent: Number(e.target.value) })} />
+          <span className="k">Мин. уверенность модели (0–100)</span>
+          <input type="number" min={50} max={99} step={1}
+                 value={risk.min_confidence}
+                 onChange={(e) => setRisk({ ...risk, min_confidence: Number(e.target.value) })} />
+          <span className="k">Мин. Risk/Reward</span>
+          <input type="number" min={1} max={5} step={0.1}
+                 value={risk.min_risk_reward}
+                 onChange={(e) => setRisk({ ...risk, min_risk_reward: Number(e.target.value) })} />
+        </div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="primary" onClick={saveRisk} disabled={busy !== ''}
+                  title="Сохранить лимиты риск-фильтра — применяются сразу ко всем новым решениям модели и автоторговли: риск-фильтр проверяет каждое решение по этим цифрам и блокирует опасные сделки.">
+            {busy === 'risk' ? 'Сохранение...' : 'Сохранить риск-лимиты'}
+          </button>
+        </div>
+      </div>
+
+      <div className="row">
+        <button className="primary" onClick={save} disabled={busy !== ''}
+                title="Дублирует кнопку «Сохранить настройки LLM» выше: сохраняет URL Ollama, модель и движок.">
+          {busy === 'save' ? 'Сохранение...' : 'Сохранить настройки'}
+        </button>
+        {message && <span className="badge ok">{message}</span>}
+      </div>
+      {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+    </>
+  );
+}

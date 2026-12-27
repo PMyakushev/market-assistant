@@ -1,0 +1,9 @@
+model: ollama_chat/qwen-coder-32k
+edit-format: diff
+no-auto-commits: true
+no-show-model-warnings: true
+map-tokens: 2048
+map-refresh: always
+max-chat-history-tokens: 4096
+read:
+  - CONVENTIONS.md
