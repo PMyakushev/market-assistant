@@ -1,0 +1,4 @@
+@echo off
+taskkill /F /IM pythonw.exe 2>nul
+taskkill /F /IM python.exe 2>nul
+taskkill /F /IM node.exe 2>nul

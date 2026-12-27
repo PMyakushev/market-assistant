@@ -1,5 +1,103 @@
 [
  {
+  "ts": "2026-12-27 16:33",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 68.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": -2,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -0.8
+    },
+    "atr_stop_recommended": 0.4714,
+    "micro_trend": "за 340 мин: -0.54%, последний час: -0.18%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Премьер Саксонии призвал ФРГ пересмотреть санкции против России",
+      "source": "ТАСС"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технический тренд нисходящий, сильный негатив в новостях (санкции), микро-тренд за последние часы отрицательный.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.86,
+    "score": 65.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": -2,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.08
+    },
+    "atr_stop_recommended": 271.655,
+    "micro_trend": "за 350 мин: -0.13%, последний час: -0.00%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Премьер Саксонии призвал ФРГ пересмотреть санкции против России",
+      "source": "ТАСС"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технический тренд нейтральный, рынок в целом подороже, санкции могут повлиять на цену.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -0.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.08
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "SBER",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
   "ts": "2026-12-27 11:28",
   "trigger": "auto",
   "advice": [
@@ -5820,65 +5918,6 @@
     },
     "atr_stop_recommended": 271.4218,
     "micro_trend": "за 230 мин: -0.14%, последний час: +0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": -0.1
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 01:54",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 145 мин: +0.10%, последний час: +0.16%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": -0.1
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: -0.14%, последний час: +0.05%",
     "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
     "advice_source": "tech",
     "action": "HOLD",
