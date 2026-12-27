@@ -240,23 +240,33 @@ export default function Dashboard() {
     ensemble_vote?: string; ensemble_score?: number; news_tone?: number;
     price: number; lot: number; lot_cost: number; rank?: number;
     lots_fit?: number; source?: string; error?: string;
+    instrument_type?: string;
   }
   interface RecResponse {
-    cash: number; market_trend?: string; picks: RecPick[];
-    skipped: RecPick[]; skipped_count: number;
+    cash: number; market_trend?: string; universe?: string;
+    picks: RecPick[]; skipped: RecPick[]; skipped_count: number;
   }
   const [rec, setRec] = useState<RecResponse | null>(null);
   const [recLoading, setRecLoading] = useState(false);
+  const [recUniverse, setRecUniverse] = useState<'watch' | 'all'>('all');
+  const [recClass, setRecClass] = useState<string>('all');
 
   const availCash = portfolio ? Math.floor(portfolio.available_cash_rub) : 0;
 
-  const loadRecommend = useCallback((amount: number) => {
+  const loadRecommend = useCallback((amount: number, universe: 'watch' | 'all') => {
     setRecLoading(true);
-    api.get<RecResponse>(`/api/recommend?cash=${encodeURIComponent(amount)}`)
+    api.get<RecResponse>(`/api/recommend?cash=${encodeURIComponent(amount)}&universe=${universe}`)
       .then(setRec)
       .catch(() => setRec(null))
       .finally(() => setRecLoading(false));
   }, []);
+
+  const CLASS_LABELS: Record<string, string> = {
+    all: 'Все', share: 'Акции', etf: 'Фонды', currency: 'Валюты', future: 'Фьючерсы',
+  };
+  const recPicksFiltered = rec
+    ? rec.picks.filter((p) => recClass === 'all' || p.instrument_type === recClass)
+    : [];
 
   const toneLabel = (t: number | undefined) => {
     if (t == null || t === 0) return { txt: 'новости нейтральные', cls: 'hold' };
@@ -722,23 +732,58 @@ export default function Dashboard() {
           <span className="badge ok">
             расчёт от свободных: {new Intl.NumberFormat('ru-RU').format(availCash)} ₽
           </span>
-          <button className="primary" onClick={() => loadRecommend(availCash)}
+          <button className="secondary" onClick={() => { setRecUniverse('watch'); loadRecommend(availCash, 'watch'); }}
                   disabled={recLoading || !portfolio}
-                  title="Модель проанализирует все бумаги ватчлиста и новости, затем раскладывает свободные деньги: сколько лотов какой бумаги купить. Каждый совет проверяет риск-фильтр (уверенность, стоп, Risk/Reward, лимиты).">
-            {recLoading ? '⏳ Анализирую все бумаги…' : 'Подобрать'}
+                  title="Только ватчлист + голубой список (~20 бумаг) — быстро">
+            {recUniverse === 'watch' ? '▸ ' : ''}Ватчлист
+          </button>
+          <button className="secondary" onClick={() => { setRecUniverse('all'); loadRecommend(availCash, 'all'); }}
+                  disabled={recLoading || !portfolio}
+                  title="Вся торгуемая биржа из T-Invest: акции + фонды + валюты + фьючерсы. Первый скан занимает до минуты, потом мгновенно из кэша (15 мин)">
+            {recUniverse === 'all' ? '▸ ' : ''}Вся биржа
+          </button>
+          <button className="primary" onClick={() => loadRecommend(availCash, recUniverse)}
+                  disabled={recLoading || !portfolio}
+                  title="Модель проанализирует выбранный набор бумаг и новости, затем раскладывает свободные деньги: сколько лотов какой бумаги купить. Каждый совет проверяет риск-фильтр (уверенность, стоп, Risk/Reward, лимиты).">
+            {recLoading ? '⏳ Анализирую…' : 'Подобрать'}
           </button>
           {rec && !recLoading && (
             <span className="muted" style={{ fontSize: 13 }}>
               рынок: {rec.market_trend === 'down' ? '📉 падает' : rec.market_trend === 'up' ? '📈 растёт' : '➖ боковик'}
-              {' '}· влезает: {rec.picks.length} · дороже кассы: {rec.skipped_count}
+              {' '}· влезает: {recPicksFiltered.length} · дороже кассы: {rec.skipped_count}
+              {recUniverse === 'all' && ' · вселенная: вся биржа'}
             </span>
           )}
         </div>
+        {rec && !recLoading && rec.picks.length > 0 && (
+          <div className="row" style={{ marginTop: 6 }}>
+            {['all', 'share', 'etf', 'currency', 'future'].map((c) => {
+              const n = c === 'all'
+                ? rec.picks.length
+                : rec.picks.filter((p) => p.instrument_type === c).length;
+              if (c !== 'all' && n === 0) return null;
+              return (
+                <button key={c}
+                        className={recClass === c ? 'primary' : 'secondary'}
+                        style={{ padding: '4px 12px', fontSize: 13 }}
+                        onClick={() => setRecClass(c)}>
+                  {CLASS_LABELS[c]} ({n})
+                </button>
+              );
+            })}
+          </div>
+        )}
         {!rec && !recLoading && (
           <p className="muted" style={{ marginTop: 10 }}>
-            Нажми «Подобрать» — я просканирую весь ватчлист от суммы свободных денег на счёте:
-            техскоринг, голоса стратегий и тональность новостей за 24 ч, затем покажу,
-            во что эта сумма влезает.
+            Нажми «Подобрать» — я просканирую выбранный набор бумаг от суммы свободных
+            денег на счёте: техскоринг, голоса стратегий и тональность новостей за 24 ч,
+            затем покажу, во что эта сумма влезает. «Вся биржа» — все торгуемые классы
+            (акции, фонды, валюты, фьючерсы); первый скан до минуты.
+          </p>
+        )}
+        {rec && !recLoading && recPicksFiltered.length === 0 && rec.picks.length > 0 && recClass !== 'all' && (
+          <p className="muted" style={{ marginTop: 10 }}>
+            В классе «{CLASS_LABELS[recClass]}» ничего не влезает — переключись на другой класс.
           </p>
         )}
         {rec && !recLoading && rec.picks.length === 0 && (
@@ -747,9 +792,9 @@ export default function Dashboard() {
             {' '}{rec.skipped[0] ? `${rec.skipped[0].ticker} (~${new Intl.NumberFormat('ru-RU').format(rec.skipped[0].lot_cost)} ₽)` : '—'}.
           </p>
         )}
-        {rec && !recLoading && rec.picks.length > 0 && (
+        {rec && !recLoading && recPicksFiltered.length > 0 && (
           <div className="pf-grid" style={{ marginTop: 12 }}>
-            {rec.picks.map((p) => {
+            {recPicksFiltered.map((p) => {
               const tl = toneLabel(p.news_tone);
               return (
                 <div key={p.ticker} className="score-card"
@@ -758,6 +803,11 @@ export default function Dashboard() {
                     <b>{p.ticker}</b>
                     <span className={`badge ${scoreClass(p.score)}`}>{p.rank} б.</span>
                   </div>
+                  {p.instrument_type && (
+                    <div className="muted" style={{ fontSize: 11 }}>
+                      {{ share: 'акция', etf: 'фонд', currency: 'валюта', future: 'фьючерс' }[p.instrument_type] ?? p.instrument_type}
+                    </div>
+                  )}
                   <div className="muted" style={{ fontSize: 12 }}>
                     техника {p.score} · стратегии: {p.ensemble_vote}
                     {' '}({p.ensemble_score != null && p.ensemble_score > 0 ? '+' : ''}{p.ensemble_score})
@@ -1107,6 +1157,22 @@ export default function Dashboard() {
                     {decision.risk_reasons.map((r, i) => <li key={i}>{r}</li>)}
                   </ul>
                 )}
+                {decision.risk_ok && action !== '' && action !== 'HOLD' && (
+                  <div className="row" style={{ marginTop: 12 }}>
+                    <button className="primary"
+                            onClick={() => executeAdvice(ticker, action)}
+                            title={action === 'BUY'
+                              ? `Отправить на биржу реальный ордер: купить 1 лот ${ticker} по рынку + стоп-лосс из совета. Спросит подтверждение.`
+                              : `Отправить на биржу реальный ордер: продать всю позицию ${ticker} по рынку. Спросит подтверждение.`}>
+                      {action === 'BUY' ? `✓ Купить 1 лот ${ticker}` : `✓ Продать ${ticker}`}
+                    </button>
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      реальный ордер: 1 лот по рынку + стоп из совета — то же, что кнопка
+                      «Исполнить» во вкладке «Автопилот»
+                    </span>
+                  </div>
+                )}
+                {execMsg && <p className="muted" style={{ marginTop: 6 }}>{execMsg}</p>}
               </div>
             )}
           </div>

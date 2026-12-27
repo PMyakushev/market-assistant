@@ -39,6 +39,7 @@ from .forecast_journal import (accuracy as forecast_accuracy,
 from .swing_journal import (record_swing, swing_accuracy,
                             verify_swings)
 from .indicators import calculate_indicators
+from .instruments import get_universe, liquidity_order
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
                          extract_json)
@@ -576,66 +577,106 @@ _TONE_BONUS = {2: 6, 1: 3, 0: 0, -1: -4, -2: -8}   # сдвиг ранга от 
 
 
 @app.get("/api/recommend")
-def recommend(cash: float = 0.0, days: int = 90) -> dict:
+def recommend(cash: float = 0.0, days: int = 90, universe: str = "watch") -> dict:
     """Подборка «что купить на сумму» без LLM (мгновенно): техскоринг + ансамбль
     стратегий + тональность свежих новостей по бумаге + проверка влезаемости лотов.
+
+    universe=watch — ватчлист + голубой список (быстро);
+    universe=all   — вся торгуемая биржа из InstrumentsService (акции/фонды/
+    валюты/фьючерсы): первый полный скан занимает до минуты, дальше мгновенно
+    из кэша (15 минут).
 
     Итоговый ранг = техскор (0..100, с рынковым «поводырём») + ансамбль/12 + бонус новостей.
     Возвращает picks (влезает в кассу) и skipped (дороже кассы).
     """
-    return _build_recommendation(cash, days=days)
+    return _build_recommendation(cash, days=days, universe=universe)
 
 
-def _build_recommendation(cash: float, days: int = 90) -> dict:
+# Кэш скоринга подборки: (universe, days) -> (ts, rows, regime_trend). Сумма
+# кассы НЕ влияет на скоринг — она отфильтровывает готовые строки, поэтому кэш общий.
+_REC_CACHE: dict[tuple, tuple[float, list[dict], str | None]] = {}
+_REC_CACHE_TTL = 900          # 15 минут
+_REC_ALL_EXTRA = 60           # сколько тикеров сверх ватчлиста брать из всей биржи
+
+
+def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
     """Ядро подборки: используется роутом /api/recommend и автопилотом."""
     cash = max(0.0, cash)
-    tickers = [t.strip().upper() for t in config.WATCHLIST.split(",") if t.strip()]
-    for t in CANDIDATE_UNIVERSE.split(","):
-        if t.strip() and t.strip() not in tickers:
-            tickers.append(t.strip())
-    try:
-        regime_trend = _market_regime(days=90).get("trend")
-    except Exception:  # noqa: BLE001 — режим не должен ломать подборку
-        regime_trend = None
-    try:
-        all_news = fetch_news(feeds=_parse_feeds())
-    except Exception:  # noqa: BLE001
-        all_news = []
+    universe = "all" if universe == "all" else "watch"
+    key = (universe, days)
+    cached = _REC_CACHE.get(key)
     client = _client()
-    rows: list[dict] = []
-    for t in tickers:
+    if cached and _time.time() - cached[0] < _REC_CACHE_TTL:
+        rows, regime_trend = cached[1], cached[2]
+    else:
+        tickers = [t.strip().upper() for t in config.WATCHLIST.split(",") if t.strip()]
+        for t in CANDIDATE_UNIVERSE.split(","):
+            if t.strip() and t.strip() not in tickers:
+                tickers.append(t.strip())
+        if universe == "all":
+            try:
+                uni = get_universe(client)
+                tickers = liquidity_order(uni, extra_limit=_REC_ALL_EXTRA,
+                                          first=tickers)
+            except Exception as exc:  # noqa: BLE001 — справочник не роняет подборку
+                log.warning("universe=all: %s — работаем по ватчлисту", exc)
         try:
-            raw, source = _fetch_candles(t, days)
-            card = instrument_score(raw, market_trend=regime_trend)
-            ens = ensemble(raw)
-            _, tone = digest_for_ticker(all_news, t)
-            inst = client.get_instrument_by_ticker(t)
-            lot = int(inst.get("lot") or 1)
-            price = float(raw[-1]["close"])
-            rows.append({
-                "ticker": t, "source": source,
-                "score": card.get("score"), "verdict": card.get("verdict"),
-                "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
-                "news_tone": tone,
-                "price": round(price, 2), "lot": lot,
-                "lot_cost": round(price * lot, 2),
-            })
-        except Exception as exc:  # noqa: BLE001 — одна бумага не роняет подборку
-            rows.append({"ticker": t, "error": str(exc)})
-    for r in rows:
-        if "error" in r:
-            continue
-        r["rank"] = round((r.get("score") or 50)
-                          + (r.get("ensemble_score") or 0) / 12.0
-                          + _TONE_BONUS.get(r.get("news_tone") or 0, 0), 1)
-    fit = [r for r in rows if "error" not in r and r["lot_cost"] <= cash]
-    skipped = [r for r in rows if "error" not in r and r["lot_cost"] > cash]
+            regime_trend = _market_regime(days=90).get("trend")
+        except Exception:  # noqa: BLE001 — режим не должен ломать подборку
+            regime_trend = None
+        try:
+            all_news = fetch_news(feeds=_parse_feeds())
+        except Exception:  # noqa: BLE001
+            all_news = []
+        rows = []
+        for t in tickers:
+            try:
+                raw, source = _fetch_candles(t, days)
+                card = instrument_score(raw, market_trend=regime_trend)
+                ens = ensemble(raw)
+                _, tone = digest_for_ticker(all_news, t)
+                inst = client.get_instrument_by_ticker(t)
+                lot = int(inst.get("lot") or 1)
+                price = float(raw[-1]["close"])
+                rows.append({
+                    "ticker": t, "source": source,
+                    "score": card.get("score"), "verdict": card.get("verdict"),
+                    "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
+                    "news_tone": tone,
+                    "instrument_type": inst.get("instrument_type", "share"),
+                    "price": round(price, 2), "lot": lot,
+                    "lot_cost": round(price * lot, 2),
+                })
+            except Exception as exc:  # noqa: BLE001 — одна бумага не роняет подборку
+                rows.append({"ticker": t, "error": str(exc)})
+        for r in rows:
+            if "error" in r:
+                continue
+            r["rank"] = round((r.get("score") or 50)
+                              + (r.get("ensemble_score") or 0) / 12.0
+                              + _TONE_BONUS.get(r.get("news_tone") or 0, 0), 1)
+        _REC_CACHE[key] = (_time.time(), rows, regime_trend)
+    fit = [dict(r) for r in rows if "error" not in r and r["lot_cost"] <= cash]
+    skipped = [dict(r) for r in rows if "error" not in r and r["lot_cost"] > cash]
     for r in fit:
         r["lots_fit"] = max(1, int(cash // r["lot_cost"]))
     fit.sort(key=lambda r: -r["rank"])
     skipped.sort(key=lambda r: r["lot_cost"])
-    return {"cash": cash, "market_trend": regime_trend, "picks": fit,
-            "skipped": skipped[:8], "skipped_count": len(skipped)}
+    return {"cash": cash, "market_trend": regime_trend, "universe": universe,
+            "picks": fit, "skipped": skipped[:8], "skipped_count": len(skipped)}
+
+
+@app.get("/api/universe")
+def universe_endpoint(refresh: bool = False) -> dict:
+    """Полный справочник торгуемых инструментов (акции/фонды/валюты/фьючерсы)."""
+    try:
+        items = get_universe(_client(), force=refresh)
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    by_class: dict[str, int] = {}
+    for i in items:
+        by_class[i["type"]] = by_class.get(i["type"], 0) + 1
+    return {"total": len(items), "by_class": by_class, "items": items}
 
 
 # ============================== автопилот ==============================

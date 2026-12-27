@@ -9,9 +9,12 @@ frontend/dist/
 __pycache__/
 *.pyc
 *.db
+*.db-shm
+*.db-wal
 *.sqlite*
 data/*.db
 .aider*
 !.aider.conf.yml
 *.log
 *.tmp
+.checks/
