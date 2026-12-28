@@ -1205,14 +1205,16 @@ def test_swing_journal_loss_and_flat(tmp_path):
     conn.close()
 
 
-def test_swing_accuracy_endpoint_and_record(monkeypatch):
+def test_swing_accuracy_endpoint_and_record(monkeypatch, tmp_path):
     """GET /api/swing/accuracy; /api/swing пишет голос дня в swing_journal."""
     import sqlite3
     import app.main as m
     candles = _swing_candles()
     monkeypatch.setattr(m, "_fetch_candles", lambda tk, days=180: (candles, "TEST"))
-    # init_db: таблица swing_journal должна существовать и в живой базе
-    conn = m.create_connection(str(m.config.DB_PATH))
+    # ИЗОЛЯЦИЯ ЖИВОЙ БАЗЫ: голос ZZZ раньше писался в реальный swing_journal
+    db = tmp_path / "t.db"
+    monkeypatch.setattr(m.config, "DB_PATH", db)
+    conn = m.create_connection(str(db))
     assert conn is not None
     m.init_db(conn)
     conn.close()
@@ -1224,7 +1226,7 @@ def test_swing_accuracy_endpoint_and_record(monkeypatch):
     assert r2.status_code == 200
     acc = r2.json()
     assert "total" in acc and "weeks" in acc
-    # голос дня действительно записан в живую базу приложения
+    # голос дня действительно записан в базу (изолированную тестовую)
     conn = sqlite3.connect(str(m.config.DB_PATH))
     n = conn.execute("SELECT COUNT(*) FROM swing_journal WHERE ticker='ZZZ'").fetchone()[0]
     conn.close()
@@ -1243,18 +1245,26 @@ def test_instruments_all_endpoint_smoke(monkeypatch):
     r = client.get("/api/instruments/all")
     assert r.status_code == 200
     data = r.json()
-    assert set(data.keys()) == {"Акции", "Фьючерсы", "Валюты", "Индексы"}
+    assert set(data.keys()) == {"Акции", "Фьючерсы", "Валюты",
+                                "Облигации", "Фонды", "Индексы"}
     sber = next(i for i in data["Акции"] if i["ticker"] == "SBER")
     assert sber["name"] == "Сбербанк" and sber["lot"] == 10
     # повторный вызов берёт кэш — тот же контент без запросов
     assert m._client().get_all_instruments() == data
 
 
-def test_execute_manual_lots(monkeypatch):
+def test_execute_manual_lots(monkeypatch, tmp_path):
     """Ручник в /api/agent/execute: покупаем столько лотов, сколько ввели."""
     from app import main as m
     from app.tinkoff_client import TinkoffClient
     monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
+    # ИЗОЛЯЦИЯ ЖИВОЙ БАЗЫ (инцидент 28.12): мок-сделки писались в реальный
+    # журнал agent_trades — владелец видел «куплено 3 SBER», а на счёте пусто.
+    db = tmp_path / "t.db"
+    monkeypatch.setattr(m.config, "DB_PATH", db)
+    _conn = m.create_connection(str(db))
+    m.init_db(_conn)
+    _conn.close()
 
     # _client() создаёт НОВЫЙ экземпляр на каждый вызов — патчим класс
     calls: list[tuple] = []

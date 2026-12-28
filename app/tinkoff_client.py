@@ -500,6 +500,8 @@ class TinkoffClient:
             ("Акции", "InstrumentsService/Shares"),
             ("Фьючерсы", "InstrumentsService/Futures"),
             ("Валюты", "InstrumentsService/Currencies"),
+            ("Облигации", "InstrumentsService/Bonds"),
+            ("Фонды", "InstrumentsService/Etfs"),
             ("Индексы", "InstrumentsService/Indices"),
         ]
         out: dict[str, list[dict]] = {}

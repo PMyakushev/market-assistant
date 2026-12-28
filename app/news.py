@@ -402,6 +402,10 @@ def digest_for_ticker(news: list[dict], ticker: str, hours: int = 24,
         title = n.get("title", "")
         if title in seen:      # одна новость может прийти из двух лент
             continue
+        # МУСОРНЫЕ СТРОКИ (дефект 28.12): в вопрос GPT улетали «-», « [» и
+        # прочие обрезки из лент — считаем новостью только осмысленный заголовок
+        if len(title.strip()) < 8:
+            continue
         ok, via, weight = match_ticker_detail(title, ticker)
         if not ok:
             continue

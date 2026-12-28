@@ -36,7 +36,7 @@ export default function GptAdvisorPage() {
       const [s, e, q] = await Promise.all([
         api.get<AdvStatus>('/api/advisor/status'),
         api.get<{ items: Ev[] }>('/api/advisor/events'),
-        api.get<{ items: Qa[] }>('/api/advisor/history?limit=50&full=1'),
+        api.get<{ items: Qa[] }>('/api/advisor/history?limit=200&full=1'),
       ]);
       setSt(s); setEvs(e.items || []); setQa(q.items || []);
     } catch (e2) { setErr((e2 as Error).message); }

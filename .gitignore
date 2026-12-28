@@ -27,3 +27,4 @@ data/universe_cache.json
 
 # профиль Chrome GPT-советника: содержит сессию Merlin (куки) — НИКОГДА не коммитим
 data/gpt_chrome_profile/
+data/gpt_events.jsonl 

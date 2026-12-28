@@ -1,5 +1,447 @@
 [
  {
+  "ts": "2026-12-28 18:02",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0549,
+    "micro_trend": "за 365 мин: +0.10%, последний час: +0.28%",
+    "hot_words": [
+     "приостановка деятельности",
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "приостановка деятельности",
+      "tone": -2,
+      "title": "Набиуллина объяснила, почему ЦБ приостановил снижение ключевой ставки",
+      "source": "ТАСС"
+     },
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 64.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4597,
+    "micro_trend": "за 365 мин: -0.35%, последний час: +0.23%",
+    "hot_words": [
+     "приостановка деятельности",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "приостановка деятельности",
+      "tone": -2,
+      "title": "Набиуллина объяснила, почему ЦБ приостановил снижение ключевой ставки",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "VTBR",
+    "kind": "buy",
+    "price": 52.56,
+    "score": 55.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 50.8223,
+    "micro_trend": "за 365 мин: -1.11%, последний час: +0.36%",
+    "hot_words": [
+     "приостановка деятельности",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "приостановка деятельности",
+      "tone": -2,
+      "title": "Набиуллина объяснила, почему ЦБ приостановил снижение ключевой ставки",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.09,
+    "score": 56.5,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -2.68
+    },
+    "atr_stop_recommended": 268.5346,
+    "micro_trend": "за 365 мин: +0.38%, последний час: +0.49%",
+    "hot_words": [
+     "приостановка деятельности",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "приостановка деятельности",
+      "tone": -2,
+      "title": "Набиуллина объяснила, почему ЦБ приостановил снижение ключевой ставки",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 1013.49,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -2.68
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-28 17:59",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0548,
+    "micro_trend": "за 365 мин: -0.31%, последний час: +0.10%",
+    "hot_words": [
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 63.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4587,
+    "micro_trend": "за 365 мин: -0.79%, последний час: +0.12%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "VTBR",
+    "kind": "buy",
+    "price": 52.52,
+    "score": 54.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 50.7773,
+    "micro_trend": "за 365 мин: -1.19%, последний час: +0.18%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.02,
+    "score": 56.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 8.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -2.76
+    },
+    "atr_stop_recommended": 268.4646,
+    "micro_trend": "за 365 мин: +0.11%, последний час: +0.50%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 1013.49,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -2.76
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-28 17:53",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0548,
+    "micro_trend": "за 365 мин: -0.21%, последний час: -0.14%",
+    "hot_words": [
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 62.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4576,
+    "micro_trend": "за 365 мин: -1.04%, последний час: -0.18%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "VTBR",
+    "kind": "buy",
+    "price": 52.45,
+    "score": 53.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 50.7023,
+    "micro_trend": "за 365 мин: -1.34%, последний час: +0.08%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.06,
+    "score": 56.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -2.69
+    },
+    "atr_stop_recommended": 268.5046,
+    "micro_trend": "за 365 мин: +0.15%, последний час: +0.52%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 1013.49,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -2.69
+   }
+  ],
+  "executions": []
+ },
+ {
   "ts": "2026-12-28 17:47",
   "trigger": "auto",
   "advice": [
@@ -7308,183 +7750,6 @@
     },
     "atr_stop_recommended": 271.4218,
     "micro_trend": "за 235 мин: +0.25%, последний час: -0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 5.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.44
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 03:56",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 5.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.44
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.25%, последний час: +0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 5.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.44
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 03:50",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 5.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.44
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.25%, последний час: +0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 5.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.44
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 03:44",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 5.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 100 мин: +0.32%, последний час: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.44
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.18%, последний час: -0.13%",
     "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
     "advice_source": "tech",
     "action": "HOLD",

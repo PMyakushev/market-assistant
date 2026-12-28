@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -62,16 +63,45 @@ def _get_state() -> dict:
 # --- Лента событий «что GPT делает прямо сейчас» (вкладка «🧠 GPT») ---
 # Владелец 28.12: «хочу видеть, что ответы GPT действительно забираются
 # и анализируются». Пишем каждое событие: вопрос отправлен, ответ забран
-# (сколько символов, превью), ошибка. Живёт в памяти, последние 30.
+# (сколько символов, превью), ошибка. ПОСТОЯННО (просьба 28.12: «вкладка GPT
+# должна фиксировать все вопросы с GPT»): журнал в data/gpt_events.jsonl
+# переживает рестарт, хранятся последние 500 событий.
 _events: list[dict] = []
 _events_lock = threading.Lock()
+_EVENTS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "data", "gpt_events.jsonl")
+
+
+def _load_events() -> None:
+    """Подхватить журнал прошлых сессий (переживает рестарт приложения)."""
+    try:
+        with open(_EVENTS_PATH, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        evs = []
+        for line in lines[-500:]:
+            try:
+                evs.append(json.loads(line))
+            except Exception:  # noqa: BLE001 — битая строка не роняет журнал
+                continue
+        evs.reverse()
+        _events.extend(evs)
+    except Exception:  # noqa: BLE001 — нет файла/прав — начинаем с чистого
+        pass
+
+
+_load_events()
 
 
 def _log_event(kind: str, **kw) -> None:
     ev = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, **kw}
     with _events_lock:
         _events.insert(0, ev)
-        del _events[30:]
+        del _events[500:]
+    try:
+        with open(_EVENTS_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 — журнал не блокирует торговлю
+        pass
 
 
 def events() -> list[dict]:
@@ -499,9 +529,15 @@ def ask(question: str, timeout: int = 240) -> str:
             fresh = [b for b in bubbles
                      if b not in before and b not in question]
             cur = fresh[-1] if fresh else ""
-            if cur and cur == stable and len(stable) > 20:
+            if cur and cur == stable:
                 stable_n += 1
-                if (stable_n >= 3 and _send_ready(drv)) or stable_n >= 6:
+                ready = _send_ready(drv)
+                # Готово, если: (а) кнопка отправки вернулась и текст не растёт
+                # пару замеров — ЛЮБОЙ длины (раньше короткие ответы вида
+                # «связь есть» игнорировались и ловушка висела весь таймаут);
+                # или (б) длинный текст замер надолго даже без кнопки (страховка
+                # от кривых DOM, где _send_ready не находит кнопку).
+                if (stable_n >= 2 and ready) or (len(stable) > 20 and stable_n >= 6):
                     _log_event("answer", chars=len(stable), text=stable[:160],
                                how="стрим дочитан автоматом")
                     return stable   # стрим закончился — текст не растёт
@@ -522,9 +558,11 @@ def ask(question: str, timeout: int = 240) -> str:
     except RuntimeError:
         raise
     except Exception as exc:  # noqa: BLE001
-        # сессия могла протухнуть
+        # Урок 28.12: «element not interactable» и прочие капризы Selenium НЕ
+        # означают, что сессия протухла — раньше здесь срывали logged_in и
+        # автопилот переставал ходить в GPT до ручного «Я вошёл». Просто
+        # фиксируем ошибку: сессию проверяет _looks_logged_in / «Я вошёл».
         with _state_lock:
-            _state["logged_in"] = False
             _state["error"] = str(exc)
         raise RuntimeError(f"Ошибка Selenium: {exc}") from exc
 
@@ -595,6 +633,14 @@ def parse_levels(answer: str) -> tuple[float | None, float | None]:
 
 def save_qa(conn, ticker: str, question: str, answer: str,
             verdict: str | None, confidence: int | None) -> None:
+    # ЭХО-ФИЛЬТР (дефект 28.12): в обучалку попадали «ответы», которые были
+    # нашим же вопросом (ловушка стрима схватила эхо в окне Merlin) — такие
+    # записи портили «прошлые мнения» в следующих промптах («2026-12-28: — (—%)
+    # — Ты опытный трейдер...»). Не сохраняем ответ, совпадающий с вопросом.
+    a = (answer or "").strip()
+    q = (question or "").strip()
+    if a and q and (a[:80] == q[:80] or a in q):
+        return
     conn.execute(
         "INSERT INTO advisor_qa (ts, ticker, question, answer, verdict, confidence) "
         "VALUES (?, ?, ?, ?, ?, ?)",
