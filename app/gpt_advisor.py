@@ -486,6 +486,26 @@ def stop() -> dict:
     return status()
 
 
+def refresh_page() -> bool:
+    """Перезагрузить страницу чата в открытом окне («чат отхлебнул»).
+
+    Merlin иногда подвисает: поле ввода пропадает, стрим не растёт, ответы
+    не появляются. Перезагрузка страницы (F5) чинит — сессия живёт в профиле
+    Chrome, логин не слетает. False — окна нет."""
+    st = _get_state()
+    drv = st.get("driver")
+    if drv is None:
+        return False
+    try:
+        drv.get(MERLIN_URL)
+        time.sleep(3)
+        _log_event("ask", text="страница чата перезагружена (чат подвис)")
+        return True
+    except Exception as exc:  # noqa: BLE001 — не роняем вызывающий код
+        _log_event("error", text=f"перезагрузка чата не удалась: {exc}")
+        return False
+
+
 def ask(question: str, timeout: int = 240) -> str:
     """Задать вопрос платному GPT в открытом окне и дождаться ответа.
 
@@ -507,7 +527,15 @@ def ask(question: str, timeout: int = 240) -> str:
 
     _log_event("ask", text=question[:160])
     try:
-        inp = _find_input(drv)
+        try:
+            inp = _find_input(drv)
+        except Exception:
+            # «Чат отхлебнул»: поле ввода пропало — перезагружаем страницу
+            # (сессия в профиле Chrome, логин не слетает) и пробуем снова
+            _log_event("error", text="поле ввода чата не найдено — перезагружаю страницу")
+            if not refresh_page():
+                raise RuntimeError("Браузер закрыт — нажми «Подключить GPT»")
+            inp = _find_input(drv)
         before = set(_read_bubbles(drv))
         _set_text(drv, inp, question)
         _last_question = question
@@ -523,12 +551,30 @@ def ask(question: str, timeout: int = 240) -> str:
         end = time.time() + timeout
         stable = ""
         stable_n = 0
+        quiet_since = time.time()   # сторожевой таймер тишины чата
+        refreshed = False           # одна авто-перезагрузка за вопрос
         while time.time() < end:
             time.sleep(2)
             bubbles = _read_bubbles(drv)
             fresh = [b for b in bubbles
                      if b not in before and b not in question]
             cur = fresh[-1] if fresh else ""
+            if not cur and time.time() - quiet_since > 60 and not refreshed:
+                # 60 секунд ни символа — Merlin подвис: перезагружаем страницу
+                # и повторяем вопрос (журнал видно на вкладке «🧠 GPT»)
+                _log_event("error", text="60 c ответа нет — чат подвис, "
+                                         "перезагружаю страницу и повторяю вопрос")
+                if refresh_page():
+                    refreshed = True
+                    inp2 = _find_input(drv)
+                    before = set(_read_bubbles(drv))
+                    _set_text(drv, inp2, question)
+                    if not _click_send(drv):
+                        inp2.send_keys(Keys.RETURN)
+                    quiet_since = time.time()
+                    continue
+            if cur:
+                quiet_since = time.time()
             if cur and cur == stable:
                 stable_n += 1
                 ready = _send_ready(drv)
