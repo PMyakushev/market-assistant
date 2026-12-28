@@ -943,6 +943,38 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                                    f"{ens.get('vote')}, тон новостей {tone}.")
         if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
             base["stop_loss_price"] = atr14.get("stop_long_1_5x")
+        # GPT-МОЗГ (просьба владельца 28.12 «деньги для теста — пусть работают»):
+        # локальной модели нет, а платный GPT подключён — спрашиваем ЕГО. Если
+        # техника говорит HOLD, но GPT уверен (≥60), его вердикт становится
+        # решением: деньги не простаивают, пока Ollama не установлена.
+        # Спрашиваем только при потенциально интересной бумаге (техскор ≥55),
+        # чтобы не спамить чат GPT каждые 5 минут по мусорным тикерам.
+        if (base.get("action") != "SELL"
+                and (card.get("score") or 0) >= 55
+                and gpt_advisor.available()
+                and gpt_advisor.status().get("logged_in")):
+            consult = _gpt_consult(ticker, "BUY" if kind == "buy" else "HAVE",
+                                   base, regime_trend)
+            if consult and not consult.get("error") and consult.get("verdict"):
+                verdict = consult["verdict"]
+                gconf = consult.get("confidence") or 0
+                if kind == "buy" and verdict == "BUY" and gconf >= 60:
+                    base["action"] = "BUY"
+                    base["confidence"] = gconf
+                    base["advice_source"] = "gpt"
+                    base["reason"] = (str(base.get("reason") or "")
+                                      + f" GPT решает: BUY {gconf}% — "
+                                      + (consult.get("answer") or "")[:200])
+                elif kind == "have" and verdict == "SELL" and gconf >= 70:
+                    base["action"] = "SELL"
+                    base["confidence"] = gconf
+                    base["advice_source"] = "gpt"
+                    base["reason"] = (str(base.get("reason") or "")
+                                      + f" GPT решает: SELL {gconf}% — "
+                                      + (consult.get("answer") or "")[:200])
+                else:
+                    base["reason"] += (f" GPT: {verdict} {gconf}% — против "
+                                       f"агрессивного действия, держим сторону техники.")
     # ТЕЙК ДЛЯ МАТЕМАТИКИ СДЕЛКИ (баг «автопилот не покупает», 28.12): без
     # take_profit_price EV-гейт возвращает None и покупка требует уверенности
     # 75 — тех-режим даёт ровно 60, агент молча пропускал ВСЁ. Ставим тейк
@@ -1109,7 +1141,13 @@ def _agent_auto_execute(entry: dict) -> list:
             continue
         conf = adv.get("confidence") or 0
         # --- консультация GPT перед сделкой (симбиоз) ---
-        consult = _gpt_consult(ticker, act, adv, entry.get("market_trend"))
+        # если решение УЖЕ принято GPT (advice_source="gpt" — GPT-мозг при
+        # недоступной Ollama), повторно не спрашиваем: тот же вердикт,
+        # лишние 2-3 минуты ожидания и спам в чате Merlin
+        if adv.get("advice_source") != "gpt":
+            consult = _gpt_consult(ticker, act, adv, entry.get("market_trend"))
+        else:
+            consult = None
         if consult and consult.get("error"):
             adv["gpt_error"] = consult["error"]
         elif consult and consult.get("verdict"):
