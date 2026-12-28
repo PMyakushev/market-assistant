@@ -681,6 +681,23 @@ def _expected_value_pct(price, conf, stop, take) -> float | None:
     p = min(0.95, max(0.05, (conf or 0) / 100.0))
     return p * (take / price - 1.0) - (1.0 - p) * (1.0 - stop / price)
 
+
+def _position_share(conf, ev) -> float:
+    """Доля свободной кассы на покупку по силе сигнала (0.4–0.9).
+
+    Просьба владельца 28.12: «нашёл крутую позицию — закупился, по одному
+    лоту торговать такое себе». Слабый сигнал — скромно (40%), уверенный —
+    65%, очень уверенный (80+) или EV вдвое выше порога издержек — почти
+    вся свободная касса (90%)."""
+    share = 0.40
+    if (conf or 0) >= 80:
+        share = 0.90
+    elif (conf or 0) >= 70:
+        share = 0.65
+    if ev is not None and ev >= 2 * MIN_EV_PCT and share < 0.90:
+        share = 0.90   # математика сильно в плюс — сигнал «крутой»
+    return share
+
 _TONE_BONUS = {2: 6, 1: 3, 0: 0, -1: -4, -2: -8}   # сдвиг ранга от новостей
 
 
@@ -1540,12 +1557,15 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
                                          f"(суббота: сессия 09:50–19:00 МСК; будни: 10:00–18:50, вечер 19:05–23:50).")
         except TinkoffError:
             pass  # статус не получили — отправляем как раньше, биржа ответит сама
-        # РАЗМЕР ПОЗИЦИИ: не 1 лот, а полная рассчитанная позиция.
-        # 1) потолок по деньгам: сколько целых лотов хватает купить с запасом
-        #    на комиссию (0.3% + буфер, иначе брокер ответит 30042);
-        # 2) потолок по риску: риск лота = (цена − стоп) × размер лота,
-        #    делим MAX_RISK_PER_TRADE_RUB — сколько лотов вписывается в лимит
-        #    риска на сделку. Итог = min(деньги, риск), но не меньше 1.
+        # РАЗМЕР ПОЗИЦИИ: по убеждению, а не по 1 лоту (просьба владельца 28.12:
+        # «нашёл крутую позицию — закупился, по одной торговать такое себе»).
+        # 1) потолок по деньгам: сколько целых лотов хватает с запасом на
+        #    комиссию (0.3% + буфер, иначе брокер ответит 30042);
+        # 2) ДОЛЯ КАССЫ ПО УВЕЖДЕНИЮ: слабый сигнал — 40% свободных денег,
+        #    70+ уверенности — 65%, 80+ — 90%; если EV вдвое выше порога
+        #    (математика сделки сильно в плюс) — доля поднимается до 90%;
+        # 3) потолок по риску: риск лота = (цена − стоп) × размер лота,
+        #    MAX_RISK_PER_TRADE_RUB — сколько лотов вписывается в лимит.
         cash = float(pf_now.get("available_cash_rub") or 0.0)
         usable = cash / (1.0 + FEE_PCT) - 1.0      # запас на комиссию и копейки
         lots_cash = int(usable // (price * lot)) if price * lot > 0 else 0
@@ -1554,12 +1574,12 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
                 400, f"Не хватает денег даже на 1 лот {ticker} "
                      f"(лот ≈ {round(price * lot, 2)} ₽, свободно {round(cash, 2)} ₽). "
                      f"Заявка не отправлена.")
-        lots = lots_cash
         stop = (advice or {}).get("stop_loss_price")
         try:
             stop_f = float(stop) if stop else 0.0
         except (TypeError, ValueError):
             stop_f = 0.0
+        lots = lots_cash
         if manual_lots > 0:
             # РУЧНИК: размер позиции выбрал пользователь — авторасчёт по риску
             # не применяем (его осознанное решение), но потолок по деньгам
@@ -1571,16 +1591,25 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
                          f"{round(cash, 2)} ₽ — влезает максимум {lots_cash}). "
                          f"Заявка не отправлена.")
             lots = manual_lots
-        elif 0 < stop_f < price:
-            risk_per_lot = (price - stop_f) * lot
-            if risk_per_lot > 0:
-                lots_risk = max(1, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
-                lots = min(lots, lots_risk)
         else:
-            # стопа нет — лимит риска считаем по позиции ЦЕЛИКОМ
-            # (худший случай): не больше MAX_RISK_PER_TRADE_RUB в бумагу
-            lots = min(lots, max(1, int(config.MAX_RISK_PER_TRADE_RUB // (price * lot)))
-                       if price * lot > 0 else lots)
+            # АВТОПИЛОТ: доля кассы по убеждению сигнала
+            conf_auto = float((advice or {}).get("confidence") or 0)
+            ev_auto = _expected_value_pct(price, conf_auto, stop_f,
+                                          (advice or {}).get("take_profit_price"))
+            lots_budget = int(usable * _position_share(conf_auto, ev_auto)
+                              // (price * lot)) if price * lot > 0 else 0
+            lots = max(1, min(lots_cash, lots_budget))
+            # потолок по риску: стоп валиден — риск лота ограничивает размер
+            if 0 < stop_f < price:
+                risk_per_lot = (price - stop_f) * lot
+                if risk_per_lot > 0:
+                    lots_risk = max(1, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
+                    lots = min(lots, lots_risk)
+            else:
+                # стопа нет — лимит риска считаем по позиции ЦЕЛИКОМ
+                # (худший случай): не больше MAX_RISK_PER_TRADE_RUB в бумагу
+                lots = min(lots, max(1, int(config.MAX_RISK_PER_TRADE_RUB // (price * lot)))
+                           if price * lot > 0 else lots)
         order = client.post_limit_order(figi, lots, "Buy", price)
         confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
         if confirm == "REJECTED":

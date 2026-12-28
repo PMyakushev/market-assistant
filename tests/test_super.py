@@ -1433,3 +1433,17 @@ def test_advice_buy_gets_atr_take():
     # а с уверенность 50 (HOLD-фон) — не должен (случайные покупки отсечены)
     ev50 = m._expected_value_pct(price, 50, stop, take)
     assert ev50 < m.MIN_EV_PCT
+
+
+def test_position_share():
+    """Размер покупки по силе сигнала: слабый 40%, уверенный 65%,
+    крутой (conf 80+ или EV ≥ 2×MIN_EV) — 90% кассы, а не 1 лот."""
+    from app.main import _position_share, MIN_EV_PCT
+    assert _position_share(60, None) == 0.40
+    assert _position_share(55, 0.005) == 0.40
+    assert _position_share(70, 0.012) == 0.65
+    assert _position_share(80, None) == 0.90
+    # EV вдвое выше порога издержек — сигнал «крутой» даже при conf 60
+    assert _position_share(60, 2 * MIN_EV_PCT) == 0.90
+    # EV чуть выше порога — не достаточно
+    assert _position_share(60, MIN_EV_PCT + 0.001) == 0.40
