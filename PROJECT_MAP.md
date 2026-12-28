@@ -167,3 +167,22 @@ styles_report, стилевая панель (mock Selenium — браузер �
 history,events,fetch-answer}, /api/styles, /api/swing, /api/swing/accuracy,
 /api/forecast/{record,history,verify,stats}, /api/model-portfolio{,/gpt-check},
 /api/instruments/all, /api/agent/{run,execute,schedule,history,trades}, /api/depth/{ticker}.
+
+
+## Дополнение 28.12 (волны 19–21)
+
+- `frontend/src/MarketClock.tsx` — часы биржи в шапке: время МСК (Intl, timeZone
+  Europe/Moscow), статус сессии (основная 10:00–18:40, вечерняя 19:05–23:50,
+  аукцион 09:50, перерыв), выпадающий календарь месяца с расписанием по дням.
+  Праздники не учтены (пометка в UI).
+- `app/agent.py` — журнал действий: `_log_act/_load_act/activity`,
+  `data/agent_activity.jsonl` (300 событий: прогон, резюме счёта, предохранители,
+  ожидание, тумблеры). Эндпоинт `GET /api/agent/activity`; панель «📜 Журнал
+  действий» в AutoTrader.tsx (опрос 5 с).
+- `app/news.py` — самообучение поиска: `load_gpt_keywords` (кэш путь+mtime),
+  `add_gpt_keywords` (data/gpt_keywords.json, без дублей), `extract_gpt_keywords`
+  (блок «КЛЮЧЕВЫЕ СЛОВА» из ответа GPT), `news_gpt_prompt` (форма промпта).
+  Слова GPT участвуют в `match_direction` наравне со словарями.
+- Эндпоинты: `POST /api/news/gpt-analyze` (промпт→GPT→advisor_qa→новые слова),
+  `GET /api/news/gpt-keywords`, `GET /api/agent/activity`.
+- `tests/test_news_gpt.py` — журнал агента и GPT-слова (пути в tmp_path).

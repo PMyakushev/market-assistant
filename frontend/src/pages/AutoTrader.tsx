@@ -20,6 +20,7 @@ interface HistoryEntry {
 interface Trade { ts: string; ticker: string; action: string; lots: number;
   lot_size: number | null; price: number; commission: number | null;
   pnl: number | null; source: string | null; reason: string | null; }
+interface ActEvent { ts: string; kind: string; text: string; }
 interface TradesResp {
   trades: Trade[];
   summary: { trades: number; buys: number; sells: number; commissions: number;
@@ -52,6 +53,7 @@ export default function AutoTrader() {
   const [st, setSt] = useState<AgentStatus | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [trades, setTrades] = useState<TradesResp | null>(null);
+  const [acts, setActs] = useState<ActEvent[]>([]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -76,6 +78,15 @@ export default function AutoTrader() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => { clearInterval(id); clearInterval(tick); };
   }, [reload]);
+  // ЛЕНТА ДЕЙСТВИЙ: чаще остальных (5 с) — видно каждый шаг агента в моменте
+  useEffect(() => {
+    const pull = () => api.get<{ items: ActEvent[] }>('/api/agent/activity?limit=40')
+      .then((r) => setActs(r.items || []))
+      .catch(() => { /* лента не критична — молча ждём следующего тика */ });
+    pull();
+    const id = setInterval(pull, 5000);
+    return () => clearInterval(id);
+  }, []);
 
   // минуты до следующего прогона (по последнему прогону и интервалу)
   const nextIn = (() => {
@@ -173,6 +184,34 @@ export default function AutoTrader() {
         </div>
         {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
         {err && <p className="badge block" style={{ marginTop: 8 }}>{err}</p>}
+      </div>
+
+      {/* ===== ЖУРНАЛ ДЕЙСТВИЙ: что агент делает прямо сейчас, шаг за шагом ===== */}
+      <div className="panel">
+        <h2>📜 Журнал действий <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(обновляется сам, каждые 5 с)</span></h2>
+        {!acts.length && (
+          <p className="muted">Пока пусто. Включи таймер или автоторговлю (или нажми «⟳ Прогон сейчас») — и здесь построчно появится, что агент делает и чего ждёт.</p>
+        )}
+        {acts.map((e, i) => (
+          <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline',
+                                padding: '3px 0', fontSize: 13,
+                                borderTop: i ? '1px solid var(--border)' : 'none' }}>
+            <span className="muted" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{e.ts.slice(11)}</span>
+            <span style={{ flex: 1 }}>
+              {e.kind === 'run' && '🔍 '}
+              {e.kind === 'done' && '📊 '}
+              {e.kind === 'wait' && '⏳ '}
+              {e.kind === 'wake' && '👆 '}
+              {e.kind === 'exec' && '✅ '}
+              {e.kind === 'skip' && '🛡 '}
+              {e.kind === 'error' && '⛔ '}
+              {e.kind === 'switch' && '🔌 '}
+              {e.kind === 'start' && '▶ '}
+              {e.kind === 'stop' && '😴 '}
+              {e.text}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* ===== Итог счёта ===== */}

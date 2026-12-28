@@ -91,17 +91,17 @@ UI (React): дашборд-кабина + вкладки Автотрейдер 
 | `app/score.py` | `instrument_score` 0..100 (тренд 35%, RSI 20%, моментум 20%, Боллинджер 15%, просадка 10%) |
 | `app/risk_manager.py` | `validate()` — последнее слово перед показом совета |
 | `app/database.py` | SQLite: candles, deals, news, llm_answers (журнал ВСЕХ ответов LLM) |
-| `app/news.py` | RSS + тональность; **направления**: econ (макро), секторы (валюта/нефтегаз/банки/металлы/тех/ритейл/энергетика/облигации), любой тикер — `direction_digest()`; сухие выжимки БЕЗ LLM |
+| `app/news.py` | RSS + тональность; **направления**: econ (макро), секторы, любой тикер — `direction_digest()`; сухие выжимки БЕЗ LLM; самообучение поиска: ключевые слова GPT → data/gpt_keywords.json участвуют в `match_direction` |
 | `app/depth.py` | Глубокий анализ: ~3 года свечей кусками (`collect_history`), сезонность по месяцам, выбросы \|z\|>3, коридор 3 лет, итоги по годам; нарратив кодом или LLM |
 | `app/llm_client.py` | Ollama /api/chat, format=json, `extract_json` (устойчивый разбор) |
 | `app/gpt_advisor.py` | Платный GPT-советник (getmerlin.in, Selenium + профиль Chrome). ask/fetch_answer/build_question/parse_levels, журнал advisor_qa (эхо-фильтр), постоянная лента data/gpt_events.jsonl. Голос ⅓ в итоговом решении 1:1:1 |
 | `app/styles.py` | 4 модели торговли (свинг/моментум/позиционная/долгосрочная) + бэктест правил каждой |
-| `app/agent.py` | Автопилот: фоновый цикл, тумблеры в data/agent_state.json, предохранители (EV-гейт ≥ ~1.1%, чёрный список 7 дней, cooldown, NO_AUTOBUY, GPT-гейт) |
+| `app/agent.py` | Автопилот: фоновый цикл, тумблеры в data/agent_state.json, предохранители (EV-гейт ≥ ~1.1%, чёрный список 7 дней, cooldown, NO_AUTOBUY, GPT-гейт), журнал действий data/agent_activity.jsonl (`GET /api/agent/activity`) |
 | `app/forecast_journal.py` / `app/swing_journal.py` | Самокоррекция: прогноз→факт→калибровка (band_mult/drift_scale); свинг WIN/LOSS/FLAT + винрейт по неделям |
 | `app/market_regime.py` | IMOEX-поводырь (SNDX/MOEX ISS): штраф лонгов на падающем рынке |
 | `prompts/` | SYSTEM_PROMPT.md ({min_confidence} подставляется), USER_PROMPT_TEMPLATE.md, Modelfile_qwen32k (осн., RTX 5060 Ti) / Modelfile_qwen7b (слабые машины) / Modelfile_qwen32b (64+ ГБ ОЗУ) |
 | `frontend/src/pages/` | Dashboard (кабина + ручник + стили + подборка + журнал прогнозов), News, Settings, GptAdvisor (/gpt), AutoTrader (/autotreader) |
-| `tests/` | pytest, 119 passed (запуск из корня: `pytest`; тесты изолированы от живой БД) |
+| `tests/` | pytest, 124 passed (запуск из корня: `pytest`; тесты изолированы от живой БД) |
 | `ЗАПУСК.bat` | единая точка: сам ставит при отсутствии, потом бэк+фронт+браузер |
 | `АГЕНТ_АВТОЗАПУСК.bat` | Ollama + прогрев + бэкенд + UI + браузер |
 
@@ -118,7 +118,8 @@ UI (React): дашборд-кабина + вкладки Автотрейдер 
 `GET /api/strategies/{ticker}` (ансамбль голосов) · `GET /api/score/{ticker}` (0..100) ·
 `GET /api/watchlist-score` (весь ватчлист) · `POST /api/backtest {ticker, days, strategy}` ·
 `GET/POST /api/settings` · `POST /api/settings/test-ollama` · `POST /api/settings/test-tinkoff` ·
-`GET /api/collect/status` · `POST /api/collect/run` · `GET /api/stats`
+`GET /api/collect/status` · `POST /api/collect/run` · `GET /api/stats` ·
+`POST /api/news/gpt-analyze` · `GET /api/news/gpt-keywords` · `GET /api/agent/activity`
 
 ### Справочники по API (лежат рядом)
 

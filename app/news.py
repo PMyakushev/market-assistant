@@ -1,5 +1,7 @@
 import logging
+import json
 import re
+from pathlib import Path
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
@@ -650,16 +652,18 @@ def normalize_direction(direction: str) -> str:
 
 
 def match_direction(title: str, direction: str) -> bool:
-    """Новость касается направления? Тикер -> по TICKER_KEYWORDS, сектор -> словарь."""
+    """Новость касается направления? Тикер -> по TICKER_KEYWORDS, сектор -> словарь.
+    Слова, подсвеченные GPT (см. add_gpt_keywords), добавляются к поиску."""
     t = title.lower()
     d = normalize_direction(direction)
+    gpt_kw = load_gpt_keywords().get(d, [])
     if d in DIRECTION_KEYWORDS:
-        return _kw_in(DIRECTION_KEYWORDS[d]["words"], t)
+        return _kw_in(list(DIRECTION_KEYWORDS[d]["words"]) + gpt_kw, t)
     # неизвестное направление: тикер или свободный набор слов
     if d.upper() in TICKER_KEYWORDS:
-        return match_ticker(title, d)
+        return match_ticker(title, d) or (bool(gpt_kw) and _kw_in(gpt_kw, t))
     words = [w.strip() for w in d.replace(",", " ").split() if len(w.strip()) > 2]
-    return bool(words) and _kw_in(words, t)
+    return bool(words or gpt_kw) and _kw_in(words + gpt_kw, t)
 
 
 def direction_digest(direction: str, feeds: list[tuple[str, str]] | None = None,
@@ -706,4 +710,99 @@ def direction_summary_prompt(digest: dict) -> str:
     for it in digest.get('items','')[:25]:
         local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
         lines.append(f"[{local:%d.%m %H:%M} {it['source']}] {it['title']}")
+    return "\n".join(lines)
+
+
+# ==================== Ключевые слова от GPT (самообучение поиска) ====================
+# Просьба владельца 28.12: «GPT подсветит ключевые слова — ты ещё добавишь их в
+# перечень для поиска». GPT возвращает блок «КЛЮЧЕВЫЕ СЛОВА: …» — слова вливаются
+# в data/gpt_keywords.json (привязка к направлению) и участвуют в поиске
+# новостей наравне со словарями выше. Так поиск расширяется сам, без правки кода.
+_GPT_KW_PATH = Path(__file__).resolve().parent.parent / "data" / "gpt_keywords.json"
+_kw_cache: tuple[str, float, dict[str, list[str]]] | None = None  # (путь, mtime, данные)
+
+
+def load_gpt_keywords() -> dict[str, list[str]]:
+    """Слова, добавленные GPT: {направление: [корни слов]}.
+
+    Читается на КАЖДУЮ новость при разборе дайджеста — кэшируем по пути+mtime,
+    иначе сотни чтений файла на один запрос (слабое место, найдено 28.12)."""
+    global _kw_cache
+    try:
+        mt = _GPT_KW_PATH.stat().st_mtime
+    except OSError:
+        return {}
+    if _kw_cache is not None and _kw_cache[0] == str(_GPT_KW_PATH) and _kw_cache[1] == mt:
+        return _kw_cache[2]
+    try:
+        data = json.loads(_GPT_KW_PATH.read_text(encoding="utf-8"))
+        data = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+    _kw_cache = (str(_GPT_KW_PATH), mt, data)
+    return data
+
+
+def add_gpt_keywords(direction: str, words: list[str]) -> list[str]:
+    """Добавить слова GPT к направлению (без дублей), вернуть итоговый набор."""
+    global _kw_cache
+    d = normalize_direction(direction)
+    data = dict(load_gpt_keywords())
+    cur = list(data.get(d, []))
+    for w in words:
+        w = str(w).strip().lower()
+        if 3 <= len(w) <= 40 and w not in cur:
+            cur.append(w)
+    data[d] = cur[:100]
+    try:
+        _GPT_KW_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _GPT_KW_PATH.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        _kw_cache = None  # сбросить кэш: mtime может не измениться в ту же секунду
+    except OSError:
+        pass  # сохранение не роняет разбор ответа
+    return cur
+
+
+def extract_gpt_keywords(answer: str) -> list[str]:
+    """Вытащить «КЛЮЧЕВЫЕ СЛОВА: слово1, слово2…» из ответа GPT."""
+    m = re.search(r"ключев\w*\s+слов\w*[:\s]+([^\n]+)", (answer or ""), re.IGNORECASE)
+    if not m:
+        return []
+    raw = m.group(1)
+    return [w.strip(" .-–—•") for w in re.split(r"[,;]", raw)
+            if 3 <= len(w.strip(" .-–—•")) <= 40][:8]
+
+
+def news_gpt_prompt(digest: dict, question: str = "") -> str:
+    """ПОЛНОЦЕННЫЙ промпт (форма запроса) для платного GPT: направление,
+    механика влияния, тональность, список заголовков + вопрос владельца.
+    Ответ в жёстком формате — «КЛЮЧЕВЫЕ СЛОВА» мы потом вольём в поиск."""
+    lines = [
+        "Ты — финансовый аналитик частного инвестора на Московской бирже.",
+        f"Направление: {digest.get('direction', 'Макроэкономика')}. "
+        f"Новостей за {digest.get('hours', 24)} ч: {digest.get('count', 0)}. "
+        f"Средний тон заголовков: {int(digest.get('tone') or 0):+d} "
+        "(−2 очень негативный … +2 очень позитивный).",
+    ]
+    if digest.get("impact"):
+        lines.append(f"Механика влияния на актив: {digest['impact']}")
+    if question:
+        lines.append(f"Вопрос владельца: {question}")
+    lines.append("Новости:")
+    for it in (digest.get("items") or [])[:25]:
+        try:
+            local = datetime.fromisoformat(it["ts"]).astimezone(timezone(timedelta(hours=3)))
+            stamp = f"{local:%d.%m %H:%M}"
+        except (ValueError, TypeError, KeyError):
+            stamp = ""
+        lines.append(f"[{stamp} {it.get('source', '')}] {it.get('title', '')}")
+    lines.append(
+        "Ответь СТРОГО в формате (три блока, каждый с новой строки):\n"
+        "ВЫВОД: 2-4 предложения — что происходит и как это влияет на направление.\n"
+        "ЧТО ДЕЛАТЬ: рекомендация владельцу (держать / покупать / продавать / ждать) "
+        "с обоснованием в 1-2 предложениях.\n"
+        "КЛЮЧЕВЫЕ СЛОВА: 3-8 слов или корней слов через запятую, которых НЕ хватает "
+        "в поиске новостей по этому направлению (расширим фильтр: например "
+        "«санкц, девальвац, opec»)."
+    )
     return "\n".join(lines)

@@ -46,9 +46,11 @@ from .instruments import get_universe, liquidity_order
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
                          extract_json)
-from .news import (digest_for_ticker, direction_digest, direction_summary_prompt,
+from .news import (add_gpt_keywords, digest_for_ticker, direction_digest,
+                   direction_summary_prompt, extract_gpt_keywords,
                    DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
-                   hot_words_for, hot_words_text, match_ticker_detail, news_tone,
+                   hot_words_for, hot_words_text, load_gpt_keywords,
+                   match_ticker_detail, news_gpt_prompt, news_tone,
                    normalize_direction, TICKER_KEYWORDS, WEIGHT_COMPANY)
 from .prompt_builder import build_user_prompt, load_system_prompt
 from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
@@ -428,11 +430,22 @@ def test_tinkoff() -> dict:
         return {"ok": False, "error": str(exc)}
 
 
+def _portfolio_with_retry() -> dict:
+    """Портфель с одним ретраем. Слабое место (волна 21): разовые сетевые
+    сбои T-Invest давали 502 у /api/portfolio и unrealized_pnl=None в итогах
+    сделок при живом счёте — мгновенный повтор проходит."""
+    try:
+        return _client().get_portfolio()
+    except TinkoffError:
+        _time.sleep(1.0)
+        return _client().get_portfolio()
+
+
 @app.get("/api/portfolio")
 def portfolio() -> dict:
     """Счёт T-Invest: позиции + свободные деньги (DEMO — синтетика)."""
     try:
-        return _client().get_portfolio()
+        return _portfolio_with_retry()
     except TinkoffError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -1360,6 +1373,12 @@ def agent_history(limit: int = 20) -> dict:
     return {"items": agent.history(limit=limit)}
 
 
+@app.get("/api/agent/activity")
+def agent_activity(limit: int = 50) -> dict:
+    """Лента «что агент делает прямо сейчас»: прогоны, ожидание, сделки."""
+    return {"items": agent.activity(limit=limit)}
+
+
 @app.post("/api/agent/history-clear")
 def agent_history_clear() -> dict:
     """Очистить журнал действий агента (сделки в базе остаются)."""
@@ -1499,7 +1518,7 @@ def agent_trades(limit: int = 100) -> dict:
     summary["net_pnl"] = round(float(summary.get("realized_pnl") or 0.0)
                                - float(summary.get("commissions") or 0.0), 2)
     try:
-        pf = _client().get_portfolio()
+        pf = _portfolio_with_retry()
         summary["unrealized_pnl"] = round(
             sum(float(p.get("unrealized_pnl_rub") or 0.0)
                 for p in pf.get("positions", [])), 2)
@@ -2080,6 +2099,53 @@ def news_direction_summary(name: str, hours: int = 24) -> dict:
         raise HTTPException(502, str(exc))
     return {"summary": summary, "count": digest.get('count',''), "tone": digest.get('tone',''),
             "direction": digest.get("direction", name)}
+
+
+class NewsGptIn(BaseModel):
+    direction: str = ""
+    question: str = ""
+
+
+@app.post("/api/news/gpt-analyze")
+def news_gpt_analyze(body: NewsGptIn) -> dict:
+    """Полноценный промпт (форма запроса) в платный GPT: новости направления +
+    вопрос владельца. Ответ сохраняется в журнал advisor_qa (GPT учит модель),
+    подсвеченные им ключевые слова автоматически вливаются в поиск новостей."""
+    if not (gpt_advisor.available() and gpt_advisor.status().get("logged_in")):
+        raise HTTPException(
+            400, "GPT не подключён — открой вкладку «🧠 GPT» и нажми «Подключить GPT»")
+    name = body.direction.strip() or "econ"
+    digest = (econ_digest() if normalize_direction(name) == "econ"
+              else direction_digest(name))
+    if not digest.get("items"):
+        return {"answer": "Свежих новостей по направлению нет — анализировать нечего. "
+                          "Выбери другое направление или зайди позже.",
+                "count": 0, "tone": 0, "direction": name,
+                "keywords_added": [], "keywords_all": []}
+    user = news_gpt_prompt(digest, body.question.strip())
+    try:
+        answer = gpt_advisor.ask(user, timeout=300)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"GPT не ответил: {exc}")
+    # ответ → в обучающий журнал (локальная модель читает прошлые мнения GPT)
+    conn = create_connection(str(config.DB_PATH))
+    if conn is not None:
+        try:
+            gpt_advisor.save_qa(conn, name.upper(), user, answer, None, None)
+        finally:
+            conn.close()
+    # самонастройка поиска: «КЛЮЧЕВЫЕ СЛОВА» из ответа → в фильтр новостей
+    kws = extract_gpt_keywords(answer)
+    merged = add_gpt_keywords(name, kws) if kws else []
+    return {"answer": answer, "count": digest.get("count", 0),
+            "tone": digest.get("tone", 0), "direction": digest.get("direction", name),
+            "keywords_added": kws, "keywords_all": merged}
+
+
+@app.get("/api/news/gpt-keywords")
+def news_gpt_keywords() -> dict:
+    """Накопленные ключевые слова от GPT: что уже добавлено в поиск по направлениям."""
+    return {"keywords": load_gpt_keywords()}
 
 
 @app.post("/api/news/econ/summary")
