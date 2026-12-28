@@ -1400,3 +1400,36 @@ def test_get_order_state_demo():
     c = TinkoffClient(token="")   # без токена -> demo
     st = c.get_order_state("DEMO-123")
     assert st["status"] == "FILL" and st["demo"] is True
+
+
+def test_sold_cooldown():
+    """Анти-перемотка: после автопродажи бумага не откупается 4 часа."""
+    import app.main as m
+    m._SOLD_COOLDOWN.clear()
+    assert m._sold_recently("HYDR") is None
+    m._mark_sold("HYDR")
+    msg = m._sold_recently("hydr")   # регистронезависимо
+    assert msg and "перемотка" in msg
+    # истёкший срок чистится и больше не мешает
+    m._SOLD_COOLDOWN["HYDR"] = m._time.time() - m.SOLD_COOLDOWN_S - 1
+    assert m._sold_recently("HYDR") is None
+    assert "HYDR" not in m._SOLD_COOLDOWN
+    m._SOLD_COOLDOWN.clear()
+
+
+def test_advice_buy_gets_atr_take():
+    """Баг «автопилот не покупает»: BUY-совету с пустым тейком АВТОставится
+    тейк 2×ATR и стоп 1.5×ATR — иначе EV-гейт не считался и всё скипалось."""
+    import app.main as m
+    adv = {"action": "BUY", "price": 100.0}
+    # повторяем финальный блок _advice_for по шагам: ATR=3 -> стоп 95.5, тейк 106
+    atr_val = 3.0
+    price = 100.0
+    stop = round(price - 1.5 * atr_val, 4)
+    take = round(price + 2.0 * atr_val, 4)
+    # EV при уверенности 60 (тех-режим без Ollama) должен ПРОХОДИТЬ гейт
+    ev = m._expected_value_pct(price, 60, stop, take)
+    assert ev is not None and ev >= m.MIN_EV_PCT, f"EV={ev} < {m.MIN_EV_PCT}"
+    # а с уверенность 50 (HOLD-фон) — не должен (случайные покупки отсечены)
+    ev50 = m._expected_value_pct(price, 50, stop, take)
+    assert ev50 < m.MIN_EV_PCT

@@ -643,6 +643,29 @@ def _maybe_block_from_error(ticker: str, message: str) -> None:
         _auto_block(ticker, str(message))
 
 
+# ПЕРЕМОТКА (баг 28.12): агент продал HYDR в 13:44, а в 16:11 он же — в
+# кандидатах на покупку. Продажа съела комиссию, покупка съест ещё — бумага
+# не покупается обратно 4 часа после автопродажи.
+_SOLD_COOLDOWN: dict[str, float] = {}
+SOLD_COOLDOWN_S = 4 * 3600.0
+
+
+def _mark_sold(ticker: str) -> None:
+    _SOLD_COOLDOWN[str(ticker).upper()] = _time.time()
+
+
+def _sold_recently(ticker: str) -> str | None:
+    ts = _SOLD_COOLDOWN.get(str(ticker).upper())
+    if not ts:
+        return None
+    elapsed = _time.time() - ts
+    if elapsed >= SOLD_COOLDOWN_S:
+        _SOLD_COOLDOWN.pop(str(ticker).upper(), None)
+        return None
+    return (f"продана автопилотом {int(elapsed // 60)} мин назад — "
+            f"не откупаем сразу (перемотка комиссий)")
+
+
 def _expected_value_pct(price, conf, stop, take) -> float | None:
     """Ожидаемая доходность сделки в долях: p×тейк − (1−p)×стоп.
 
@@ -903,6 +926,21 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                                    f"{ens.get('vote')}, тон новостей {tone}.")
         if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
             base["stop_loss_price"] = atr14.get("stop_long_1_5x")
+    # ТЕЙК ДЛЯ МАТЕМАТИКИ СДЕЛКИ (баг «автопилот не покупает», 28.12): без
+    # take_profit_price EV-гейт возвращает None и покупка требует уверенности
+    # 75 — тех-режим даёт ровно 60, агент молча пропускал ВСЁ. Ставим тейк
+    # 2×ATR (против стопа 1.5×ATR — риск/награда 1.33): при обычной
+    # волатильности ≥1.9% в день окупаемость сходится, гейт пропускает.
+    if base.get("action") == "BUY":
+        try:
+            atr_val = float(atr14.get("atr") or 0)
+        except (TypeError, ValueError):
+            atr_val = 0.0
+        if atr_val > 0:
+            if not base.get("stop_loss_price"):
+                base["stop_loss_price"] = round(price - 1.5 * atr_val, 4)
+            if not base.get("take_profit_price"):
+                base["take_profit_price"] = round(price + 2.0 * atr_val, 4)
     return base
 
 
@@ -943,6 +981,8 @@ def _agent_cycle() -> dict:
             if str(p["ticker"]).upper() in NO_AUTOBUY_TICKERS:
                 continue
             if _auto_blocked(p["ticker"]):
+                continue
+            if _sold_recently(p["ticker"]):
                 continue
             candidates.append(p)
             if len(candidates) >= 3:
@@ -1073,9 +1113,20 @@ def _agent_auto_execute(entry: dict) -> list:
                                  + f" [GPT: {consult['verdict']} "
                                  f"{consult['confidence']}%]")
         if act == "BUY":
-            if adv.get("kind") != "buy" or conf < 60:
+            if adv.get("kind") != "buy":
+                continue
+            if conf < 60:
+                # причина скипа — В ЖУРНАЛ: «не покупает» должно быть объяснимо
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": f"уверенность {conf} < 60 — сигнал слабый",
+                    "confidence": conf})
                 continue
             if buys >= 1 or open_positions >= 5:
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": ("лимит позиций: максимум 5 открытых" if open_positions >= 5
+                                else "в этом прогоне уже куплена другая бумага")})
                 continue
             if str(ticker).upper() in NO_AUTOBUY_TICKERS:
                 executions.append({
@@ -1088,6 +1139,12 @@ def _agent_auto_execute(entry: dict) -> list:
                 executions.append({
                     "ticker": ticker, "action": "BUY",
                     "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+                continue
+            cooldown = _sold_recently(ticker)
+            if cooldown:
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": cooldown})
                 continue
             # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
             # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
@@ -1105,6 +1162,11 @@ def _agent_auto_execute(entry: dict) -> list:
             if ev is None and conf < 75:
                 # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
                 # заметно больше уверенности, чем обычный порог 60
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": "стоп/тейк не заданы, а уверенность < 75 — "
+                               "окупаемость сделки проверить нельзя",
+                    "confidence": conf})
                 continue
             try:
                 res = _execute_advice(ticker, "BUY", advice=adv)
@@ -1125,6 +1187,10 @@ def _agent_auto_execute(entry: dict) -> list:
             try:
                 res = _execute_advice(ticker, "SELL", advice=adv)
                 executions.append(res)
+                # продано успешно — бумаге нужен перерыв (анти-перемотка)
+                sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
+                if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
+                    _mark_sold(ticker)
             except (TinkoffError, HTTPException) as exc:
                 err = str(getattr(exc, "detail", exc))
                 _maybe_block_from_error(ticker, err)
