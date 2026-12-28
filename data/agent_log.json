@@ -1,5 +1,150 @@
 [
  {
+  "ts": "2026-12-28 16:11",
+  "trigger": "manual",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0548,
+    "micro_trend": "за 365 мин: -1.86%, последний час: +0.21%",
+    "hot_words": [
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Технический стоп для лонга выше текущей цены, микро-тренд в положительном направлении.",
+    "stop_loss_price": 0.0548,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.48,
+    "score": 61.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4556,
+    "micro_trend": "за 365 мин: -2.63%, последний час: +0.00%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя цена немного отставает от микро-трендов. Технический стоп для лонга находится ниже текущей цены.",
+    "stop_loss_price": 0.4556,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "VTBR",
+    "kind": "buy",
+    "price": 52.52,
+    "score": 54.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 50.8005,
+    "micro_trend": "за 365 мин: -2.88%, последний час: -0.17%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате и нейтральный тон рынка поддерживают позитивный тренд. Микро-тренд в минус, но не критичен.",
+    "stop_loss_price": 50.8005,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 272.33,
+    "score": 51.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 6.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -4.47
+    },
+    "atr_stop_recommended": 266.7746,
+    "micro_trend": "за 365 мин: -1.63%, последний час: -0.10%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 60,
+    "reason": "Технический тренд вниз, небольшой отыгрыш цены и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1013.18,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -4.47
+   }
+  ]
+ },
+ {
   "ts": "2026-12-28 13:44",
   "trigger": "auto",
   "advice": [
@@ -6453,65 +6598,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.72
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:52",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 9.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 135 мин: +0.74%, последний час: +0.78%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.15
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.01%, последний час: +0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 9.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.15
    }
   ],
   "executions": []
