@@ -527,7 +527,9 @@ export default function Dashboard() {
     items: TradeRow[];
     summary: { trades: number; buys: number; sells: number; commissions: number;
                realized_pnl: number; unrealized_pnl: number | null;
-               open_positions: number | null };
+               open_positions: number | null;
+               net_pnl?: number | null; total_result?: number | null;
+               portfolio_value?: number | null; available_cash?: number | null };
   }
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [trLoading, setTrLoading] = useState(false);
@@ -970,6 +972,22 @@ export default function Dashboard() {
               )}
             </div>
             <div className="stat-tile"
+                 title={`Честный итог автоторговли ЧИСТЫМИ: реализованный PnL закрытых сделок МИНУС комиссии (0.3% с оборота). Без вычета комиссии цифра обманчиво красива.${trades && trades.summary.trades > 0 ? `\n\nПлавающий PnL открытых позиций: ${money(trades.summary.unrealized_pnl, true)}.\nВесь итог по счёту (реализовано чистыми + плавающий): ${money(trades.summary.total_result, true)}.` : ''}`}>
+              {trades && trades.summary.trades > 0 ? (
+                <>
+                  <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                    {money(trades.summary.net_pnl, true)}
+                  </div>
+                  <div className="stat-label">Итог сделок · чистыми (− комиссия)</div>
+                </>
+              ) : (
+                <>
+                  <div className="stat-value muted">—</div>
+                  <div className="stat-label">Итог сделок · чистыми (− комиссия)</div>
+                </>
+              )}
+            </div>
+            <div className="stat-tile"
                  title="Сколько бумаг открыто на счёте. Клик по карточке ниже — график и анализ">
               <div className="stat-value">{portfolio.positions.length}</div>
               <div className="stat-label">позиций открыто{portfolio.demo ? ' · DEMO' : ''}</div>
@@ -1287,6 +1305,10 @@ export default function Dashboard() {
             <span className="muted">куплено {trades.summary.buys} · продано {trades.summary.sells}</span>
             <span className={`badge ${(trades.summary.realized_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
               реализовано: {money(trades.summary.realized_pnl, true)}
+            </span>
+            <span className={`badge ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}
+                  title="Честный итог: реализованный PnL минус все комиссии журнала">
+              чистыми: {money(trades.summary.net_pnl, true)}
             </span>
             <span className={`badge ${(trades.summary.unrealized_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
               в позициях: {money(trades.summary.unrealized_pnl, true)}
@@ -2062,6 +2084,12 @@ export default function Dashboard() {
             <span>Задайте интервал (мин) и нажмите <b>«Включить таймер»</b> — агент сам прогоняет
               счёт и рынок и пишет советы в журнал. <b>«Автоторговля»</b> — уже исполняет советы
               сама (макс. 1 покупка за прогон, ≤3 сделок в день, стоп-лосс ставится автоматически).
+              <br/><b>Защита от комиссионного черна</b>: агент НЕ покупает кассовые фонды и валюты
+              (LQDT, TMON, CNYRUB_TOM… — комиссия 0,6% туда-обратно съест весь смысл); сделка с
+              ожидаемой доходностью ниже ~1,1% (комиссия + спред) не открывается; бумага, которую
+              брокер не даёт торговать (30052), уходит в чёрный список на 7 дней, а не дёргается
+              каждый прогон. Итог автоторговли считайте по плитке <b>«Итог сделок · чистыми»</b> —
+              там PnL минус комиссии.
               <br/><b>Симбиоз с платным GPT</b>: если GPT подключён (Настройки), перед КАЖДОЙ
               сделкой автопилот задаёт ему полный вопрос (цена, динамика, позиция, новости).
               GPT против сделки — сделка отменяется; GPT за — уверенность пересчитывается
@@ -2071,9 +2099,9 @@ export default function Dashboard() {
               «Настройки» (блок «Токен T-Invest», галочка ALLOW_REAL_ORDERS) — иначе заявки будут
               блокироваться предохранителем (в журнале это ⚠).</span>
             <span className="k">💸 Сделки</span>
-            <span>Полный расчёт: что куплено/продано, объём, комиссия 0,3%, реализованный PnL
-              и результат в позициях. Кнопка «Попросить модель разобрать журнал» — модель
-              подскажет, как поправить торговлю.</span>
+            <span>Полный расчёт: что куплено/продано, объём, комиссия 0,3%, реализованный PnL,
+              итог <b>чистыми (минус комиссия)</b> и результат в позициях. Кнопка «Попросить
+              модель разобрать журнал» — модель подскажет, как поправить торговлю.</span>
             <span className="k">🔬 Аналитика</span>
             <span>Ватчлист с техскорингом 0..100 (≥65 сильна, ≤35 слаба) и «История за 3 года»
               (кнопка 📅 на главной): сезонность, выбросы, коридор. Это картина прошлого, не прогноз.</span>

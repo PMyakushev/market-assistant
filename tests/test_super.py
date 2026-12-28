@@ -1282,3 +1282,82 @@ def test_execute_manual_lots(monkeypatch):
     r3 = client.post("/api/agent/execute",
                      json={"ticker": "SBER", "action": "BUY", "lots": 40})
     assert r3.status_code == 400 and "максимум 35" in r3.json()["detail"]
+
+
+# ---------------- волна 12: защита автоторговли от комиссионного черна (28.12) ----------------
+
+def test_collect_history_slides_window():
+    """Окно истории РАСТЁТ ступенями (400 -> 800), а не дублирует хвост.
+
+    Урок 28.12: fetcher всегда отдаёт последние days дней от «сейчас» — старый
+    код вызывал его с одним и тем же окном и терял старые свечи (331 вместо 730).
+    """
+    from datetime import datetime, timedelta, timezone
+    from app.depth import collect_history
+    calls = []
+
+    def fetcher(ticker, days):
+        calls.append(days)
+        end = datetime(2026, 12, 28, tzinfo=timezone.utc)
+        return [{"ts": (end - timedelta(days=days - 1 - j)).strftime("%Y-%m-%dT00:00:00Z"),
+                 "close": float(j)} for j in range(days)], "FAKE"
+
+    candles, src = collect_history(fetcher, "SBER", days=800, chunk_days=400)
+    assert src == "FAKE"
+    assert calls == [400, 800]           # окно выросло, а не повторилось
+    assert len(candles) >= 800           # весь диапазон, без потерь хвоста
+    ts_list = [c["ts"] for c in candles]
+    assert len(ts_list) == len(set(ts_list))
+
+
+def test_expected_value_pct():
+    """Математика сделки: p*тейк − (1−p)*стоп; без стоп/тейка — None."""
+    from app.main import _expected_value_pct
+    # цена 100, стоп 98, тейк 104, уверенность 60%: 0.6*0.04 − 0.4*0.02 = 0.016
+    assert _expected_value_pct(100, 60, 98, 104) == pytest.approx(0.016, abs=1e-9)
+    assert _expected_value_pct(100, 60, None, None) is None
+    assert _expected_value_pct(100, 60, 0, 104) is None
+    # стоп выше цены / тейк ниже цены — геометрии нет
+    assert _expected_value_pct(100, 60, 101, 104) is None
+    assert _expected_value_pct(100, 60, 98, 99) is None
+    # низкая уверенность может сделать EV отрицательной
+    assert _expected_value_pct(100, 20, 98, 104) < 0
+
+
+def test_auto_block_roundtrip():
+    """Чёрный список: пишется, читается (регистронезависимо), чистится по TTL."""
+    import app.main as m
+    m._AUTO_BLOCK.clear()
+    assert m._auto_blocked("TGLD") is None
+    m._auto_block("TGLD", "30052: forbidden")
+    assert m._auto_blocked("tgld") == "30052: forbidden"
+    # просроченная запись исчезает
+    m._AUTO_BLOCK["OLD"] = (m._time.time() - 1, "старое")
+    assert m._auto_blocked("OLD") is None
+    assert "OLD" not in m._AUTO_BLOCK
+    m._AUTO_BLOCK.clear()
+
+
+def test_maybe_block_from_error_patterns():
+    """30052/forbidden/закрытый рынок блокируют, «не хватает денег» — нет."""
+    import app.main as m
+    m._AUTO_BLOCK.clear()
+    m._maybe_block_from_error("TGLD", "TinkoffError 30052: Instrument forbidden for trading by API")
+    assert m._auto_blocked("TGLD") is not None
+    m._maybe_block_from_error("LQDT", "Рынок по LQDT сейчас закрыт — заявка не отправлена")
+    assert m._auto_blocked("LQDT") is not None
+    m._maybe_block_from_error("SBER", "Не хватает денег даже на 1 лот SBER")
+    assert m._auto_blocked("SBER") is None
+    m._maybe_block_from_error("GAZP", "HTTP 500")
+    assert m._auto_blocked("GAZP") is None
+    m._AUTO_BLOCK.clear()
+
+
+def test_no_autobuy_set_contents():
+    """Кассовые фонды и валюты не должны попадать в автопокупки."""
+    from app.main import NO_AUTOBUY_TICKERS
+    for t in ("LQDT", "TMON", "CNYRUB_TOM", "GLDRUB_TOM"):
+        assert t in NO_AUTOBUY_TICKERS
+    # акции из кандидатов остаются торгуемыми
+    assert "SBER" not in NO_AUTOBUY_TICKERS
+    assert "HYDR" not in NO_AUTOBUY_TICKERS

@@ -1,27 +1,50 @@
 // Fetch-клиент API market-assistant. Все запросы идут через прокси Vite (/api -> :8920).
+// У каждого запроса есть таймаут (AbortController): зависший бэкенд не должен
+// крутить спиннер вечно — пользователь получает понятную ошибку через 3 минуты
+// (для тяжёлых /api/depth и вопросов GPT — 5 минут).
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const resp = await fetch(path, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  if (!resp.ok) {
-    let detail = `HTTP ${resp.status}`;
-    try {
-      const body = await resp.json();
-      if (body && body.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
-    } catch {
-      /* тело не JSON — оставляем статус */
+const DEFAULT_TIMEOUT_MS = 180_000;
+const SLOW_TIMEOUT_MS = 300_000;
+
+async function request<T>(path: string, options?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const resp = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
+      ...options,
+    });
+    if (!resp.ok) {
+      let detail = `HTTP ${resp.status}`;
+      try {
+        const body = await resp.json();
+        if (body && body.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
+      } catch {
+        /* тело не JSON — оставляем статус */
+      }
+      throw new Error(detail);
     }
-    throw new Error(detail);
+    return resp.json() as Promise<T>;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError')
+      throw new Error(`Сервер не ответил за ${Math.round(timeoutMs / 1000)} с — запрос прерван. Проверь, запущен ли бэкенд.`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return resp.json() as Promise<T>;
+}
+
+// Тяжёлые запросы (глубина истории, вопрос GPT через браузер) — дольше ждём.
+export function isSlowPath(path: string): boolean {
+  return path.startsWith('/api/depth') || path.includes('/api/advisor/ask');
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string) => request<T>(path, undefined, isSlowPath(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
   post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
+    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined },
+               isSlowPath(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
 };
 
 // ---------- Типы данных API ----------

@@ -597,6 +597,65 @@ CANDIDATE_UNIVERSE = (
     "MGNT,MOEX,PHOR,ALRS,CHMF,SNGS,SIBN,PLZL,IRAO,HYDR,FEES,TRNFP,SMLT,BSPB,VTBR,CNYRUB_TOM,GLDRUB_TOM,TMON,LQDT,TGLD"
 )
 
+# Кассовые и валютные бумаги: АВТОТОРГОВЛЯ их не покупает. Это «парковка денег»
+# и валютные пары: доходность ниже комиссии, и каждая покупка/продажа = 0.6%
+# комиссии за нулевой смысл (churn в минус — урок 28.12: LQDT покупался агентом).
+# В подборке для человека они остаются — там решение осознанное.
+NO_AUTOBUY_TICKERS = {
+    "LQDT", "TMON", "SBMM", "LQOB", "LQOS", "LQIL", "TGLTR",     # фонды денежного рынка
+    "CNYRUB_TOM", "GLDRUB_TOM", "USD000UTSTOM", "EUR_RUB", "JPYRUB_TOM",  # валюты
+}
+
+# Динамический чёрный список автоторговли: бумага, которую брокер не даёт
+# торговать по API (30052 «Instrument forbidden», рынок закрыт и т.п.),
+# НЕ спрашивается повторно — 7 дней. Урок 28.12: TGLD (30052) агент
+# переспрашивал в каждом прогоне.
+_AUTO_BLOCK: dict[str, tuple[float, str]] = {}   # ticker -> (until_epoch, reason)
+AUTO_BLOCK_TTL = 7 * 24 * 3600.0
+
+# Математический фильтр сделки: ожидаемая доходность должна превышать
+# круглые издержки (комиссия туда-обратно 0.6% + спред/проскальзывание 0.5%).
+MIN_EV_PCT = 0.011
+
+
+def _auto_block(ticker: str, reason: str) -> None:
+    _AUTO_BLOCK[str(ticker).upper()] = (_time.time() + AUTO_BLOCK_TTL, str(reason)[:160])
+
+
+def _auto_blocked(ticker: str) -> str | None:
+    hit = _AUTO_BLOCK.get(str(ticker).upper())
+    if not hit:
+        return None
+    until, reason = hit
+    if _time.time() > until:
+        _AUTO_BLOCK.pop(str(ticker).upper(), None)
+        return None
+    return reason
+
+
+def _maybe_block_from_error(ticker: str, message: str) -> None:
+    """Ошибка исполнения похожа на «брокер не даст торговать» — в чёрный список."""
+    low = str(message).lower()
+    if ("30052" in low or "forbidden" in low or "not available" in low
+            or "не торгуе" in low or ("рынок" in low and "закрыт" in low)):
+        _auto_block(ticker, str(message))
+
+
+def _expected_value_pct(price, conf, stop, take) -> float | None:
+    """Ожидаемая доходность сделки в долях: p×тейк − (1−p)×стоп.
+
+    None — стоп/тейк не заданы (математику проверить нельзя)."""
+    try:
+        price = float(price)
+        stop = float(stop)
+        take = float(take)
+    except (TypeError, ValueError):
+        return None
+    if price <= 0 or not (0 < stop < price) or not (take > price):
+        return None
+    p = min(0.95, max(0.05, (conf or 0) / 100.0))
+    return p * (take / price - 1.0) - (1.0 - p) * (1.0 - stop / price)
+
 _TONE_BONUS = {2: 6, 1: 3, 0: 0, -1: -4, -2: -8}   # сдвиг ранга от новостей
 
 
@@ -872,8 +931,20 @@ def _agent_cycle() -> dict:
         rec = _build_recommendation(cash, days=90)
         # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
         # каждый прогон пытался докупить бумагу, которая уже в портфеле
-        # (30042 «Not enough assets» — деньги-то на неё уже потрачены)
-        candidates = [p for p in rec["picks"] if p["ticker"] not in owned][:3]
+        # (30042 «Not enough assets» — деньги-то на неё уже потрачены).
+        # Ещё не спрашиваем: кассовые/валютные бумаги (комиссия ради нуля)
+        # и бумаги из чёрного списка (брокер их не даёт торговать по API).
+        candidates = []
+        for p in rec["picks"]:
+            if p["ticker"] in owned:
+                continue
+            if str(p["ticker"]).upper() in NO_AUTOBUY_TICKERS:
+                continue
+            if _auto_blocked(p["ticker"]):
+                continue
+            candidates.append(p)
+            if len(candidates) >= 3:
+                break
         for p in candidates:   # топ-3 кандидата на покупку
             try:
                 entry["advice"].append(
@@ -958,11 +1029,14 @@ def _agent_auto_execute(entry: dict) -> list:
 
     Предохранители: BUY только action=BUY и confidence>=60, максимум 1 новая
     покупка за прогон, не больше 5 позиций агента; SELL — любые уверенные.
+    ЗАЩИТА ОТ КОМИССИОННОГО ЧЕРНА: кассовые/валютные бумаги не покупаются,
+    бумага с ошибкой брокера (30052 и т.п.) уходит в чёрный список на 7 дней,
+    а сделка с ожидаемой доходностью ниже круглых издержек (~1.1%) не
+    открывается вовсе. SELL блокируется только по тому же чёрному списку.
     СИМБИОЗ: перед каждой сделкой автопилот спрашивает платный GPT (если тот
     подключён): GPT против сделки — сделка отменяется; GPT за — уверенность
     пересчитывается с весом 0.6 GPT / 0.4 локальная модель. Ответ GPT оседает
     в обучалке (advisor_qa → прошлые вердикты в промптах локальной модели).
-    Ошибки исполнения (например, запрет прод-ордеров) попадают в журнал.
     """
     executions: list = []
     buys = 0
@@ -1001,21 +1075,58 @@ def _agent_auto_execute(entry: dict) -> list:
                 continue
             if buys >= 1 or open_positions >= 5:
                 continue
+            if str(ticker).upper() in NO_AUTOBUY_TICKERS:
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": "кассовая/валютная бумага — автоторговля не покупает "
+                               "(комиссия туда-обратно съест весь смысл)"})
+                continue
+            block_reason = _auto_blocked(ticker)
+            if block_reason:
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+                continue
+            # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
+            # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
+            # агент покупал «уверенно» с малым потенциалом — минус за счёт комиссий.
+            ev = _expected_value_pct(adv.get("price"), conf,
+                                     adv.get("stop_loss_price"),
+                                     adv.get("take_profit_price"))
+            if ev is not None and ev < MIN_EV_PCT:
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": f"математика не сходится: ожидаемая доходность "
+                               f"{round(ev * 100, 2)}% ниже издержек ~{round(MIN_EV_PCT * 100, 1)}% "
+                               f"(стоп/тейк по совету)", "confidence": conf})
+                continue
+            if ev is None and conf < 75:
+                # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
+                # заметно больше уверенности, чем обычный порог 60
+                continue
             try:
                 res = _execute_advice(ticker, "BUY", advice=adv)
                 executions.append(res)
                 buys += 1
                 open_positions += 1
             except (TinkoffError, HTTPException) as exc:
-                executions.append({"ticker": ticker, "action": "BUY",
-                                   "error": str(getattr(exc, "detail", exc))})
+                err = str(getattr(exc, "detail", exc))
+                _maybe_block_from_error(ticker, err)
+                executions.append({"ticker": ticker, "action": "BUY", "error": err})
         elif act == "SELL" and adv.get("kind") == "have" and conf >= 50:
+            block_reason = _auto_blocked(ticker)
+            if block_reason:
+                executions.append({
+                    "ticker": ticker, "action": "SELL",
+                    "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+                continue
             try:
                 res = _execute_advice(ticker, "SELL", advice=adv)
                 executions.append(res)
             except (TinkoffError, HTTPException) as exc:
-                executions.append({"ticker": ticker, "action": "SELL",
-                                   "error": str(getattr(exc, "detail", exc))})
+                err = str(getattr(exc, "detail", exc))
+                _maybe_block_from_error(ticker, err)
+                executions.append({"ticker": ticker, "action": "SELL", "error": err})
     return executions
 
 
@@ -1143,7 +1254,9 @@ def agent_trades(limit: int = 100) -> dict:
 
     realized_pnl — сумма PnL закрытых продаж (против средней цены покупки);
     unrealized_pnl — текущий PnL открытых позиций счёта; commissions — 0.3%
-    от оборота (оценка по тарифу).
+    от оборота (оценка по тарифу); net_pnl — честный итог автоторговли
+    (реализованный минус комиссии); total_result — весь счёт против затрат
+    (net_pnl + плавающий PnL позиций).
     """
     conn = create_connection(str(config.DB_PATH))
     try:
@@ -1151,15 +1264,28 @@ def agent_trades(limit: int = 100) -> dict:
         summary = agent_trades_summary(conn)
     finally:
         conn.close()
+    # Честный итог: реализованный PnL МИНУС комиссии. Урок 28.12: владелец
+    # видел «плюс» по сделкам, но счёт таял — комиссии не вычитались.
+    summary["net_pnl"] = round(float(summary.get("realized_pnl") or 0.0)
+                               - float(summary.get("commissions") or 0.0), 2)
     try:
         pf = _client().get_portfolio()
         summary["unrealized_pnl"] = round(
             sum(float(p.get("unrealized_pnl_rub") or 0.0)
                 for p in pf.get("positions", [])), 2)
         summary["open_positions"] = len(pf.get("positions", []))
+        summary["portfolio_value"] = pf.get("total_rub")
+        summary["available_cash"] = pf.get("available_cash_rub")
+        # Полный итог по счёту: всё, что есть, против нуля стартовых денег
+        # автоторговли; плюс/минус счёта в целом.
+        summary["total_result"] = round(
+            float(summary["unrealized_pnl"] or 0.0) + float(summary["net_pnl"]), 2)
     except Exception:  # noqa: BLE001
         summary["unrealized_pnl"] = None
         summary["open_positions"] = None
+        summary["portfolio_value"] = None
+        summary["available_cash"] = None
+        summary["total_result"] = None
     return {"items": items, "summary": summary}
 
 
@@ -1486,7 +1612,11 @@ def forecast(top: int = 5) -> dict:
 
 @app.get("/api/candles/{ticker}")
 def candles(ticker: str, days: int = 30) -> dict:
-    """Свечи + индикаторы (SMA10, EMA10, RSI14) по тикеру. Свечи сохраняются в БД."""
+    """Свечи + индикаторы (SMA10, EMA10, RSI14) по тикеру. Свечи сохраняются в БД.
+
+    days ограничен 1150: больше дневных свечей всё равно нет, а неограниченный
+    параметр превращает любую кривую ссылку в долгий запрос (зависание UI)."""
+    days = max(5, min(int(days), 1150))
     raw, source = _fetch_candles(ticker, days)
     try:
         _store_candles(ticker, raw, source)

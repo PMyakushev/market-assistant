@@ -9,21 +9,36 @@ import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 def fetch_moex_candles(ticker='SBER', interval=24, days=30):
-    """Скачивает свечи по тикеру за последние 30 дней и сохраняет их в SQLite базу данных."""
+    """Скачивает свечи по тикеру с MOEX ISS и сохраняет их в SQLite базу.
+
+    MOEX отдаёт максимум 500 свечей за запрос — идём пагинацией по start.
+    Таймаут обязателен: без него висящий MOEX-запрос намертво занимает
+    поток FastAPI (симптом «приложение зависло и вылетело»).
+    """
     url = f"https://iss.moex.com/iss/engines/stock/markets/shares/securities/{ticker}/candles.json"
-    params = {
+    base_params = {
         "interval": interval,
         "from": (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d"),
         "till": datetime.now().strftime("%Y-%m-%d")
     }
-    
-    response = requests.get(url, params=params, verify=False)
-    data = response.json()
-    
-    columns = data['candles']['columns']
-    candles_data = data['candles']['data']
-    
-    df = pd.DataFrame(candles_data, columns=columns)
+
+    rows: list = []
+    columns: list = []
+    start = 0
+    while True:
+        params = dict(base_params, start=start)
+        response = requests.get(url, params=params, verify=False, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+
+        columns = data['candles']['columns']
+        batch = data['candles']['data']
+        rows.extend(batch)
+        if len(batch) < 500:      # последняя страница
+            break
+        start += 500
+
+    df = pd.DataFrame(rows, columns=columns)
     
     database = "market_assistant.db"
     conn = create_connection(database)

@@ -24,16 +24,17 @@ def collect_history(fetcher: Callable[[str, int], tuple[list[dict], str]],
                     ticker: str, days: int = 1095,
                     chunk_days: int = 350) -> tuple[list[dict], str]:
     """Собирает историю за days дней кусками (T-Invest ограничивает диапазон
-    одного запроса). Куски сливаются по ts без дублей, старые -> новые.
-    fetcher(ticker, days) -> (candles, source) — обёртка над _fetch_candles.
+    одного запроса). fetcher(ticker, days) отдаёт ПОСЛЕДНИЕ days дней от
+    «сейчас», поэтому окно растёт ступенями 350 -> 700 -> 1050 -> days:
+    каждый следующий кусок привозит только НОВЫЕ (более старые) свечи,
+    слияние по ts без дублей, старые -> новые.
     """
     merged: dict[str, dict] = {}
     source = ""
-    now = datetime.now(timezone.utc)
     got_any = False
-    remaining = days
-    while remaining > 0:
-        d = min(chunk_days, remaining)
+    # ступени растущего окна: 350, 700, 1050, ... до days
+    steps = list(range(chunk_days, days, chunk_days)) + [days]
+    for d in steps:
         try:
             candles, source = fetcher(ticker, d)
         except Exception as exc:  # noqa: BLE001 — кусок может упасть, остальные живут
@@ -45,7 +46,9 @@ def collect_history(fetcher: Callable[[str, int], tuple[list[dict], str]],
         got_any = got_any or bool(candles)
         for c in candles:
             merged[str(c["ts"])] = c
-        remaining -= d
+        # если источник уже отдал всё, что у него есть — хватит
+        if len(merged) < d // 2:
+            break
     out = sorted(merged.values(), key=lambda c: c["ts"])
     return out, source
 
