@@ -529,6 +529,26 @@ export default function Dashboard() {
 
   useEffect(() => { loadModelPf(); }, [loadModelPf]);
 
+  // GPT-согласование подборки: топ-3 бумаги идут через тот же вопрос, что и
+  // у автопилота (тех-карта + новости + сезонность) — вердикт на каждую
+  interface MpGptItem { ticker: string; verdict?: string | null; confidence?: number | null;
+    answer?: string; error?: string; }
+  const [mpGpt, setMpGpt] = useState<Record<string, MpGptItem>>({});
+  const [mpGptBusy, setMpGptBusy] = useState(false);
+
+  const agreeGpt = async () => {
+    if (!modelPf || !modelPf.items.length) return;
+    setMpGptBusy(true);
+    try {
+      const r = await api.post<{ items: MpGptItem[] }>('/api/model-portfolio/gpt-check',
+        { tickers: modelPf.items.slice(0, 3).map((i) => i.ticker) });
+      const map: Record<string, MpGptItem> = {};
+      for (const it of (r.items || [])) map[it.ticker] = it;
+      setMpGpt(map);
+    } catch (e) { setError((e as Error).message); }
+    finally { setMpGptBusy(false); }
+  };
+
   // ===== Прогноз на 5 и 15 дней =====
   interface ForecastItem {
     ticker: string; rank?: number; price?: number; score?: number;
@@ -1873,6 +1893,11 @@ export default function Dashboard() {
           <div className="panel">
             <h2>📦 Портфель от модели
               <span className="muted"> — раскладка свободных денег по анализу рынка за 2 месяца</span>
+              <button className="secondary" style={{ float: 'right', padding: '2px 10px', marginLeft: 6 }}
+                      title="Согласовать топ-3 бумаги подборки с платным GPT: тот же вопрос, что и у автопилота (тех-карта + новости + сезонность). Занимает 1–3 минуты."
+                      onClick={agreeGpt} disabled={mpGptBusy || !modelPf?.items.length}>
+                {mpGptBusy ? '⏳ спрашиваю GPT…' : '🧠 Согласовать с GPT'}
+              </button>
               <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
                       title="Пересобрать модельную раскладку портфеля: куда распределить свободные деньги по текущему состоянию рынка и новостям"
                       onClick={loadModelPf} disabled={mpLoading}>{mpLoading ? '…' : '↻'}</button>
@@ -1894,7 +1919,17 @@ export default function Dashboard() {
                   <div key={it.ticker} className="bucket-line"
                        onClick={() => setTicker(it.ticker)}
                        style={{ cursor: 'pointer' }} title="Показать график и анализ">
-                    <span><b>{it.ticker}</b> <span className="muted">{it.weight_pct}%</span></span>
+                    <span><b>{it.ticker}</b> <span className="muted">{it.weight_pct}%</span>
+                      {mpGpt[it.ticker] && (
+                        <span className={`badge ${actionBadge(mpGpt[it.ticker].verdict ?? undefined)}`}
+                              style={{ marginLeft: 6, fontSize: 11 }}
+                              title={mpGpt[it.ticker].answer || mpGpt[it.ticker].error || undefined}>
+                          🧠 {mpGpt[it.ticker].error
+                                ? 'ошибка'
+                                : `${actionText(mpGpt[it.ticker].verdict ?? 'HOLD', 'buy')}${mpGpt[it.ticker].confidence != null ? ` ${mpGpt[it.ticker].confidence}%` : ''}`}
+                        </span>
+                      )}
+                    </span>
                     <span className="muted" style={{ fontSize: 12 }}>
                       {it.lots > 0
                         ? `${it.lots} лот · ${new Intl.NumberFormat('ru-RU').format(Math.round(it.lots * it.lot_cost))} ₽`

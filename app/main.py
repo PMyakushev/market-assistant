@@ -1805,6 +1805,71 @@ def model_portfolio(months: int = 2, top: int = 6) -> dict:
             "market_trend": rec.get("market_trend")}
 
 
+class PortfolioGptCheckIn(BaseModel):
+    tickers: list[str] = []
+
+
+@app.post("/api/model-portfolio/gpt-check")
+def model_portfolio_gpt_check(body: PortfolioGptCheckIn) -> dict:
+    """GPT-согласование подборки (просьба владельца 28.12: «подборку тоже
+    с GPT согласовываешь?»). Прогоняет ТОП-3 бумаги через тот же _gpt_consult,
+    что и автопилот: полный вопрос (тех-карта + новости + сезонность + прогноз)
+    → вердикт/уверенность GPT. Ответы оседают в advisor_qa — «учебник»
+    локальной модели пополняется.
+    """
+    if not config.GPT_ADVISOR_ENABLED:
+        raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
+    if not (gpt_advisor.available() and gpt_advisor.status().get("logged_in")):
+        raise HTTPException(400, "GPT не подключён — вкладка «🧠 GPT» → «Подключить GPT»")
+    tickers = [t.upper().strip() for t in body.tickers if t.strip()][:3]
+    if not tickers:
+        raise HTTPException(400, "Пустой список тикеров")
+    try:
+        regime = _market_regime(days=90).get("trend") or "не определён"
+    except Exception:  # noqa: BLE001 — режим не блокирует согласование
+        regime = "не определён"
+    items: list[dict] = []
+    for t in tickers:
+        # мини тех-карта для вопроса (как в advisor_ask, но компактно)
+        adv: dict = {"ticker": t, "kind": "buy", "confidence": 60}
+        try:
+            raw, _src = _fetch_candles(t, 30)
+            df = calculate_indicators(pd.DataFrame(raw))
+            if not df.empty:
+                last = df.iloc[-1]
+                px = round(float(last["close"]), 2)
+                adv["price"] = px
+                if not pd.isna(last.get("rsi_14")):
+                    adv["rsi"] = round(float(last["rsi_14"]), 1)
+                if not pd.isna(last.get("sma_10")):
+                    adv["ma10"] = round(float(last["sma_10"]), 2)
+                if len(df) >= 2 and float(df.iloc[-2]["close"]):
+                    adv["day_change"] = round(
+                        (px - float(df.iloc[-2]["close"])) / float(df.iloc[-2]["close"]) * 100, 2)
+                if "volume" in df.columns and not pd.isna(last.get("volume")):
+                    adv["volume"] = int(float(last["volume"]))
+        except Exception:  # noqa: BLE001 — без цен вопрос всё равно уйдёт
+            pass
+        try:
+            items_raw = fetch_news(feeds=_parse_feeds())
+            news_lines, tone = digest_for_ticker(items_raw, t, hours=24)
+            adv["news_items"] = [str(x) for x in news_lines[:3]]
+            adv["news_tone"] = tone
+        except Exception:  # noqa: BLE001
+            pass
+        consult = _gpt_consult(t, "BUY", adv, regime)
+        if consult is None:
+            items.append({"ticker": t, "error": "GPT недоступен"})
+            continue
+        items.append({"ticker": t, "verdict": consult.get("verdict"),
+                      "confidence": consult.get("confidence"),
+                      "stop": consult.get("stop"), "take": consult.get("take"),
+                      "answer": (consult.get("answer") or "")[:300],
+                      "market_conf": consult.get("market_conf"),
+                      "error": consult.get("error")})
+    return {"items": items, "regime": regime}
+
+
 # ---------------- прогноз на 5 / 15 дней ----------------
 
 FORECAST_SYSTEM_PROMPT = (
