@@ -137,3 +137,41 @@ def test_fetch_news_bad_feed_does_not_crash():
     # упавшая лента не валит сбор остальных
     items = fetch_news(feeds=[("битая", "http://127.0.0.1:1/rss")], limit_per_feed=5)
     assert items == []
+
+
+# ---------------- 27.12.2026: валюты/сырьё/международные маркеры ----------------
+
+def test_currency_tickers_bind():
+    """Курс доллара/юаня/евро привязывается к торгуемым валютным тикерам."""
+    from app.news import match_ticker_detail, news_tone
+    ok, how, w = match_ticker_detail("Курс доллара вырос на МосБирже", "USD000UTSTOM")
+    assert ok and how == "company" and w == 1.0
+    ok, _, _ = match_ticker_detail("Юань обновил минимум к рублю", "CNYRUB_TOM")
+    assert ok
+    ok, _, _ = match_ticker_detail("Euro strengthens against dollar", "EURRUB_TOM")
+    assert ok
+
+
+def test_currency_and_english_tone():
+    """Тональность видит укрепление/ослабление и англоязычные глаголы."""
+    from app.news import news_tone
+    assert news_tone("Рубль укрепился к доллару на фоне нефти") > 0
+    assert news_tone("Юань ослабил позиции после решения ФРС") < 0
+    assert news_tone("Dollar surges as Fed signals higher rates") > 0
+    assert news_tone("Ruble tumbles on sanctions risk") < 0
+
+
+def test_commodity_futures_bind():
+    """Нефть/золото привязываются к фьючерсам BRM6/GDZ6."""
+    from app.news import match_ticker_detail
+    ok, _, _ = match_ticker_detail("Brent подорожал до $80 за баррель", "BRM6")
+    assert ok
+    ok, _, _ = match_ticker_detail("Золото выросло выше $3600", "GDZ6")
+    assert ok
+
+
+def test_macro_international():
+    """ФРС/ЕЦБ/rate hike — макро-новости, бьются с любым тикером."""
+    from app.news import match_ticker_detail
+    ok, how, _ = match_ticker_detail("ФРС намекнула на rate hike в марте", "SBER")
+    assert ok and how.startswith("macro")

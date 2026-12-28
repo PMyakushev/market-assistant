@@ -111,6 +111,28 @@ export default function SettingsPage() {
     }
   };
 
+  // Разрешить реальные ордера — предохранитель для ручника/автопилота/советов
+  const saveRealOrders = async (on: boolean) => {
+    if (on && !window.confirm(
+      'Разрешить РЕАЛЬНЫЕ ордера на биржу? Приложение сможет отправлять заявки '
+      + 'на твой счёт T-Invest: ручник в шапке, кнопка «Исполнить» на советах и '
+      + 'автоторговля. Отключить можно в любой момент снятием галочки.\n\nПродолжить?')) return;
+    setBusy('real'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        allow_real_orders: on,
+      });
+      setSettings(updated);
+      setMessage(on
+        ? 'Реальные ордера разрешены — заявки идут на биржу. Требуется только для боевого счёта (DEMO/песочница работают и без галочки).'
+        : 'Реальные ордера выключены — заявки блокируются предохранителем.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
   const saveRisk = async () => {
     setBusy('risk'); setMessage(''); setError('');
     try {
@@ -182,6 +204,26 @@ export default function SettingsPage() {
             {busy === 'tinkoff' ? 'Проверка...' : 'Проверить токен'}
           </button>
         </div>
+        {/* РЕАЛЬНЫЕ ОРДЕРА: тот самый предохранитель, о котором спрашивает Автопилот */}
+        <div className="row" style={{ marginTop: 10, alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+                 title="Разрешить отправку РЕАЛЬНЫХ заявок на биржу со счёта: ручник в шапке, кнопка «Исполнить» на советах и автоторговля. Пока галочка снята, заявки блокируются предохранителем и в журнале помечаются ⚠. В DEMO/песочнице галочка не нужна — там и так тренировочный счёт.">
+            <input type="checkbox" checked={!!settings.allow_real_orders}
+                   onChange={(e) => saveRealOrders(e.target.checked)}
+                   disabled={busy === 'real'} />
+            <b>Разрешить реальные ордера (ALLOW_REAL_ORDERS)</b>
+          </label>
+          <span className={`badge ${settings.allow_real_orders ? 'ok' : 'demo'}`}>
+            {settings.allow_real_orders ? 'ВКЛ — заявки идут на биржу' : 'ВЫКЛ — только просмотр'}
+          </span>
+          {busy === 'real' && <span className="muted">сохраняю…</span>}
+        </div>
+        {settings.allow_real_orders && (
+          <p className="muted" style={{ marginBottom: 0 }}>
+            ⚠ Реальные деньги: покупка/продажа через приложение исполняется на твоём
+            счёте T-Invest. Отключить можно в любой момент снятием галочки.
+          </p>
+        )}
       </div>
 
       <div className="panel">

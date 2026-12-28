@@ -56,7 +56,7 @@ export interface CandlesResponse {
   last: { ts: string; close: number; sma_10: number | null; ema_10: number | null; rsi_14: number | null } | null;
 }
 
-export interface NewsItem { ts: string; source: string; title: string; link: string }
+export interface NewsItem { ts: string; source: string; title: string; link: string; tickers?: { ticker: string; tone: number }[] }
 
 export interface Settings {
   tinkoff_token_set: boolean;

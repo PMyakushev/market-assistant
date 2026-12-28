@@ -210,10 +210,10 @@ export default function Dashboard() {
 
   useEffect(() => { loadWatchlist(); loadNews(); }, [loadWatchlist, loadNews]);
 
-  const load = useCallback(async (t: string) => {
+  const load = useCallback(async (t: string, days: number) => {
     setLoading(true); setError(''); setData(null);
     try {
-      const resp = await api.get<CandlesResponse>(`/api/candles/${t}?days=60`);
+      const resp = await api.get<CandlesResponse>(`/api/candles/${t}?days=${days}`);
       setData(resp);
     } catch (e) {
       setError((e as Error).message);
@@ -222,7 +222,16 @@ export default function Dashboard() {
     }
   }, []);
 
-  useEffect(() => { load(ticker); setDecision(null); setDepth(null); }, [ticker, load]);
+  // Период графика: 2 месяца / год / 3 года (в 3-годах — наложение лет для сезонности)
+  const PERIODS: [string, number, string][] = [
+    ['2М', 60, '2 месяца — дневные свечи, прогнозный конус на 3 дня'],
+    ['1Г', 365, 'Год — видна динамика и уровни за 12 месяцев'],
+    ['3Г', 1150, '3 года, наложение лет: каждый год своей линией поверх остальных — сезонность видна сразу'],
+  ];
+  const [period, setPeriod] = useState('2М');
+  const days = PERIODS.find((p) => p[0] === period)![1];
+
+  useEffect(() => { load(ticker, days); setDecision(null); setDepth(null); }, [ticker, days, load]);
 
   // Реальный счёт T-Invest: позиции + свободные деньги
   const loadPortfolio = useCallback(() => {
@@ -310,6 +319,8 @@ export default function Dashboard() {
   // ПОЛНЫЙ справочник биржи для шапки: все бумаги всех классов с описаниями
   const [allInstr, setAllInstr] = useState<Record<string, InstrItem[]> | null>(null);
   const [chipFilter, setChipFilter] = useState('');
+  // список чипов свёрнут по умолчанию (30 шт) — раскрывается кнопкой «Ещё N»
+  const [chipsOpen, setChipsOpen] = useState(false);
 
   useEffect(() => {
     api.get<Record<string, InstrItem[]>>('/api/instruments/all')
@@ -327,6 +338,65 @@ export default function Dashboard() {
     }
     return TICKER_NAMES[ticker] || '';
   }, [allInstr, ticker]);
+
+  // название бумаги по тикеру (для подписей в новостях)
+  const tickerNameOf = useCallback((t: string): string => {
+    if (allInstr) {
+      for (const items of Object.values(allInstr)) {
+        const hit = items.find((i) => i.ticker?.toUpperCase() === t.toUpperCase());
+        if (hit) return hit.name || TICKER_NAMES[t] || '';
+      }
+    }
+    return TICKER_NAMES[t] || '';
+  }, [allInstr]);
+
+  // Расшифровка PnL для плитки «Мои финансы»: что в плюс, что в минус и почему
+  const pnlBreakdown = useMemo(() => {
+    if (!portfolio?.positions?.length) return '';
+    const fmtR = (v: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v);
+    const pos = portfolio.positions
+      .map((p) => ({ t: p.ticker, pnl: Number(p.unrealized_pnl_rub) || 0 }))
+      .sort((a, b) => b.pnl - a.pnl);
+    const plus = pos.filter((p) => p.pnl > 0);
+    const minus = pos.filter((p) => p.pnl < 0);
+    const sum = (arr: typeof pos) => arr.reduce((s, p) => s + p.pnl, 0);
+    const line = (p: { t: string; pnl: number }) => `${p.t} ${p.pnl >= 0 ? '+' : ''}${fmtR(p.pnl)} ₽`;
+    const parts = [
+      `Итог: ${sum(pos) >= 0 ? '+' : ''}${fmtR(sum(pos))} ₽ — нереализованный PnL, то есть разница между ценой покупки и текущей ценой по всем открытым бумагам (без учёта комиссий).`,
+    ];
+    if (plus.length) {
+      parts.push(`▲ В плюс (${plus.length} шт, +${fmtR(sum(plus))} ₽): ${plus.slice(0, 6).map(line).join(', ')}${plus.length > 6 ? ` …и ещё ${plus.length - 6}` : ''}. Почему плюс: цена выросла с момента покупки — бумага зарабатывает.`);
+    }
+    if (minus.length) {
+      parts.push(`▼ В минус (${minus.length} шт, −${fmtR(Math.abs(sum(minus)))} ₽): ${minus.slice(0, 6).map(line).join(', ')}${minus.length > 6 ? ` …и ещё ${minus.length - 6}` : ''}. Почему минус: цена просела ниже покупки — либо рынок шатает весь сектор, либо бумага отстаёт; проверь её новости и вердикт модели.`);
+    }
+    if (!plus.length && !minus.length) parts.push('Все позиции около нуля.');
+    return parts.join('\n');
+  }, [portfolio]);
+
+  // Расшифровка «выручки от роста за 3 дня»: вклад каждой бумаги (+/−) и почему
+  const growthBreakdown = useMemo(() => {
+    if (!growth?.positions) return '';
+    const fmtR = (v: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v);
+    const rows = Object.entries(growth.positions)
+      .map(([t, g]) => ({ t, prof: Number(g.expected_profit_rub) || 0, chg: Number(g['change_3d_%']) || 0 }))
+      .sort((a, b) => b.prof - a.prof);
+    if (!rows.length) return '';
+    const plus = rows.filter((r) => r.prof > 0);
+    const minus = rows.filter((r) => r.prof < 0);
+    const line = (r: { t: string; prof: number; chg: number }) =>
+      `${r.t} ${r.prof >= 0 ? '+' : ''}${fmtR(r.prof)} ₽ (прогноз ${r.chg >= 0 ? '+' : ''}${r.chg.toFixed(1)}% на 3 дня)`;
+    const parts = [
+      'Как считается: по каждой бумаге берётся прогнозный конус на 3 дня (регрессия по 60 дням, ±1σ, калибровка журналом) — если цена дойдёт до центра прогноза, счёт получит столько. Это оценка инерции рынка, НЕ гарантия.',
+    ];
+    if (plus.length) {
+      parts.push(`▲ Тянут вверх (${plus.length} шт, +${fmtR(plus.reduce((s, r) => s + r.prof, 0))} ₽): ${plus.slice(0, 6).map(line).join(', ')}${plus.length > 6 ? ` …и ещё ${plus.length - 6}` : ''}.`);
+    }
+    if (minus.length) {
+      parts.push(`▼ Тянут вниз (${minus.length} шт, −${fmtR(Math.abs(minus.reduce((s, r) => s + r.prof, 0)))} ₽): ${minus.slice(0, 6).map(line).join(', ')}${minus.length > 6 ? ` …и ещё ${minus.length - 6}` : ''}. Прогноз вниз — инерция бумаги отрицательная; держать ли — решает вердикт «ДЕРЖАТЬ/ПРОДАТЬ».`);
+    }
+    return parts.join('\n');
+  }, [growth]);
 
   const executeAdvice = async (tk: string, act: string, lots?: number) => {
     const n = lots && lots > 0 ? lots : 1;
@@ -679,17 +749,30 @@ export default function Dashboard() {
             const fl = chipFilter.trim().toLowerCase();
             const list: (string | InstrItem)[] = !src ? CLASSES[assetClass]
               : fl ? src.filter((i) => (i.ticker + ' ' + i.name).toLowerCase().includes(fl)) : src;
-            return list.map((it) => {
-              const t = typeof it === 'string' ? it : it.ticker;
-              const nm = typeof it === 'string'
-                ? (TICKER_NAMES[t] ?? allInstr?.[assetClass]?.find((x) => x.ticker === t)?.name ?? 'бумага с биржи')
-                : it.name;
-              return (
-                <button key={t} className={t === ticker ? 'chip active class-chip' : 'chip class-chip'}
-                        title={`${t} — ${nm}. Нажми, чтобы открыть: цена, свечи, новости, история 3 года и вердикт модели`}
-                        onClick={() => setTicker(t)}>{t}</button>
-              );
-            });
+            // список длинный — по умолчанию свёрнут: видны первые 30, остальное по кнопке
+            const CHIPS_VISIBLE = 30;
+            const open = chipsOpen || fl.length > 0;
+            const shown = open ? list : list.slice(0, CHIPS_VISIBLE);
+            return (<>
+              {shown.map((it) => {
+                const t = typeof it === 'string' ? it : it.ticker;
+                const nm = typeof it === 'string'
+                  ? (TICKER_NAMES[t] ?? allInstr?.[assetClass]?.find((x) => x.ticker === t)?.name ?? 'бумага с биржи')
+                  : it.name;
+                return (
+                  <button key={t} className={t === ticker ? 'chip active class-chip' : 'chip class-chip'}
+                          title={`${t} — ${nm}. Нажми, чтобы открыть: цена, свечи, новости, история 3 года и вердикт модели`}
+                          onClick={() => setTicker(t)}>{t}</button>
+                );
+              })}
+              {list.length > CHIPS_VISIBLE && (
+                <button className="chip chips-toggle"
+                        title={open ? 'Свернуть список бумаг' : 'Показать все бумаги класса'}
+                        onClick={() => setChipsOpen(!open)}>
+                  {open ? '▲ Свернуть' : `▼ Ещё ${list.length - CHIPS_VISIBLE}`}
+                </button>
+              )}
+            </>);
           })()}
         </div>
         <div className="row" style={{ marginTop: 10 }}>
@@ -718,43 +801,58 @@ export default function Dashboard() {
             .find((p) => p.ticker.toUpperCase() === ticker.toUpperCase());
           const lotCost = last && info ? last.close * info.lot : null;
           return (
-            <div style={{ marginTop: 8, padding: '8px 10px', border: '1px solid var(--border, #ddd)', borderRadius: 8 }}>
-              <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="muted" style={{ fontSize: 13 }}>
-                  <b>✋ Ручник</b> — сделка без разбора моделью:
-                  {info && <> 1 лот = {info.lot} шт{lotCost ? <> ≈ {new Intl.NumberFormat('ru-RU').format(Math.round(lotCost * 100) / 100)} ₽</> : null}</>}
-                  {held && <> · в портфеле {held.lots} лот(ов)</>}
+            <div className="manual-panel">
+              <div className="manual-head">
+                <span className="manual-title">✋ Ручник</span>
+                <span className="manual-sub">быстрая сделка без разбора моделью — стоп не ставится</span>
+                <span className="manual-badges">
+                  <span className="badge flat" title="Выбранная бумага">{ticker}</span>
+                  {info && (
+                    <span className="badge flat" title="Размер лота: сколько акций/единиц в одном лоте этой бумаги">
+                      1 лот = {info.lot} шт{lotCost ? ` ≈ ${new Intl.NumberFormat('ru-RU').format(Math.round(lotCost * 100) / 100)} ₽` : ''}
+                    </span>
+                  )}
+                  {held && (
+                    <span className="badge ok" title="Сколько лотов этой бумаги сейчас на счёте">
+                      в портфеле {held.lots} лот(ов)
+                    </span>
+                  )}
                 </span>
               </div>
-              <div className="row" style={{ marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="muted" style={{ fontSize: 13 }}>Лотов:</span>
-                <input type="number" min={1} max={100000}
-                       style={{ width: 90 }}
-                       value={quickLots}
-                       title="Сколько лотов купить или продать. 1 лот — минимальная единица сделки; у разных бумаг в лоте разное число штук (см. «1 лот = N шт» выше)."
-                       onChange={(e) => setQuickLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
-                <button className="primary"
-                        onClick={() => quickTrade('BUY')}
-                        title={`Купить ${quickLots} лот(ов) ${ticker} лимитной заявкой по текущей цене. Без стоп-лосса! Повторная покупка = усреднение позиции.`}>
-                  ▲ Купить {quickLots} лот(ов)
-                </button>
-                <button className="secondary"
-                        onClick={() => quickTrade('SELL')}
-                        title={`Продать ${quickLots} лот(ов) ${ticker} по рынку. Если на счёте меньше — заявка не пройдёт; для продажи всей позиции есть «Продать всё».`}>
-                  ▼ Продать {quickLots} лот(ов)
-                </button>
-                {held && Number(held.lots) > 0 && (
-                  <button className="secondary"
-                          onClick={quickSellAll}
-                          title={`Продать ВСЮ позицию ${ticker} (${held.lots} лот(ов)) по рынку — то же, что «Продать» на вердикте модели.`}>
-                    ✖ Продать всё ({held.lots})
+              <div className="manual-body">
+                <div className="manual-stepper" title="Сколько лотов купить или продать. 1 лот — минимальная единица сделки; у разных бумаг в лоте разное число штук (см. бейдж «1 лот = N шт»).">
+                  <button className="step-btn" onClick={() => setQuickLots(Math.max(1, quickLots - 1))} title="Минус лот">−</button>
+                  <input type="number" min={1} max={100000} value={quickLots}
+                         onChange={(e) => setQuickLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
+                  <button className="step-btn" onClick={() => setQuickLots(quickLots + 1)} title="Плюс лот">+</button>
+                  <span className="manual-sum">
+                    {lotCost ? <>≈ {new Intl.NumberFormat('ru-RU').format(Math.round(lotCost * Math.max(1, quickLots) * 100) / 100)} ₽</> : '—'}
+                  </span>
+                </div>
+                <div className="manual-actions">
+                  <button className="manual-btn buy"
+                          onClick={() => quickTrade('BUY')}
+                          title={`Купить ${quickLots} лот(ов) ${ticker} лимитной заявкой по текущей цене. Без стоп-лосса! Повторная покупка = усреднение позиции.`}>
+                    ▲ Купить {quickLots} лот(ов)
                   </button>
-                )}
-                <span className="muted" style={{ fontSize: 12 }}>
-                  требует галочки «Разрешить реальные ордера» в Настройках (кроме DEMO)
-                </span>
+                  <button className="manual-btn sell"
+                          onClick={() => quickTrade('SELL')}
+                          title={`Продать ${quickLots} лот(ов) ${ticker} по рынку. Если на счёте меньше — заявка не пройдёт; для продажи всей позиции есть «Продать всё».`}>
+                    ▼ Продать {quickLots} лот(ов)
+                  </button>
+                  {held && Number(held.lots) > 0 && (
+                    <button className="manual-btn sell-all"
+                            onClick={quickSellAll}
+                            title={`Продать ВСЮ позицию ${ticker} (${held.lots} лот(ов)) по рынку — то же, что «Продать» на вердикте модели.`}>
+                      ✖ Всё ({held.lots})
+                    </button>
+                  )}
+                </div>
               </div>
-              {quickMsg && <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>{quickMsg}</p>}
+              <div className="manual-foot">
+                для боевого счёта нужна галочка «Разрешить реальные ордера» в Настройках (DEMO — не нужно)
+              </div>
+              {quickMsg && <p className="manual-msg">{quickMsg}</p>}
             </div>
           );
         })()}
@@ -796,7 +894,7 @@ export default function Dashboard() {
         {portfolio && (
           <div className="stat-row">
             <div className="stat-tile"
-                 title="Всего на счёте: стоимость всех позиций + свободные деньги (реальный счёт T-Invest)">
+                 title={`Всего на счёте: стоимость всех позиций + свободные деньги (реальный счёт T-Invest).${pnlBreakdown ? `\n\n${pnlBreakdown}` : ''}`}>
               <div className="stat-value">
                 {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(portfolio.total_rub)} ₽
               </div>
@@ -810,7 +908,7 @@ export default function Dashboard() {
               <div className="stat-label">Свободно · можно купить</div>
             </div>
             <div className="stat-tile"
-                 title="Ориентировочная выручка от роста: сколько ₽ добавит счёту, если каждая бумага дойдёт до центра своего прогноза на 3 дня (прогнозный конус, ±1σ). Оценка по инерции рынка, НЕ гарантия. Записывается в журнал прогнозов и сверяется с фактом.">
+                 title={`Ориентировочная выручка от роста: сколько ₽ добавит счёту, если каждая бумага дойдёт до центра своего прогноза на 3 дня (прогнозный конус, ±1σ). Оценка по инерции рынка, НЕ гарантия. Записывается в журнал прогнозов и сверяется с фактом.${growthBreakdown ? `\n\n${growthBreakdown}` : ''}`}>
               {growth ? (
                 <>
                   <div className={`stat-value ${growth.expected_profit_total >= 0 ? 'buy' : 'sell'}`}>
@@ -1440,7 +1538,14 @@ export default function Dashboard() {
           </div>
 
           <div className="panel">
-            <h2>График 60 дней
+            <h2>График {period === '3Г' ? '3 года — сезонность' : period === '1Г' ? 'год' : '60 дней'}
+              <span className="period-btns">
+                {PERIODS.map(([label, , tt]) => (
+                  <button key={label} className={period === label ? 'period-btn active' : 'period-btn'}
+                          title={tt}
+                          onClick={() => setPeriod(label)}>{label}</button>
+                ))}
+              </span>
               <a
                 href={`https://www.tbank.ru/terminal/`}
                 target="_blank" rel="noreferrer"
@@ -1451,7 +1556,10 @@ export default function Dashboard() {
             </h2>
             {loading
               ? <p className="muted">Загрузка свечей…</p>
-              : <div className="chart-box"><CandleChart candles={data?.candles ?? []} why={chartWhy} calib={calib} /></div>}
+              : <div className="chart-box">
+                  <CandleChart candles={data?.candles ?? []} why={chartWhy} calib={calib}
+                               season={period === '3Г'} />
+                </div>}
             <p className="muted" style={{ marginTop: 6, fontSize: 12 }}>
               Свечи идут из InvestAPI Т-Инвестиций — того же источника, что и в терминале.
               Если график «завис»: Ctrl+F5 (кэш браузера) или рынок закрыт — новая свеча
@@ -1552,6 +1660,17 @@ export default function Dashboard() {
                 <li key={i}>
                   <span className={`tone-dot ${toneMark(n.title)}`}>●</span>
                   <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
+                  {!!n.tickers?.length && (
+                    <span className="news-tags">
+                      {n.tickers.map((t) => (
+                        <span key={t.ticker}
+                              className={`news-tag ${t.tone > 0 ? 'up' : t.tone < 0 ? 'down' : 'flat'}`}
+                              title={`${t.ticker}${tickerNameOf(t.ticker) ? ' — ' + tickerNameOf(t.ticker) : ''}: новость упоминает компанию напрямую. Тон заголовка: ${t.tone > 0 ? 'позитив' : t.tone < 0 ? 'негатив' : 'нейтрально'}`}>
+                          {t.ticker} {t.tone > 0 ? '▲' : t.tone < 0 ? '▼' : '●'}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                   <span className="news-mini-meta">{n.source} · {hhmm(n.ts)}</span>
                 </li>
               ))}
@@ -1837,7 +1956,20 @@ export default function Dashboard() {
             <span className="k">🏠 Главная</span>
             <span>Ваш счёт, свечи и кнопки <b>КУПИТЬ / ДЕРЖАТЬ / ПРОДАТЬ</b>: нажмите — модель
               проанализирует бумагу (техника + стратегии + новости) и выдаст вердикт с полосой
-              уверенности. Клик по любой карточке бумаги — открыть её график.</span>
+              уверенности. Клик по любой карточке бумаги — открыть её график.
+              <br/><b>✋ Ручник</b> (в шапке, под списком бумаг): введите число лотов и купите/продайте
+              БЕЗ разбора моделью — для LQDT, валют, усреднения позиции. Продажа частично — тем же
+              вводом лотов, вся позиция — кнопкой «Всё».
+              <br/><b>Список бумаг</b> в шапке — весь справочник биржи (акции, фьючерсы, валюты,
+              индексы) с поиском; по умолчанию свёрнут — кнопка «▼ Ещё N».</span>
+            <span className="k">📈 График</span>
+            <span>Периоды <b>2М / 1Г / 3Г</b> над графиком. В «3Г» годы наложены друг на друга
+              (текущий год — яркая линия, прошлые — приглушённые): совпадают подъёмы/провалы в
+              одни месяцы — сезонность живая. Наведите на линию — цена и дата.</span>
+            <span className="k">📰 Новости</span>
+            <span>Лента с биржи + международные (CNBC, MarketWatch, FXStreet). Рядом с новостью —
+              бейдж бумаги с <b>стрелкой</b>: ▲ зелёная — позитив для бумаги, ▼ красная — негатив.
+              Новости про курс доллара/юаня/нефть привязываются к торгуемым валютам и фьючерсам.</span>
             <span className="k">💡 Подборка</span>
             <span>Кнопка <b>«Подобрать»</b> сканирует весь пул от суммы <b>свободных денег</b> на счёте
               (вводить сумму не нужно) и показывает, что влезает в кассу: техскоринг + голоса
@@ -1847,7 +1979,8 @@ export default function Dashboard() {
               счёт и рынок и пишет советы в журнал. <b>«Автоторговля»</b> — уже исполняет советы
               сама (макс. 1 покупка за прогон, ≤3 сделок в день, стоп-лосс ставится автоматически).
               <br/>⚠ Перед автоторговлей включите <b>«Разрешить реальные ордера»</b> во вкладке
-              «Настройки», иначе заявки будут блокироваться предохранителем (в журнале это ⚠).</span>
+              «Настройки» (блок «Токен T-Invest», галочка ALLOW_REAL_ORDERS) — иначе заявки будут
+              блокироваться предохранителем (в журнале это ⚠).</span>
             <span className="k">💸 Сделки</span>
             <span>Полный расчёт: что куплено/продано, объём, комиссия 0,3%, реализованный PnL
               и результат в позициях. Кнопка «Попросить модель разобрать журнал» — модель
@@ -1856,8 +1989,9 @@ export default function Dashboard() {
             <span>Ватчлист с техскорингом 0..100 (≥65 сильна, ≤35 слаба) и «История за 3 года»
               (кнопка 📅 на главной): сезонность, выбросы, коридор. Это картина прошлого, не прогноз.</span>
             <span className="k">⚙️ Настройки</span>
-            <span>Токен T-Invest, песочница, <b>разрешение реальных ордеров</b>, движок анализа
-              (Ollama на этом ПК или Claude API) и проверка связи. Всё сохраняется в .env.</span>
+            <span>Токен T-Invest, галочка <b>«Разрешить реальные ордера»</b> (для ручника,
+              «Исполнить» и автоторговли на боевом счёте), движок анализа (Ollama на этом ПК или
+              Claude API) и проверка связи. Всё сохраняется в .env.</span>
           </div>
           <h3 style={{ margin: '14px 0 6px' }}>Три правила</h3>
           <ul>

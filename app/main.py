@@ -45,7 +45,8 @@ from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          extract_json)
 from .news import (digest_for_ticker, direction_digest, direction_summary_prompt,
                    DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
-                   hot_words_for, hot_words_text, normalize_direction)
+                   hot_words_for, hot_words_text, match_ticker_detail, news_tone,
+                   normalize_direction, TICKER_KEYWORDS, WEIGHT_COMPANY)
 from .prompt_builder import build_user_prompt, load_system_prompt
 from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
 from .score import instrument_score
@@ -1409,8 +1410,33 @@ def candles(ticker: str, days: int = 30) -> dict:
 
 @app.get("/api/news")
 def news(limit: int = 40) -> dict:
-    """Свежие RSS-новости (РБК, Интерфакс, Ведомости, Ъ — или из .env RSS_FEEDS)."""
+    """Свежие RSS-новости (РБК, Интерфакс, Ведомости, Ъ — или из .env RSS_FEEDS).
+
+    Каждая новость помечается привязками к бумагам: поле tickers — список
+    {ticker, tone}, где tone = news_tone заголовка (−2..+2, минус — падение).
+    Привязка — только прямое упоминание компании (вес company из словаря
+    сущностей: «сберманк», «греф», сам тикер и т.п.); отрасль/макро НЕ
+    проставляем, иначе стрелки будут у каждой второй новости.
+    """
     items = fetch_news(feeds=_parse_feeds(), limit_per_feed=limit)
+    # вселенная тикеров: словарь сущностей + позиции портфеля (что реально держим)
+    universe = list(TICKER_KEYWORDS.keys())
+    try:
+        pf = _client().get_portfolio()
+        for p in pf.get("positions", []):
+            t = (p.get("ticker") or "").upper()
+            if t and t not in universe:
+                universe.append(t)
+    except Exception:  # noqa: BLE001 — без портфеля тегаем только словарь
+        pass
+    for it in items:
+        title = it.get("title", "")
+        tags = []
+        for tk in universe:
+            ok, _how, w = match_ticker_detail(title, tk)
+            if ok and w >= WEIGHT_COMPANY:
+                tags.append({"ticker": tk, "tone": news_tone(title)})
+        it["tickers"] = tags
     return {"count": len(items), "news": items}
 
 
