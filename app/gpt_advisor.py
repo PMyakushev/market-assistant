@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
@@ -50,7 +51,7 @@ if (origQuery) {
 """
 
 _state_lock = threading.Lock()
-_state: dict = {"driver": None, "logged_in": False, "error": None}
+_state: dict = {"driver": None, "logged_in": False, "error": None, "opening": False}
 
 
 def _get_state() -> dict:
@@ -94,6 +95,15 @@ def _new_driver():
     opts.add_argument("--start-maximized")
     opts.add_argument("--disable-blink-features=AutomationControlled")
     opts.add_argument("--lang=ru-RU")
+    # ПОСТОЯННЫЙ профиль: сессия Merlin (куки/JWT) переживает перезапуск
+    # приложения — не нужно входить заново после каждого рестарта бэкенда
+    profile_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "data", "gpt_chrome_profile")
+    try:
+        os.makedirs(profile_dir, exist_ok=True)
+        opts.add_argument(f"--user-data-dir={profile_dir}")
+    except OSError:  # noqa: BLE001 — нет профиля, вход будет по new-сессии
+        pass
     opts.add_experimental_option("excludeSwitches", ["enable-automation"])
     opts.add_experimental_option("useAutomationExtension", False)
     try:
@@ -104,6 +114,7 @@ def _new_driver():
         from selenium.webdriver.edge.options import Options as EdgeOpts
         eopts = EdgeOpts()
         eopts.add_argument("--start-maximized")
+        eopts.add_argument(f"--user-data-dir={profile_dir}")
         drv = wd.Edge(options=eopts)
     try:
         drv.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
@@ -277,23 +288,37 @@ def start(manual_ok: bool = True) -> dict:
     таймеров: анонимный «ограниченный» чат Merlin выглядит как обычный, и
     гадать по таймеру нельзя. Фоновый поток лишь подхватывает готовую сессию
     (localStorage с email/JWT), если вход уже был сделан раньше.
+
+    ВАЖНО (урок 28.12): блокировка состояния НЕ держится во время навигации.
+    Раньше start() держал _state_lock всё ожидание Cloudflare (до 2 минут) —
+    и «Я вошёл», статус, повторное подключение зависали в очереди навсегда.
     """
     if not available():
         st = _get_state()
         st["error"] = "Selenium не установлен: pip install selenium"
         return status()
     with _state_lock:
-        if _state["driver"] is None:
-            _state["driver"] = _new_driver()
+        if _state.get("opening"):
+            return status()          # старт уже идёт в другом потоке — не дублируем
         drv = _state["driver"]
+        _state["opening"] = True
+    try:
+        if drv is None:
+            drv = _new_driver()
+            with _state_lock:
+                _state["driver"] = drv
         try:
             drv.get(MERLIN_URL)
             _wait_cloudflare(drv)
-            if _looks_logged_in(drv) is True:
-                _state["logged_in"] = True   # сессия уже жива с прошлого раза
-                _state["error"] = None
-                return status()
-            if _try_login(drv):
+            logged = _looks_logged_in(drv) is True
+            if not logged:
+                logged = bool(_try_login(drv))
+        except Exception as exc:  # noqa: BLE001 — окно могло закрыть/зависнуть
+            with _state_lock:
+                _state["error"] = str(exc)
+            return status()
+        with _state_lock:
+            if logged:
                 _state["logged_in"] = True
                 _state["error"] = None
             elif manual_ok:
@@ -301,8 +326,9 @@ def start(manual_ok: bool = True) -> dict:
                                    "«Я вошёл» (в Настройках или в карточке GPT)")
             else:
                 _state["error"] = "Не удалось войти автоматически"
-        except Exception as exc:  # noqa: BLE001
-            _state["error"] = str(exc)
+    finally:
+        with _state_lock:
+            _state["opening"] = False
     return status()
 
 

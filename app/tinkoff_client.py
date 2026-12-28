@@ -710,6 +710,26 @@ class TinkoffClient:
         data = self._request("StopOrdersService/PostStopOrder", body)
         return {"demo": False, "stopOrderId": data.get("stopOrderId", "")}
 
+    def get_order_state(self, order_id: str,
+                        broker_account_id: str | None = None) -> dict:
+        """Статус заявки: OrdersService/GetOrderState.
+
+        Нужен, чтобы журнал сделок писал СДЕЛКУ только после факта исполнения,
+        а не в момент отправки (урок 28.12: 12 заявок записались с комиссией,
+        хотя исполнилась одна — фиктивный «минус 281 ₽»).
+        """
+        if self.demo:
+            return {"status": "FILL", "lots_executed": None, "demo": True}
+        body: dict[str, Any] = {
+            "accountId": self._resolve_account(broker_account_id),
+            "orderId": order_id,
+        }
+        data = self._request("OrdersService/GetOrderState", body)
+        return {"demo": False,
+                "status": data.get("executionReportStatus", ""),
+                "lots_executed": int(data.get("lotsExecuted") or 0),
+                "order_id": data.get("orderId", order_id)}
+
     def close_all_positions(self, broker_account_id: str | None = None) -> list[dict]:
         """Закрывает все позиции рыночными ордерами встречного направления. ТОЛЬКО DEMO/sandbox."""
         self._order_guard()

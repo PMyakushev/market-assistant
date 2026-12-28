@@ -14,6 +14,7 @@
   POST /api/analyze               — полный цикл: данные -> LLM -> риск-фильтр
   GET  /api/deals                 — журнал решений
 """
+import json
 import logging
 import os
 import threading
@@ -30,9 +31,10 @@ from .depth import (collect_history, depth_analysis, forecast_cone,   # noqa: F4
                     llm_narrative_prompt, narrative_text)
 from .backtest import run_backtest
 from .config import config
-from .database import (add_agent_trade, agent_trades_list, agent_trades_summary,
-                       create_connection, create_deal, create_news, forecasts_list,
-                       init_db, save_llm_answer, store_candles)
+from .database import (add_agent_trade, add_journal_review, agent_trades_list,
+                       agent_trades_summary, create_connection, create_deal,
+                       create_news, forecasts_list, init_db, last_journal_review,
+                       save_llm_answer, store_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
                                calibration as forecast_calibration,
                                calibration_for, correction_note,
@@ -1212,6 +1214,38 @@ def agent_execute(body: AgentExecuteIn) -> dict:
 
 FEE_PCT = 0.003   # оценочная комиссия Т-Инвестиций 0.3% (уточняется в тарифе)
 
+_REJECT_STATUSES = {"REJECTED", "CANCELLED",
+                    "EXECUTION_REPORT_STATUS_REJECTED",
+                    "EXECUTION_REPORT_STATUS_CANCELLED"}
+
+
+def _wait_order_confirmed(client: "TinkoffClient", figi: str, order_id: str,
+                          wait_s: float = 8.0) -> str:
+    """Ждёт факта по заявке. Возвращает статус брокера, где 'REJECTED' —
+    заявка отклонена/отменена (в журнал сделок её писать НЕЛЬЗЯ: урока 28.12 —
+    12 незаполненных покупок записались с комиссией и нарисовали фиктивный
+    «минус 281 ₽»). Неизвестно/не успели — возвращаем последний статус."""
+    if not order_id:
+        return "UNKNOWN"
+    deadline = _time.time() + wait_s
+    last = ""
+    while True:
+        try:
+            st = client.get_order_state(order_id)
+            last = str(st.get("status") or "")
+            lots = st.get("lots_executed")
+        except Exception as exc:  # noqa: BLE001 — статус не получили, не блокируем
+            log.warning("order state %s: %s", order_id, exc)
+            return last or "UNKNOWN"
+        if last and (last in _REJECT_STATUSES
+                     or last.endswith("_REJECTED") or last.endswith("_CANCELLED")):
+            return "REJECTED"
+        if lots:
+            return last or "FILL"   # есть исполнение (полное/частичное)
+        if _time.time() >= deadline:
+            return last or "UNKNOWN"
+        _time.sleep(1.0)
+
 
 def _last_price_fallback(client: TinkoffClient, ticker: str, figi: str) -> float | None:
     """Цена: GetLastPrices, при пустом ответе — закрытие последней свечи."""
@@ -1333,6 +1367,16 @@ def agent_journal_review() -> dict:
             "поправить в правилах (стопы, отбор, риск на сделку). Ответь кратко "
             "по-русски: 3-5 пунктов с конкретикой по цифрам журнала.",
             user_text, fmt=None)   # свободный текст, без JSON-схемы
+        # разбор сохраняем: раньше он жил только на экране и пропадал
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            try:
+                add_journal_review(conn, datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                                   "llm", answer, None)
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001 — сохранение не роняет разбор
+            log.warning("journal_reviews save: %s", exc)
         return {"text": answer, "source": "llm", "summary": summary}
     except LLMError as exc:
         # техническая сводка кодом: чтобы блок не молчал без Ollama
@@ -1362,7 +1406,33 @@ def agent_journal_review() -> dict:
                          f"{worst['ts']} — PnL {worst['pnl']} руб.")
         stats.append(f"Ollama недоступна ({exc}) — это техническая сводка; "
                      "установите Ollama, чтобы получать разбор от модели.")
-        return {"text": "\n".join(stats), "source": "tech", "summary": summary}
+        text = "\n".join(stats)
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            try:
+                add_journal_review(conn, datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                                   "tech", text, None)
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("journal_reviews save (tech): %s", exc)
+        return {"text": text, "source": "tech", "summary": summary}
+
+
+@app.get("/api/agent/journal-review")
+def agent_journal_review_last() -> dict:
+    """Последний сохранённый разбор журнала (переживает перезагрузку страницы)."""
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        last = last_journal_review(conn)
+    finally:
+        conn.close()
+    if last and last.get("summary"):
+        try:
+            last["summary"] = json.loads(last["summary"])
+        except Exception:  # noqa: BLE001
+            last["summary"] = None
+    return {"review": last}
 
 
 def _execute_advice(ticker: str, action: str, advice: dict | None = None,
@@ -1446,8 +1516,14 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
             lots = min(lots, max(1, int(config.MAX_RISK_PER_TRADE_RUB // (price * lot)))
                        if price * lot > 0 else lots)
         order = client.post_limit_order(figi, lots, "Buy", price)
+        confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
+        if confirm == "REJECTED":
+            # заявка отклонена брокером — сделки не было, в журнал не пишем
+            out["orders"].append({"type": "limit_buy_rejected", "lots": lots,
+                                  "price": round(price, 2), "status": confirm})
+            return out
         out["orders"].append({"type": "limit_buy", "lots": lots, "price": round(price, 2),
-                              **order})
+                              "status": confirm, **order})
         _log_trade(ticker, "BUY", lots, lot, price, None, source,
                    str(order.get("orderId", "")), reason)
         if stop_f and stop_f < price:
@@ -1463,12 +1539,17 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
         # РУЧНИК: можно продать часть позиции — но не больше, чем есть на счёте
         lots = min(int(lots), pos_lots) if lots else pos_lots
         order = client.post_market_order(figi, lots, "Sell")
+        confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
+        if confirm == "REJECTED":
+            out["orders"].append({"type": "market_sell_rejected", "lots": lots,
+                                  "status": confirm})
+            return out
         # PnL продажи: цена рынка против средней цены покупки из портфеля
         avg = float(pos.get("average_price") or 0.0)
         last = _last_price_fallback(client, ticker, figi) or avg
         pnl = (last - avg) * lots * lot if avg > 0 else None
         out["orders"].append({"type": "market_sell", "lots": lots,
-                              "price": round(last, 2), **order})
+                              "price": round(last, 2), "status": confirm, **order})
         _log_trade(ticker, "SELL", lots, lot, last, pnl, source,
                    str(order.get("orderId", "")), reason)
     return out
@@ -2275,12 +2356,21 @@ def advisor_status() -> dict:
 
 @app.post("/api/advisor/login")
 def advisor_login() -> dict:
-    """Открыть браузер с getmerlin.in и войти (авто из .env, иначе руками)."""
+    """Открыть браузер с getmerlin.in и войти (авто из .env, иначе руками).
+
+    Запуск в ФОНЕ: навигация + проверка Cloudflare занимают до минуты, и
+    запрос-передача «Подключить GPT» не должен ждать (урок 28.12 — «в модели
+    всё висит»: start держал блокировку, «Я вошёл» стоял в очереди).
+    Статус открытия — /api/advisor/status."""
     if not config.GPT_ADVISOR_ENABLED:
         raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
     if not gpt_advisor.available():
         raise HTTPException(400, "Selenium не установлен: pip install selenium")
-    return gpt_advisor.start(manual_ok=True)
+    threading.Thread(target=gpt_advisor.start, kwargs={"manual_ok": True},
+                     daemon=True, name="gpt-advisor-start").start()
+    st = gpt_advisor.status()
+    st["opening"] = True
+    return st
 
 
 @app.post("/api/advisor/confirm")

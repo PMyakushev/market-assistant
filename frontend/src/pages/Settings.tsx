@@ -187,8 +187,9 @@ export default function SettingsPage() {
       const st = await api.post<AdvisorStatus>('/api/advisor/login');
       setGptSt(st);
       if (!st.logged_in) {
-        setMessage('Окно Chrome с GPT открыто. Войди в нём (подписка Merlin), '
-          + 'затем нажми «✅ Я вошёл». Окно можно оставить открытым — сессия сохранится.');
+        setMessage('Открываю окно Chrome с GPT (5–30 с, Cloudflare проверяет)… '
+          + 'Войди в нём (подписка Merlin), затем нажми «✅ Я вошёл». '
+          + 'Окно можно оставить открытым — сессия сохранится.');
       }
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }

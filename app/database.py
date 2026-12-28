@@ -158,6 +158,37 @@ sql_create_advisor_qa_table = """ CREATE TABLE IF NOT EXISTS advisor_qa (
                                     confidence integer
                                 ); """
 
+# 28.12.2026: разборы журнала сделок моделью (Ollama/Claude). Раньше разбор
+# жил только на экране и пропадал после перезагрузки страницы — теперь храним.
+sql_create_journal_reviews_table = """ CREATE TABLE IF NOT EXISTS journal_reviews (
+                                    id integer PRIMARY KEY,
+                                    ts text NOT NULL,
+                                    source text NOT NULL,
+                                    text text NOT NULL,
+                                    summary text
+                                ); """
+
+
+def add_journal_review(conn, ts: str, source: str, text: str,
+                       summary_json: str | None) -> int:
+    """Разбор журнала моделью — в БД. Держим историю разбора (последний живёт
+    в /api/agent/journal-review GET)."""
+    cur = conn.execute(
+        "INSERT INTO journal_reviews(ts, source, text, summary) VALUES (?,?,?,?)",
+        (ts, source, text, summary_json))
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def last_journal_review(conn) -> dict | None:
+    cur = conn.execute(
+        "SELECT ts, source, text, summary FROM journal_reviews "
+        "ORDER BY id DESC LIMIT 1")
+    row = cur.fetchone()
+    if not row:
+        return None
+    return {"ts": row[0], "source": row[1], "text": row[2], "summary": row[3]}
+
 
 # миграции для старых БД: добавляем колонки авто-сверки, если их ещё нет
 _LLM_ANSWERS_MIGRATIONS = (
@@ -182,6 +213,7 @@ def init_db(conn):
     create_table(conn, sql_create_agent_trades_table)
     create_table(conn, sql_create_swing_journal_table)
     create_table(conn, sql_create_advisor_qa_table)
+    create_table(conn, sql_create_journal_reviews_table)
     cur = conn.cursor()
     for ddl in _LLM_ANSWERS_MIGRATIONS:
         try:

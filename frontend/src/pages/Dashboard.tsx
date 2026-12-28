@@ -320,6 +320,9 @@ export default function Dashboard() {
   // РУЧНИК в шапке: быстрая сделка по выбранной бумаге без запуска анализа
   const [quickLots, setQuickLots] = useState(1);
   const [quickMsg, setQuickMsg] = useState('');
+  // блокировка кнопок на время запроса: урок 28.12 — 4 клика подряд за 30 с
+  // послали 4 одинаковые покупки SBER (кнопка не «висела», а ждала ответа)
+  const [quickBusy, setQuickBusy] = useState(false);
   // ПОЛНЫЙ справочник биржи для шапки: все бумаги всех классов с описаниями
   const [allInstr, setAllInstr] = useState<Record<string, InstrItem[]> | null>(null);
   const [chipFilter, setChipFilter] = useState('');
@@ -424,37 +427,50 @@ export default function Dashboard() {
   // Отличия от «Исполнить» на вердикте: стоп-лосс НЕ ставится (нет совета),
   // повторная покупка разрешена (осознанное усреднение), продажа — частичная.
   const quickTrade = async (act: 'BUY' | 'SELL') => {
+    if (quickBusy) return;
     const n = Math.max(1, quickLots || 1);
     if (!window.confirm(
       act === 'BUY'
         ? `Купить ${n} лот(ов) ${ticker} по текущей цене БЕЗ разбора моделью?\n\nСтоп-лосс автоматически НЕ поставится. Если бумага уже в портфеле — это усреднение (докупка).`
         : `Продать ${n} лот(ов) ${ticker} по рынку?\n\nЕсли на счёте меньше ${n} лот(ов) — продастся сколько есть; всю позицию можно продать кнопкой «Продать всё».`)) return;
-    setQuickMsg(`отправляю ${act === 'BUY' ? 'покупку' : 'продажу'} ${n} лот(ов) ${ticker}…`);
+    setQuickBusy(true);
+    setQuickMsg(`отправляю ${act === 'BUY' ? 'покупку' : 'продажу'} ${n} лот(ов) ${ticker}… (кнопки заблокированы до ответа брокера)`);
     try {
       const r = await api.post<{ orders: { type: string; error?: string; status?: string }[] }>(
         '/api/agent/execute', { ticker, action: act, lots: n });
+      const rejected = r.orders.find((o) => (o.type || '').endsWith('_rejected'));
       const err = r.orders.find((o) => o.error);
-      setQuickMsg(err ? `⚠ ${err.error}` :
-        `✓ ${act === 'BUY' ? 'Куплено' : 'Продано'} ${n} лот(ов) ${ticker} — ордер отправлен`);
+      setQuickMsg(err ? `⚠ ${err.error}`
+        : rejected ? `⚠ Брокер отклонил заявку ${ticker} (${rejected.status || 'REJECTED'}) — сделки не было`
+        : `✓ ${act === 'BUY' ? 'Куплено' : 'Продано'} ${n} лот(ов) ${ticker} — ордер отправлен`);
       setTimeout(loadPortfolio, 1000);
       setTimeout(loadAgent, 1000);
     } catch (e) {
       setQuickMsg(`⚠ ${(e as Error).message}`);
+    } finally {
+      setQuickBusy(false);
     }
   };
 
   // Продать ВСЮ позицию выбранной бумаги (сколько есть на счёте)
   const quickSellAll = async () => {
+    if (quickBusy) return;
     if (!window.confirm(`Продать ВСЮ позицию ${ticker} по рынку (сколько есть на счёте)?`)) return;
-    setQuickMsg(`отправляю продажу всей позиции ${ticker}…`);
+    setQuickBusy(true);
+    setQuickMsg(`отправляю продажу всей позиции ${ticker}… (кнопки заблокированы до ответа брокера)`);
     try {
       const r = await api.post<{ orders: { type: string; error?: string; status?: string }[] }>(
         '/api/agent/execute', { ticker, action: 'SELL' });
+      const rejected = r.orders.find((o) => (o.type || '').endsWith('_rejected'));
       const err = r.orders.find((o) => o.error);
-      setQuickMsg(err ? `⚠ ${err.error}` : `✓ Позиция ${ticker} продана — ордер отправлен`);
+      setQuickMsg(err ? `⚠ ${err.error}`
+        : rejected ? `⚠ Брокер отклонил заявку ${ticker} (${rejected.status || 'REJECTED'}) — сделки не было`
+        : `✓ Позиция ${ticker} продана — ордер отправлен`);
       setTimeout(loadPortfolio, 1000);
     } catch (e) {
       setQuickMsg(`⚠ ${(e as Error).message}`);
+    } finally {
+      setQuickBusy(false);
     }
   };
 
@@ -545,7 +561,8 @@ export default function Dashboard() {
   const money = (v: number | null | undefined, sign = false) =>
     v == null ? '—' : `${sign && v > 0 ? '+' : ''}${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(v)} ₽`;
 
-  // Обзор журнала: Ollama разбирает наши сделки (fallback — техника)
+  // Обзор журнала: Ollama разбирает наши сделки (fallback — техника).
+  // Разборы ХРАНЯТСЯ в БД: при загрузке показываем последний сохранённый.
   const [journalReview, setJournalReview] = useState<{ text: string; source: string } | null>(null);
   const [jrLoading, setJrLoading] = useState(false);
 
@@ -555,6 +572,14 @@ export default function Dashboard() {
       .then(setJournalReview)
       .catch((e) => setJournalReview({ text: (e as Error).message, source: 'error' }))
       .finally(() => setJrLoading(false));
+  }, []);
+
+  useEffect(() => {
+    // последний сохранённый разбор — чтобы ответ модели не пропадал с экраном
+    api.get<{ review: { text: string; source: string; ts: string } | null }>(
+      '/api/agent/journal-review')
+      .then((r) => { if (r.review) setJournalReview(r.review); })
+      .catch(() => {});
   }, []);
 
   const loadAgent = useCallback(() => {
@@ -630,9 +655,10 @@ export default function Dashboard() {
     setGptBusy(true); setGptMsg(''); setGptAnswer(null);
     try {
       const st = await api.post<AdvisorStatus>('/api/advisor/login');
+      // запуск теперь в фоне (Cloudflare до минуты): окно появится через 5–30 с
       setGptMsg(st.logged_in
         ? '✅ GPT подключён — можно спрашивать.'
-        : `Окно Chrome открыто. Войди в нём руками и нажми «✅ Я вошёл». ${st.error || ''}`);
+        : 'Открываю окно Chrome с Merlin (5–30 с, Cloudflare проверяет)… Войди в нём руками и нажми «✅ Я вошёл».');
     } catch (e) {
       setGptMsg((e as Error).message);
     } finally {
@@ -870,6 +896,8 @@ export default function Dashboard() {
                 <div className="manual-stepper" title="Сколько лотов купить или продать. 1 лот — минимальная единица сделки; у разных бумаг в лоте разное число штук (см. бейдж «1 лот = N шт»).">
                   <button className="step-btn" onClick={() => setQuickLots(Math.max(1, quickLots - 1))} title="Минус лот">−</button>
                   <input type="number" min={1} max={100000} value={quickLots}
+                         onFocus={(e) => e.target.select()}
+                         onClick={(e) => (e.target as HTMLInputElement).select()}
                          onChange={(e) => setQuickLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
                   <button className="step-btn" onClick={() => setQuickLots(quickLots + 1)} title="Плюс лот">+</button>
                   <span className="manual-sum">
@@ -878,18 +906,18 @@ export default function Dashboard() {
                 </div>
                 <div className="manual-actions">
                   <button className="manual-btn buy"
-                          onClick={() => quickTrade('BUY')}
+                          onClick={() => quickTrade('BUY')} disabled={quickBusy}
                           title={`Купить ${quickLots} лот(ов) ${ticker} лимитной заявкой по текущей цене. Без стоп-лосса! Повторная покупка = усреднение позиции.`}>
-                    ▲ Купить {quickLots} лот(ов)
+                    {quickBusy ? '… жду брокера' : `▲ Купить ${quickLots} лот(ов)`}
                   </button>
                   <button className="manual-btn sell"
-                          onClick={() => quickTrade('SELL')}
+                          onClick={() => quickTrade('SELL')} disabled={quickBusy}
                           title={`Продать ${quickLots} лот(ов) ${ticker} по рынку. Если на счёте меньше — заявка не пройдёт; для продажи всей позиции есть «Продать всё».`}>
-                    ▼ Продать {quickLots} лот(ов)
+                    {quickBusy ? '… жду брокера' : `▼ Продать ${quickLots} лот(ов)`}
                   </button>
                   {held && Number(held.lots) > 0 && (
                     <button className="manual-btn sell-all"
-                            onClick={quickSellAll}
+                            onClick={quickSellAll} disabled={quickBusy}
                             title={`Продать ВСЮ позицию ${ticker} (${held.lots} лот(ов)) по рынку — то же, что «Продать» на вердикте модели.`}>
                       ✖ Всё ({held.lots})
                     </button>
@@ -1390,7 +1418,12 @@ export default function Dashboard() {
           )}
         </div>
         {journalReview && (
-          <pre className="journal-review">{journalReview.text}</pre>
+          <pre className="journal-review"
+               title={(journalReview as { ts?: string }).ts
+                 ? `Разбор от ${(journalReview as { ts?: string }).ts} (сохранён в БД)`
+                 : 'Разбор сохраняется в БД — переживает перезагрузку страницы'}>
+            {journalReview.text}
+          </pre>
         )}
         {!journalReview && !jrLoading && (
           <p className="muted" style={{ fontSize: 13 }}>

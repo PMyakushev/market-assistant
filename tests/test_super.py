@@ -1361,3 +1361,42 @@ def test_no_autobuy_set_contents():
     # акции из кандидатов остаются торгуемыми
     assert "SBER" not in NO_AUTOBUY_TICKERS
     assert "HYDR" not in NO_AUTOBUY_TICKERS
+
+
+def test_wait_order_confirmed():
+    """Журнал пишет сделку только после факта исполнения, отклонённую — не пишет."""
+    import app.main as m
+
+    class FakeSeq:
+        def __init__(self, seq):
+            self.seq = list(seq)
+
+        def get_order_state(self, order_id):
+            return {"status": self.seq.pop(0) if self.seq else "EXECUTION_REPORT_STATUS_FILL",
+                    "lots_executed": 0}
+
+    class FakeFill:
+        def get_order_state(self, order_id):
+            return {"status": "EXECUTION_REPORT_STATUS_FILL", "lots_executed": 3}
+
+    # отказ брокера фиксируется сразу
+    assert m._wait_order_confirmed(
+        FakeSeq(["EXECUTION_REPORT_STATUS_REJECTED"]), "F", "1", wait_s=1) == "REJECTED"
+    # отменённая заявка — тоже отказ
+    assert m._wait_order_confirmed(
+        FakeSeq(["EXECUTION_REPORT_STATUS_CANCELLED"]), "F", "1b", wait_s=1) == "REJECTED"
+    # исполнение с lots_executed>0 возвращается как есть
+    assert m._wait_order_confirmed(FakeFill(), "F", "2", wait_s=1) == "EXECUTION_REPORT_STATUS_FILL"
+    # пустой orderId — UNKNOWN (не блокируем)
+    assert m._wait_order_confirmed(FakeSeq([]), "F", "", wait_s=0) == "UNKNOWN"
+    # статус отдаётся, но исполнения нет и время вышло — UNKNOWN/последний статус
+    assert m._wait_order_confirmed(FakeSeq(["EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"]),
+                                   "F", "3", wait_s=0) == "EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"
+
+
+def test_get_order_state_demo():
+    """В DEMO статус всегда FILL — демо-журнал ведётся как раньше."""
+    from app.tinkoff_client import TinkoffClient
+    c = TinkoffClient(token="")   # без токена -> demo
+    st = c.get_order_state("DEMO-123")
+    assert st["status"] == "FILL" and st["demo"] is True
