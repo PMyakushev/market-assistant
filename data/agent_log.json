@@ -1,5 +1,752 @@
 [
  {
+  "ts": "2026-12-28 11:13",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя тон нейтральный. Технический стоп для лонга находится ниже текущей цены.",
+    "stop_loss_price": 2.1671,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.6,
+    "score": 35.5,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -32.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.2036,
+    "micro_trend": "за 70 мин: -0.60%, последний час: -0.43%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате и нейтральный тон рынка поддерживают позитивный тренд. Микро-тренд также положительный.",
+    "stop_loss_price": 11.2036,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.49,
+    "score": 65.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -17.0
+    },
+    "atr_stop_recommended": 0.464,
+    "micro_trend": "за 200 мин: -1.58%, последний час: -1.16%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Микро-тренд вниз, цена отставает от рекордного результата.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.97,
+    "score": 59.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -1.68
+    },
+    "atr_stop_recommended": 269.6354,
+    "micro_trend": "за 200 мин: -0.73%, последний час: -0.68%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Микро-тренд вниз, цена отставает от рекордного результата.",
+    "stop_loss_price": null,
+    "take_profit_price": 269.6354,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -17.0
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -1.68
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "LQDT",
+    "action": "BUY",
+    "error": "Рынок по LQDT сейчас закрыт — заявка не отправлена. Агент повторит попытку на следующем прогоне (суббота: сессия 09:50–19:00 МСК; будни: 10:00–18:50, вечер 19:05–23:50)."
+   },
+   {
+    "ticker": "TGLD",
+    "action": "BUY",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-28 11:06",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя цена только немного поднялась. Технический стоп для лонга находится ниже текущей цены.",
+    "stop_loss_price": 2.1671,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.62,
+    "score": 36.4,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -32.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.2236,
+    "micro_trend": "за 65 мин: -0.43%, последний час: -0.43%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя технический тренд нейтральный.",
+    "stop_loss_price": 11.2236,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 66.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -10.8
+    },
+    "atr_stop_recommended": 0.4684,
+    "micro_trend": "за 195 мин: -0.74%, последний час: +0.26%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технический тренд нейтральный, микро-тренд отрицательный за последние 195 минут. Новостей о сильных позитивах нет.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 275.47,
+    "score": 59.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.1,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -1.41
+    },
+    "atr_stop_recommended": 270.1354,
+    "micro_trend": "за 195 мин: -0.55%, последний час: -0.50%",
+    "hot_words": [
+     "рекордный результат"
+    ],
+    "hot_score": 2,
+    "hot_details": [
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Микро-тренд в негативе, цена отставает от рекордного результата.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -10.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -1.41
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "LQDT",
+    "action": "BUY",
+    "error": "Рынок по LQDT сейчас закрыт — заявка не отправлена. Агент повторит попытку на следующем прогоне (суббота: сессия 09:50–19:00 МСК; будни: 10:00–18:50, вечер 19:05–23:50)."
+   },
+   {
+    "ticker": "TGLD",
+    "action": "BUY",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-28 10:39",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: timed out); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.5,
+    "score": 31.5,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -31.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.1036,
+    "micro_trend": "за 45 мин: -1.46%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: timed out); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 66.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -4.2
+    },
+    "atr_stop_recommended": 0.4705,
+    "micro_trend": "за 180 мин: -0.32%, последний час: +0.52%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: timed out); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.37,
+    "score": 57.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -0.08
+    },
+    "atr_stop_recommended": 269.06,
+    "micro_trend": "за 185 мин: -0.95%, последний час: -0.94%",
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: timed out); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -4.2
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -0.08
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-28 10:32",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Технический стоп для лонга близок к текущей цене, риск высок.",
+    "stop_loss_price": 2.1671,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.59,
+    "score": 35.1,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -32.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.1936,
+    "micro_trend": "за 30 мин: -0.69%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Техскор нейтральный, стратегии отмечают продажу, микро-тренд вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 67.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -4.4
+    },
+    "atr_stop_recommended": 0.4709,
+    "micro_trend": "за 160 мин: -0.24%, последний час: +0.50%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технический тренд ослабел, микро-тренд в минусе и низкая цена.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.73,
+    "score": 60.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -0.05
+    },
+    "atr_stop_recommended": 271.6321,
+    "micro_trend": "за 160 мин: -0.10%, последний час: -0.07%",
+    "action": "SELL",
+    "confidence": 60,
+    "reason": "Технический тренд нейтральный, микро-тренд вниз и небольшой убыток в портфеле.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -4.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -0.05
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "SBER",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-28 10:26",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Технический стоп для лонга находится близко к текущей цене, что снижает вероятность убытков. Стратегии рекомендуют держать позицию.",
+    "stop_loss_price": 2.1671,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.59,
+    "score": 35.1,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -32.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.1936,
+    "micro_trend": "за 25 мин: -0.69%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Техскор нейтральный, стратегии голосуют на продажу. Микро-тренд отрицательный.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 67.2,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -5.4
+    },
+    "atr_stop_recommended": 0.4712,
+    "micro_trend": "за 155 мин: -0.18%, последний час: +0.56%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технический тренд вниз, нейтральный тон новостей и отрицательный микро-тренд за последние 155 минут.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.77,
+    "score": 60.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 13.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.0
+    },
+    "atr_stop_recommended": 271.6721,
+    "micro_trend": "за 155 мин: -0.08%, последний час: -0.03%",
+    "action": "SELL",
+    "confidence": 65,
+    "reason": "Технический тренд нейтральный, микро-тренд вниз и отсутствие новых новостных триггеров.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -5.4
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.0
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "SBER",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-28 10:17",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Технический стоп для лонга находится выше текущей цены, что снижает вероятность быстрой убыточной сделки. Свободных денег недостаточно для покупки даже одной акции.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.59,
+    "score": 35.1,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -32.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.1936,
+    "micro_trend": "за 15 мин: -0.69%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Техскор нейтральный, стратегии отмечают продажу. Микро-тренд вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.5,
+    "score": 66.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -5.8
+    },
+    "atr_stop_recommended": 0.4701,
+    "micro_trend": "за 145 мин: -0.40%, последний час: +0.26%",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технический тренд ослабел, цена находится ниже уровня технического стопа. Портфель в минусе.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 276.63,
+    "score": 60.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": 0.08
+    },
+    "atr_stop_recommended": 271.5321,
+    "micro_trend": "за 145 мин: -0.13%, последний час: -0.09%",
+    "action": "SELL",
+    "confidence": 65,
+    "reason": "Технический тренд нейтральный, микро-тренд вниз и цена близка к техническому стопу.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -5.8
+   },
+   {
+    "ticker": "SBER",
+    "pnl": 0.08
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   },
+   {
+    "ticker": "SBER",
+    "action": "SELL",
+    "error": "Отправка заявок в реальном (продовом) контуре отключена. Режим полуавтомата: включите галочку «Разрешить реальные ордера» во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), или используйте песочницу T_INVEST_SANDBOX=true."
+   }
+  ]
+ },
+ {
   "ts": "2026-12-27 18:20",
   "trigger": "manual",
   "advice": [
@@ -5622,360 +6369,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.8
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:40",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 2.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.8
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.25%, последний час: +0.19%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 2.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.8
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:34",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.82
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.22%, последний час: +0.20%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.82
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:29",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 130 мин: +0.30%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.56
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.10%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.56
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:23",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 135 мин: +0.02%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.61
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.12%, последний час: +0.19%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.61
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:17",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 135 мин: +0.02%, последний час: +0.12%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.8
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.19%, последний час: +0.26%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.8
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:11",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 135 мин: +0.32%, последний час: +0.16%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.01
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: -0.10%, последний час: -0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.01
    }
   ],
   "executions": []

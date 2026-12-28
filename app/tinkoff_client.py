@@ -514,7 +514,10 @@ class TinkoffClient:
             self._all_instruments = out
             return out
         for label, method in classes:
-            data = self._request(method, {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
+            try:
+                data = self._request(method, {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
+            except Exception:
+                data = {"instruments": []}
             items = []
             for ins in data.get("instruments", []):
                 items.append({
