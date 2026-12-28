@@ -41,6 +41,16 @@ export default function CandleChart({ candles, why, calib, season }: {
   const boxRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; start: number; count: number } | null>(null);
 
+  // ВАЖНО (баг «чёрный экран 28.12»): ВСЕ хуки — до любых ранних return.
+  // Раньше useMemo для прогноза стоял ПОСЛЕ ветки сезонности: при «3Г» он не
+  // вызывался, число хуков скакало между рендерами — React валил всё дерево
+  // («Rendered fewer hooks than expected»), страница темнела целиком.
+  // Прогноз считаем всегда — в сезонном режиме он просто не рисуется.
+  const fc = useMemo(() => {
+    const r = computeForecast(candles, 60, 3, calib ?? null);
+    return r ? { points: r.points, trend: r.trend } : null;
+  }, [candles, calib]);
+
   // новый тикер/данные — сброс окна на всю историю
   useEffect(() => { setView([0, candles.length]); }, [candles]);
 
@@ -168,10 +178,6 @@ export default function CandleChart({ candles, why, calib, season }: {
 
   // конус рисуем, когда окно досматривает последнюю свечу (иначе — за краем);
   // прогноз откалиброван журналом (band_mult/drift_scale), если накопились факты
-  const fc = useMemo(() => {
-    const r = computeForecast(candles, 60, 3, calib ?? null);
-    return r ? { points: r.points, trend: r.trend } : null;
-  }, [candles, calib]);
   const fut = e0 === n && fc ? fc.points.length : 0;
 
   let lo = Math.min(...vis.map((c) => c.low));
