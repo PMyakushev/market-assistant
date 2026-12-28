@@ -64,8 +64,19 @@ app/score.py (скоринг 0..100)          app/backtest.py (бэктест vs
         ▼
 app/prompt_builder.py (собирает контекст) → app/llm_client.py (Ollama /api/chat, format=json)
         ▼
-app/risk_manager.py (жёсткий фильтр: уверенность, стоп, R/R, лимиты) → UI (React)
+app/risk_manager.py (жёсткий фильтр: уверенность, стоп, R/R, лимиты)
+        ▼
+app/gpt_advisor.py (платный GPT через getmerlin.in/Selenium — ТРЕТИЙ ГОЛОС; если
+        GPT жив, через него прогоняется всё: сделки автопилота, кабина, подборка)
+        ▼
+UI (React): дашборд-кабина + вкладки Автотрейдер / GPT / Новости / Настройки
 ```
+
+ИТОГ РЕШЕНИЯ = среднее ТРЁХ равных голосов (1:1:1, владелец 28.12):
+① математический анализ (тех-карта) ② рынок/новости (`_market_situation_score`)
+③ платный GPT (видит оба пункта; против сделки → сделка отменяется).
+Журнал advisor_qa — «учебник»: прошлые вердикты GPT подмешиваются в следующие
+вопросы, локальная модель учится на его обоснованиях.
 
 ### Ключевые файлы
 
@@ -83,9 +94,14 @@ app/risk_manager.py (жёсткий фильтр: уверенность, сто
 | `app/news.py` | RSS + тональность; **направления**: econ (макро), секторы (валюта/нефтегаз/банки/металлы/тех/ритейл/энергетика/облигации), любой тикер — `direction_digest()`; сухие выжимки БЕЗ LLM |
 | `app/depth.py` | Глубокий анализ: ~3 года свечей кусками (`collect_history`), сезонность по месяцам, выбросы \|z\|>3, коридор 3 лет, итоги по годам; нарратив кодом или LLM |
 | `app/llm_client.py` | Ollama /api/chat, format=json, `extract_json` (устойчивый разбор) |
+| `app/gpt_advisor.py` | Платный GPT-советник (getmerlin.in, Selenium + профиль Chrome). ask/fetch_answer/build_question/parse_levels, журнал advisor_qa (эхо-фильтр), постоянная лента data/gpt_events.jsonl. Голос ⅓ в итоговом решении 1:1:1 |
+| `app/styles.py` | 4 модели торговли (свинг/моментум/позиционная/долгосрочная) + бэктест правил каждой |
+| `app/agent.py` | Автопилот: фоновый цикл, тумблеры в data/agent_state.json, предохранители (EV-гейт ≥ ~1.1%, чёрный список 7 дней, cooldown, NO_AUTOBUY, GPT-гейт) |
+| `app/forecast_journal.py` / `app/swing_journal.py` | Самокоррекция: прогноз→факт→калибровка (band_mult/drift_scale); свинг WIN/LOSS/FLAT + винрейт по неделям |
+| `app/market_regime.py` | IMOEX-поводырь (SNDX/MOEX ISS): штраф лонгов на падающем рынке |
 | `prompts/` | SYSTEM_PROMPT.md ({min_confidence} подставляется), USER_PROMPT_TEMPLATE.md, Modelfile_qwen32k (осн., RTX 5060 Ti) / Modelfile_qwen7b (слабые машины) / Modelfile_qwen32b (64+ ГБ ОЗУ) |
-| `frontend/src/pages/` | Dashboard (график+анализ+скоринг-карточки ватчлиста), News, Settings (токен+коллектор+статистика) |
-| `tests/` | pytest, 55 passed (запуск из корня: `pytest`) |
+| `frontend/src/pages/` | Dashboard (кабина + ручник + стили + подборка + журнал прогнозов), News, Settings, GptAdvisor (/gpt), AutoTrader (/autotreader) |
+| `tests/` | pytest, 119 passed (запуск из корня: `pytest`; тесты изолированы от живой БД) |
 | `ЗАПУСК.bat` | единая точка: сам ставит при отсутствии, потом бэк+фронт+браузер |
 | `АГЕНТ_АВТОЗАПУСК.bat` | Ollama + прогрев + бэкенд + UI + браузер |
 

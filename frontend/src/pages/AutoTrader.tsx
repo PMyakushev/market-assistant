@@ -110,6 +110,40 @@ export default function AutoTrader() {
           {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент только советует, сделки не идут. </>}
           {st?.enabled ? <>⏱ Таймер <b>вкл</b>.</> : <>⏸ Таймер выкл.</>}
         </p>
+        {/* ПОЧЕМУ НЕТ СДЕЛОК: разбор последнего прогона человеческим языком */}
+        {(() => {
+          const last = history[0];
+          const lines: string[] = [];
+          if (!last) {
+            lines.push('Прогонов ещё не было — нажми «⟳ Прогон сейчас», и через пару минут здесь появится разбор.');
+          } else {
+            const adv = last.advice || [];
+            const up = (s?: string) => (s || '').toUpperCase();
+            const holds = adv.filter((a) => up(a.action) === 'HOLD').length;
+            const buys = adv.filter((a) => up(a.action) === 'BUY').length;
+            const sells = adv.filter((a) => up(a.action) === 'SELL').length;
+            const llmDown = adv.some((a) => (a.reason || '').includes('LLM недоступна'));
+            const execs = last.executions || [];
+            const skipped = execs.filter((x) => x.skipped).length;
+            const errors = execs.filter((x) => x.error).length;
+            const done = execs.filter((x) => x.orders).length;
+            if (adv.length === 0) lines.push('Прогон не посчитал ни одной бумаги (нет данных по счёту/пулу) — смотри журнал ниже.');
+            if (llmDown) lines.push('🧠 Локальная модель (Ollama) не запущена на этом ПК — решения принимает только техника (Ollama можно не запускать: есть платный GPT, но технику он не заменяет полностью).');
+            if (adv.length > 0 && holds === adv.length) lines.push(`⚖️ Все ${adv.length} бумаг — ДЕРЖАТЬ: модель не видит повода ни покупать, ни продавать. Отсутствие сделок — это её решение, а не поломка.`);
+            if (buys) lines.push(`📈 Сигналов «покупать»: ${buys} — по ним видно ниже, что их отсеяло (слабая уверенность, лимиты, GPT против).`);
+            if (sells) lines.push(`📉 Сигналов «продавать»: ${sells} — их судьба в журнале ниже.`);
+            if (skipped) lines.push(`🛡 Предохранители отсеяли ${skipped} попытк(и) — причины рядом с каждой в журнале прогона.`);
+            if (errors) lines.push(`⚠️ Заявок с ошибкой: ${errors} (рынок закрыт, бумага не торгуется API и т.п.) — текст ошибки в журнале.`);
+            if (done) lines.push(`✅ Исполненных заявок в последнем прогоне: ${done} — сделки в журнале сделок ниже.`);
+          }
+          return (
+            <div style={{ background: 'var(--bg, rgba(127,127,127,.08))', borderRadius: 8,
+                          padding: '8px 12px', margin: '8px 0', fontSize: 13 }}>
+              <b>{last ? `Что произошло в прогоне ${last.ts}:` : 'Статус:'}</b>
+              {lines.map((l, i) => <div key={i} style={{ marginTop: 2 }}>{l}</div>)}
+            </div>
+          );
+        })()}
         {st?.last_error && (
           <p className="badge block">ошибка последнего прогона: {st.last_error}</p>
         )}
