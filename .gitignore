@@ -18,3 +18,5 @@ data/*.db
 *.log
 *.tmp
 .checks/
+
+data/universe_cache.json
