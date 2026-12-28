@@ -251,6 +251,15 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => { loadPortfolio(); }, [loadPortfolio]);
+  // счёт должен обновляться сам (просьба владельца 28.12: «счёт как будто
+  // не обновляется, а автопилот пишет что купил») — каждые 45 с + после
+  // каждого фокуса на вкладке
+  useEffect(() => {
+    const id = setInterval(loadPortfolio, 45000);
+    const onVis = () => { if (document.visibilityState === 'visible') loadPortfolio(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
+  }, [loadPortfolio]);
 
   // ===== Подборка «что купить на сумму» (тех + ансамбль + новости) =====
   interface RecPick {
@@ -637,7 +646,7 @@ export default function Dashboard() {
     }
   };
 
-  // ===== Платный GPT-советник (getmerlin.in): «60% правды» против локальной =====
+  // ===== Платный GPT-советник (getmerlin.in): один из трёх равных голосов =====
   const askGpt = async () => {
     setGptBusy(true); setGptMsg(''); setGptAnswer(null);
     try {
@@ -1558,7 +1567,7 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* ===== Платный GPT-советник: «60% правды» ===== */}
+            {/* ===== Платный GPT-советник: голос №3 из трёх ===== */}
             <div className="gpt-row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
               <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <span className="muted" style={{ fontSize: 13 }}>🧠 Платный GPT (вес 60%):</span>

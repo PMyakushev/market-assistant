@@ -28,7 +28,7 @@ from pydantic import BaseModel
 
 from .analysis import analysis_summary
 from .depth import (collect_history, depth_analysis, forecast_cone,   # noqa: F401
-                    llm_narrative_prompt, narrative_text)
+                    llm_narrative_prompt, monthly_seasonality, narrative_text)
 from .backtest import run_backtest
 from .config import config
 from .database import (add_agent_trade, add_journal_review, agent_trades_list,
@@ -1100,6 +1100,44 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         "local_verdict": action,
         "local_conf": adv.get("confidence"),
     }
+    # НОВОСТИ по бумаге — в вопрос (просьба владельца: «интересуйся новостями,
+    # как компания справляется», а не сухой вопрос по цифрам)
+    try:
+        items = fetch_news(feeds=_parse_feeds())
+        lines, _tone = digest_for_ticker(items, ticker, hours=24)
+        ctx["news_items"] = [str(x) for x in lines[:4]]
+    except Exception:  # noqa: BLE001 — новости не блокируют сделку
+        pass
+    # СЕЗОННОСТЬ + ПРОГНОЗНЫЙ КОНУС — каждая цифра вопроса подкреплена методом
+    try:
+        candles, _src = _fetch_candles(ticker, 120)
+        if len(candles) >= 30:
+            cur_month = datetime.now().month
+            row = next((r for r in (monthly_seasonality(candles).get("months") or [])
+                        if r.get("month") == cur_month and r.get("years")), None)
+            if row:
+                ctx["season"] = (f"месяц {cur_month:02d}: средняя доходность "
+                                 f"{row.get('avg_%')}%, таких лет {row.get('years')} "
+                                 f"(винрейт {row.get('win_rate_%')}%)")
+            cal = None
+            try:
+                _conn2 = create_connection(str(config.DB_PATH))
+                cal = calibration_for(_conn2, ticker) if _conn2 else None
+                _conn2.close()
+            except Exception:  # noqa: BLE001
+                cal = None
+            cal = cal or {"band_mult": 1.0, "drift_scale": 1.0}
+            fc = forecast_cone(candles, horizon=3, fit_days=60,
+                               band_mult=cal.get("band_mult", 1.0),
+                               drift_scale=cal.get("drift_scale", 1.0))
+            if fc and fc.get("points"):
+                p = fc["points"][-1]
+                ctx["forecast"] = (f"центр {p['center']} ₽, коридор "
+                                   f"[{p['lower']} … {p['upper']}] ₽ "
+                                   f"(инерция {fc.get('trend', '—')}, "
+                                   f"за 3 дня {fc.get('change_5d_%', '—')}%/5д)")
+    except Exception:  # noqa: BLE001 — история не блокирует сделку
+        pass
     # прошлые мнения GPT — в вопрос (GPT помнит, что сам советовал раньше)
     try:
         conn = create_connection(str(config.DB_PATH))
@@ -1121,7 +1159,8 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         except Exception:  # noqa: BLE001 — журнал не критичен
             pass
         return {"verdict": verdict, "confidence": conf,
-                "stop": stop_l, "take": take_l, "answer": answer}
+                "stop": stop_l, "take": take_l, "answer": answer,
+                "market_conf": _market_situation_score(tone_n, regime)}
     except Exception as exc:  # noqa: BLE001 — GPT капризничает, не блокируем
         return {"error": str(exc)}
 
@@ -1137,8 +1176,8 @@ def _agent_auto_execute(entry: dict) -> list:
     открывается вовсе. SELL блокируется только по тому же чёрному списку.
     СИМБИОЗ: перед каждой сделкой автопилот спрашивает платный GPT (если тот
     подключён): GPT против сделки — сделка отменяется; GPT за — уверенность
-    пересчитывается с весом 0.6 GPT / 0.4 локальная модель. Ответ GPT оседает
-    в обучалке (advisor_qa → прошлые вердикты в промптах локальной модели).
+    = среднее трёх равных голосов (техника + рынок/новости + GPT). Ответ GPT
+    оседает в обучалке (advisor_qa → прошлые вердикты в промптах локальной модели).
     """
     executions: list = []
     buys = 0
@@ -1183,12 +1222,13 @@ def _agent_auto_execute(entry: dict) -> list:
                     "gpt_opinion": consult["answer"][:200]})
                 continue
             if consult["confidence"] is not None:
-                conf = int(round((1 - gpt_advisor.GPT_WEIGHT) * conf
-                                 + gpt_advisor.GPT_WEIGHT * consult["confidence"]))
+                # итог 1:1:1 (владелец 28.12): математика + рынок/новости + GPT
+                mk = int(consult.get("market_conf") or 50)
+                conf = int(round((conf + mk + consult["confidence"]) / 3))
                 adv["confidence"] = conf
                 adv["reason"] = (str(adv.get("reason") or "")
-                                 + f" [GPT: {consult['verdict']} "
-                                 f"{consult['confidence']}%]")
+                                 + f" [голоса: техника+рынок {mk}, "
+                                   f"GPT {consult['confidence']}%]")
         if act == "BUY":
             if adv.get("kind") != "buy":
                 continue
@@ -2493,9 +2533,29 @@ def news_impact(hours: int = 24) -> dict:
 
 
 # ====================== платный GPT-советник (getmerlin.in) ======================
-# Ответ внешнего GPT = «60% правды» (вес 0.6), локальная модель = 0.4.
+# ИТОГ = ТРИ РАВНЫХ ГОЛОСА (владелец 28.12: вес GPT «плюс-минус», а не решает
+# единолично — итог 1:1:1):  1) математика (тех-анализ/локальная модель),
+# 2) ситуация на рынке + новости,  3) совет GPT (он видит оба пункта выше).
 # Каждый вопрос-ответ пишется в advisor_qa и подмешивается в промпт локальной
 # модели — так локальная учится на чужих сильных вердиктах.
+
+
+def _market_situation_score(news_tone: int | None, regime: str | None) -> int:
+    """Голос №2 «ситуация на рынке и новости» (0..100).
+
+    50 = нейтрально; тон новостей за сутки (±1) и тренд IMOEX-поводыря
+    сдвигают оценку. Это самостоятельный голос, а не примесь к технике:
+    математика может говорить «покупай», но негативный фон должен тянуть
+    итог вниз."""
+    s = 50
+    if news_tone:
+        s += 12 if news_tone > 0 else -12
+    r = (regime or "").lower()
+    if "up" in r or "рост" in r:
+        s += 8
+    elif "down" in r or "паден" in r:
+        s -= 8
+    return int(max(0, min(100, s)))
 
 class AdvisorAskIn(BaseModel):
     ticker: str
@@ -2651,6 +2711,7 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
     except Exception:  # noqa: BLE001 — ансамбль не обязателен
         local_verdict, local_conf = "HOLD", 50
     news_items: list[str] = []
+    tone = 0
     try:
         items = fetch_news(feeds=_parse_feeds())
         lines, tone = digest_for_ticker(items, ticker, hours=24)
@@ -2706,6 +2767,34 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
         "local_verdict": local_verdict, "local_conf": local_conf,
         "gpt_opinions": gpt_ops,
     }
+    # сезонность + прогнозный конус — в вопрос тоже (каждая цифра подкреплена
+    # методом: monthly_seasonality 3 года + регрессия с калибровкой журнала)
+    try:
+        cur_month = datetime.now().month
+        row = next((r for r in (monthly_seasonality(raw).get("months") or [])
+                    if r.get("month") == cur_month and r.get("years")), None)
+        if row:
+            local_ctx["season"] = (f"месяц {cur_month:02d}: средняя доходность "
+                                   f"{row.get('avg_%')}%, таких лет {row.get('years')} "
+                                   f"(винрейт {row.get('win_rate_%')}%)")
+        cal = None
+        try:
+            _conn3 = create_connection(str(config.DB_PATH))
+            cal = calibration_for(_conn3, ticker) if _conn3 else None
+            _conn3.close()
+        except Exception:  # noqa: BLE001
+            pass
+        cal = cal or {"band_mult": 1.0, "drift_scale": 1.0}
+        fc = forecast_cone(raw, horizon=3, fit_days=60,
+                           band_mult=cal.get("band_mult", 1.0),
+                           drift_scale=cal.get("drift_scale", 1.0))
+        if fc and fc.get("points"):
+            p = fc["points"][-1]
+            local_ctx["forecast"] = (f"центр {p['center']} ₽, коридор "
+                                     f"[{p['lower']} … {p['upper']}] ₽ "
+                                     f"(инерция {fc.get('trend', '—')})")
+    except Exception:  # noqa: BLE001 — история не должна ломать вопрос
+        pass
     question = gpt_advisor.build_question(ticker, action, local_ctx)
     try:
         answer = gpt_advisor.ask(question, timeout=150)
@@ -2720,10 +2809,12 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
     except Exception as exc:  # noqa: BLE001 — журнал не должен ломать ответ
         log.warning("advisor_qa journal: %s", exc)
 
-    # смешение: 0.4 локальная + 0.6 GPT; нет вердикта GPT — остаётся локальный
+    # ИТОГ 1:1:1 (владелец 28.12): математика + рынок/новости + GPT —
+    # три равных голоса, GPT не решает единолично
     base_conf = local_conf if 0 <= local_conf <= 100 else 50
+    market_conf = _market_situation_score(tone, regime)
     gpt_c = gpt_conf if gpt_conf is not None else 50
-    final_conf = round(0.4 * base_conf + 0.6 * gpt_c)
+    final_conf = round((base_conf + market_conf + gpt_c) / 3)
     final_verdict = gpt_verdict or local_verdict
     agree = bool(gpt_verdict) and (
         gpt_verdict == local_verdict or
@@ -2733,6 +2824,8 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
     return {
         "ticker": ticker, "action": action, "price": price,
         "local": {"verdict": local_verdict, "confidence": local_conf},
+        "market": {"confidence": market_conf,
+                   "news_tone": tone, "regime": regime},
         "gpt": {"verdict": gpt_verdict, "confidence": gpt_conf},
         "final": {"verdict": final_verdict, "confidence": final_conf,
                   "agreement": agree},

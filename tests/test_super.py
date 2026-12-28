@@ -851,6 +851,9 @@ def test_agent_schedule_run_history(tmp_path, monkeypatch):
     """Таймер вкл/выкл, разовый прогон пишет журнал, история читается."""
     from app import agent as ag
     monkeypatch.setattr(ag, "_LOG_PATH", tmp_path / "agent_log.json")
+    # ВАЖНО: состояние (тумблеры) тоже в песочницу — иначе тест выключает
+    # РЕАЛЬНЫЙ автопилот владельца (data/agent_state.json перезаписывается)
+    monkeypatch.setattr(ag, "_STATE_PATH", tmp_path / "agent_state.json")
     ag.set_runner(lambda: {"cash": 1323.12, "advice": [
         {"ticker": "SBER", "kind": "buy", "action": "BUY", "advice_source": "tech"}]})
     try:

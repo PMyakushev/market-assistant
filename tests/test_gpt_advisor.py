@@ -75,7 +75,10 @@ def test_build_question_contains_context_and_format():
     })
     for marker in ("GAZP", "1.2%", "-3%", "1 000 000", "128", "10 лот(а)",
                    "Газпром повысил дивиденды", "HOLD — ждать отчёт",
-                   "что делать дальше", "стоп", "тейк"):
+                   "стоп", "тейк",
+                   # многогранный формат 28.12: не сухой вопрос по цифрам
+                   "ГОРИЗОНТ", "КЛЮЧЕВОЙ ФАКТОР", "НОВОСТНОЙ ФОН",
+                   "РИСКИ", "ЧТО ПРОВЕРИТЬ", "новостях", "сезонность"):
         assert marker in full, f"нет маркера: {marker}"
     q2 = build_question("LQDT", "HOLD", {"price": 1.0})
     assert "оценки позиции" in q2  # HOLD -> «оценки позиции»
@@ -184,16 +187,23 @@ def test_advisor_history_endpoint(tmp_path, monkeypatch):
     assert len(r.json()["items"]) == 1
 
 
-# ---------------- смешение весов 0.4/0.6 ----------------
+# ---------------- смешение: три равных голоса 1:1:1 ----------------
 
 def test_blend_weights():
-    """Формула финальной уверенности: 0.4*локал + 0.6*GPT (проверяем логику
-    эндпоинта по расчёту без HTTP — вынесена в advisor_ask)."""
-    # локал 70, GPT 90 -> 28 + 54 = 82
-    local_conf, gpt_conf = 70, 90
-    assert round(0.4 * local_conf + 0.6 * gpt_conf) == 82
-    # GPT не ответил с процентами (None -> 50): локал 70 -> 28+30 = 58
-    assert round(0.4 * 70 + 0.6 * 50) == 58
+    """Формула финальной уверенности (владелец 28.12: вес GPT «плюс-минус»,
+    итог решают три равных голоса): (математика + рынок/новости + GPT) / 3."""
+    import app.main as m
+    # локал 70, рынок 50, GPT 90 -> 210/3 = 70
+    assert round((70 + 50 + 90) / 3) == 70
+    # GPT не ответил с процентами (None -> 50): (70 + 50 + 50)/3 ≈ 57
+    assert round((70 + 50 + 50) / 3) == 57
+    # голос рынка: нейтральные новости + боковик = 50
+    assert m._market_situation_score(0, "flat") == 50
+    # позитивные новости + рост = 50+12+8 = 70; негатив + падение = 30
+    assert m._market_situation_score(1, "up") == 70
+    assert m._market_situation_score(-1, "down") == 30
+    # границы: клампится в 0..100
+    assert 0 <= m._market_situation_score(None, None) <= 100
 
 
 def test_settings_merlin_fields_not_serialized():
