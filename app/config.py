@@ -62,6 +62,14 @@ class Config:
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
     ANTHROPIC_MODEL: str = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip()
 
+    # --- Платный GPT-советник (getmerlin.in через Selenium) ---
+    # 27.12.2026: ответ внешнего GPT считается «60% правды» (вес 0.6 против
+    # 0.4 у локальной модели) и подмешивается в промпт локальной — она учится.
+    # Креды ТОЛЬКО в .env (MERLIN_LOGIN / MERLIN_PASSWORD), в git не попадают.
+    GPT_ADVISOR_ENABLED: bool = _env_bool("GPT_ADVISOR_ENABLED", True)
+    MERLIN_LOGIN: str = os.getenv("MERLIN_LOGIN", "").strip()
+    MERLIN_PASSWORD: str = os.getenv("MERLIN_PASSWORD", "").strip()
+
     # --- Риск-лимиты (дефолты; совпадают с RiskLimits в risk_manager.py) ---
     MAX_RISK_PER_TRADE_RUB: float = _env_float("MAX_RISK_PER_TRADE_RUB", 15000)
     MAX_ISSUER_PERCENT: float = _env_float("MAX_ISSUER_PERCENT", 20)
@@ -110,6 +118,10 @@ class Config:
             "llm_model": cls.LLM_MODEL,
             "llm_engine": cls.LLM_ENGINE,
             "claude_key_set": bool(cls.ANTHROPIC_API_KEY),
+            # креды Merlin не отдаём — только факт «заданы/нет»
+            "merlin_login_set": bool(cls.MERLIN_LOGIN),
+            "merlin_password_set": bool(cls.MERLIN_PASSWORD),
+            "gpt_advisor_enabled": cls.GPT_ADVISOR_ENABLED,
             "llm_timeout": cls.LLM_TIMEOUT,
             "max_risk_per_trade_rub": cls.MAX_RISK_PER_TRADE_RUB,
             "max_issuer_percent": cls.MAX_ISSUER_PERCENT,

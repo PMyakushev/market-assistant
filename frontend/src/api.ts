@@ -58,6 +58,16 @@ export interface CandlesResponse {
 
 export interface NewsItem { ts: string; source: string; title: string; link: string; tickers?: { ticker: string; tone: number }[] }
 
+// 27.12: платный GPT-советник (getmerlin.in)
+export interface AdvisorStatus { available: boolean; browser_open: boolean; logged_in: boolean; error: string | null; weight: number; enabled: boolean }
+export interface AdvisorAnswer {
+  ticker: string; action: string; price: number | null;
+  local: { verdict: string | null; confidence: number | null };
+  gpt: { verdict: string | null; confidence: number | null };
+  final: { verdict: string | null; confidence: number | null; agreement: boolean | null };
+  question: string; answer: string; source: string;
+}
+
 export interface Settings {
   tinkoff_token_set: boolean;
   sandbox: boolean;
@@ -67,6 +77,9 @@ export interface Settings {
   llm_model: string;
   llm_engine: string;
   claude_key_set: boolean;
+  merlin_login_set: boolean;
+  merlin_password_set: boolean;
+  gpt_advisor_enabled: boolean;
   llm_timeout: number;
   max_risk_per_trade_rub: number;
   max_issuer_percent: number;

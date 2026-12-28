@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { api } from './api';
 import Dashboard from './pages/Dashboard';
 import News from './pages/News';
 import Settings from './pages/Settings';
@@ -22,11 +23,22 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [theme, setTheme] = useState<Theme>(() =>
     (localStorage.getItem('ma-theme') as Theme) || 'dark');
+  const [appStopping, setAppStopping] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('ma-theme', theme);
   }, [theme]);
+
+  // Кнопка «Стоп» — аккуратно остановить приложение (бэкенд завершит процесс).
+  // Запуск обратно — ЗАПУСК.bat в корне проекта.
+  const stopApp = async () => {
+    if (!window.confirm(
+      'Остановить приложение? Бэкенд и фронтенд закроются (окно браузера останется, '
+      + 'но данные отвечать перестанут). Запустить снова — ЗАПУСК.bat в папке проекта.')) return;
+    setAppStopping(true);
+    try { await api.post('/api/shutdown'); } catch { /* процесс уже гаснет */ }
+  };
 
   return (
     <div className="app">
@@ -52,6 +64,11 @@ export default function App() {
               {t.label}
             </button>
           ))}
+          <button className="theme-btn stop"
+                  onClick={stopApp} disabled={appStopping}
+                  title={appStopping ? 'Приложение останавливается...' : 'Остановить приложение (бэкенд+фронтенд). Запуск обратно — ЗАПУСК.bat в папке проекта'}>
+            {appStopping ? '⏹ Останавливаюсь...' : '⏹ Стоп'}
+          </button>
         </div>
       </header>
       <main className="main">

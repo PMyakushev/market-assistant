@@ -3,8 +3,8 @@ import CandleChart from '../components/CandleChart';
 import DepthCharts from '../components/DepthCharts';
 import { shortForecast } from '../forecast';
 import {
-  api, AnalyzeResponse, CandlesResponse, Health, LlmStats,
-  NewsItem, ScoreCard, WatchlistScoreResponse,
+  api, AdvisorAnswer, AdvisorStatus, AnalyzeResponse, CandlesResponse, Health,
+  LlmStats, NewsItem, ScoreCard, WatchlistScoreResponse,
 } from '../api';
 
 // Классы активов как в терминале: чипы переключают подборку бумаг
@@ -116,6 +116,10 @@ export default function Dashboard() {
   const [health, setHealth] = useState<Health | null>(null);
   const [data, setData] = useState<CandlesResponse | null>(null);
   const [decision, setDecision] = useState<AnalyzeResponse | null>(null);
+  // платный GPT-советник (getmerlin.in): вопрос/ответ на карточке анализа
+  const [gptBusy, setGptBusy] = useState(false);
+  const [gptMsg, setGptMsg] = useState('');
+  const [gptAnswer, setGptAnswer] = useState<AdvisorAnswer | null>(null);
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
@@ -603,6 +607,47 @@ export default function Dashboard() {
       setError((e as Error).message);
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  // ===== Платный GPT-советник (getmerlin.in): «60% правды» против локальной =====
+  const askGpt = async () => {
+    setGptBusy(true); setGptMsg(''); setGptAnswer(null);
+    try {
+      const resp = await api.post<AdvisorAnswer>('/api/advisor/ask', {
+        ticker, action: action || 'HOLD',
+      });
+      setGptAnswer(resp);
+    } catch (e) {
+      setGptMsg((e as Error).message);
+    } finally {
+      setGptBusy(false);
+    }
+  };
+  const connectGpt = async () => {
+    setGptBusy(true); setGptMsg(''); setGptAnswer(null);
+    try {
+      const st = await api.post<AdvisorStatus>('/api/advisor/login');
+      setGptMsg(st.logged_in
+        ? '✅ GPT подключён — можно спрашивать.'
+        : `Окно Chrome открыто. Войди в нём руками и нажми «✅ Я вошёл». ${st.error || ''}`);
+    } catch (e) {
+      setGptMsg((e as Error).message);
+    } finally {
+      setGptBusy(false);
+    }
+  };
+  const confirmGpt = async () => {
+    setGptBusy(true); setGptMsg('');
+    try {
+      const st = await api.post<AdvisorStatus>('/api/advisor/confirm');
+      setGptMsg(st.logged_in
+        ? '✅ GPT готов — можно спрашивать.'
+        : (st.error || 'Вход не подтверждён — проверь окно браузера.'));
+    } catch (e) {
+      setGptMsg((e as Error).message);
+    } finally {
+      setGptBusy(false);
     }
   };
 
@@ -1433,6 +1478,45 @@ export default function Dashboard() {
                 {execMsg && <p className="muted" style={{ marginTop: 6 }}>{execMsg}</p>}
               </div>
             )}
+
+            {/* ===== Платный GPT-советник: «60% правды» ===== */}
+            <div className="gpt-row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+              <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="muted" style={{ fontSize: 13 }}>🧠 Платный GPT (вес 60%):</span>
+                <button className="secondary" onClick={connectGpt} disabled={gptBusy}
+                        title="Открыть окно Chrome с getmerlin.in (подключение и подтверждение входа также живут в Настройках). Войди руками и нажми «✅ Я вошёл» — никаких таймеров, момент входа регулируешь ты.">
+                  {gptBusy ? '...' : '🔌 Подключить GPT'}
+                </button>
+                <button className="secondary" onClick={confirmGpt} disabled={gptBusy}
+                        title="Я закончил авторизацию в открытом окне — проверить и разрешить вопросы.">
+                  {gptBusy ? '...' : '✅ Я вошёл'}
+                </button>
+                <button className="primary" onClick={askGpt} disabled={gptBusy}
+                        title="Задать платному GPT тот же вопрос: стоит ли покупать/продавать {ticker} сейчас. Его ответ имеет вес 60% против 40% у локальной модели, сохраняется в журнал и подмешивается в промпт локальной модели — она учится. Занимает до 2 минут.">
+                  {gptBusy ? '⏳ GPT думает (до 2 мин)...' : `💬 Спросить GPT про ${ticker}`}
+                </button>
+              </div>
+              {gptMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{gptMsg}</p>}
+              {gptAnswer && gptAnswer.final.verdict != null && (
+                <div className="gpt-answer" style={{ marginTop: 10 }}>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <span className="muted" style={{ fontSize: 13 }}>Итог:</span>
+                    <b>{gptAnswer.final.verdict}</b>
+                    <span className="muted" style={{ fontSize: 13 }}>уверенность (0.4×локал + 0.6×GPT):</span>
+                    <div className="conf-bar" style={{ flex: '0 0 160px' }}
+                         title={`Локальная: ${gptAnswer.local.verdict ?? '—'} ${gptAnswer.local.confidence ?? '—'}/100; GPT: ${gptAnswer.gpt.verdict ?? '—'} ${gptAnswer.gpt.confidence ?? '—'}/100`}>
+                      <div className={`conf-fill ${gptAnswer.final.verdict === 'BUY' ? 'buy' : gptAnswer.final.verdict === 'SELL' ? 'sell' : 'hold'}`}
+                           style={{ width: `${Math.max(0, Math.min(100, gptAnswer.final.confidence ?? 0))}%` }} />
+                      <span className="conf-num">{gptAnswer.final.confidence ?? '—'}/100</span>
+                    </div>
+                    <span className={`badge ${gptAnswer.final.agreement ? 'ok' : 'block'}`}>
+                      {gptAnswer.final.agreement ? 'модели согласны' : 'модели расходятся'}
+                    </span>
+                  </div>
+                  <pre className="reason" style={{ whiteSpace: 'pre-wrap', marginTop: 8, fontSize: 13 }}>{gptAnswer.answer}</pre>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* ===== Свинг-режим 1–3 дня: колебания + мини-бэктесты ===== */}
@@ -1978,6 +2062,11 @@ export default function Dashboard() {
             <span>Задайте интервал (мин) и нажмите <b>«Включить таймер»</b> — агент сам прогоняет
               счёт и рынок и пишет советы в журнал. <b>«Автоторговля»</b> — уже исполняет советы
               сама (макс. 1 покупка за прогон, ≤3 сделок в день, стоп-лосс ставится автоматически).
+              <br/><b>Симбиоз с платным GPT</b>: если GPT подключён (Настройки), перед КАЖДОЙ
+              сделкой автопилот задаёт ему полный вопрос (цена, динамика, позиция, новости).
+              GPT против сделки — сделка отменяется; GPT за — уверенность пересчитывается
+              (0.6 GPT + 0.4 локальная модель). Все ответы GPT оседают в журнале, и локальная
+              модель учится на них в следующих промптах.
               <br/>⚠ Перед автоторговлей включите <b>«Разрешить реальные ордера»</b> во вкладке
               «Настройки» (блок «Токен T-Invest», галочка ALLOW_REAL_ORDERS) — иначе заявки будут
               блокироваться предохранителем (в журнале это ⚠).</span>
@@ -1991,7 +2080,10 @@ export default function Dashboard() {
             <span className="k">⚙️ Настройки</span>
             <span>Токен T-Invest, галочка <b>«Разрешить реальные ордера»</b> (для ручника,
               «Исполнить» и автоторговли на боевом счёте), движок анализа (Ollama на этом ПК или
-              Claude API) и проверка связи. Всё сохраняется в .env.</span>
+              Claude API) и проверка связи. Всё сохраняется в .env.
+              <br/><b>🧠 Платный GPT</b>: «Подключить GPT» → войди в открывшемся окне →
+              «✅ Я вошёл» (без таймеров — темп задаёшь ты). Там же можно задать GPT
+              свободный вопрос. Окно держится открытым, пока работает приложение.</span>
           </div>
           <h3 style={{ margin: '14px 0 6px' }}>Три правила</h3>
           <ul>

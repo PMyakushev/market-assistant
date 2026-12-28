@@ -146,6 +146,18 @@ sql_create_swing_journal_table = """ CREATE TABLE IF NOT EXISTS swing_journal (
                                     UNIQUE(ticker, sig_date, vote)
                                 ); """
 
+# 27.12.2026: ответы платного GPT-советника (getmerlin.in) — «60% правды»;
+# локальная модель учится: последние мнения GPT подмешиваются в её промпт
+sql_create_advisor_qa_table = """ CREATE TABLE IF NOT EXISTS advisor_qa (
+                                    id integer PRIMARY KEY,
+                                    ts text NOT NULL,
+                                    ticker text NOT NULL,
+                                    question text NOT NULL,
+                                    answer text NOT NULL,
+                                    verdict text,
+                                    confidence integer
+                                ); """
+
 
 # миграции для старых БД: добавляем колонки авто-сверки, если их ещё нет
 _LLM_ANSWERS_MIGRATIONS = (
@@ -169,6 +181,7 @@ def init_db(conn):
     create_table(conn, sql_create_forecast_journal_table)
     create_table(conn, sql_create_agent_trades_table)
     create_table(conn, sql_create_swing_journal_table)
+    create_table(conn, sql_create_advisor_qa_table)
     cur = conn.cursor()
     for ddl in _LLM_ANSWERS_MIGRATIONS:
         try:

@@ -15,6 +15,7 @@
   GET  /api/deals                 — журнал решений
 """
 import logging
+import os
 import threading
 import time as _time
 from datetime import datetime, timedelta, timezone
@@ -49,6 +50,7 @@ from .news import (digest_for_ticker, direction_digest, direction_summary_prompt
                    normalize_direction, TICKER_KEYWORDS, WEIGHT_COMPANY)
 from .prompt_builder import build_user_prompt, load_system_prompt
 from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
+from . import gpt_advisor
 from .score import instrument_score
 from .market_regime import market_regime as _market_regime
 from .evaluator import evaluate_pending, llm_winrate_summary
@@ -307,6 +309,9 @@ class SettingsIn(BaseModel):
     daily_max_loss_percent: float | None = None
     min_confidence: int | None = None
     min_risk_reward: float | None = None
+    # 27.12: креды платного GPT-советника (getmerlin.in) — пишутся только в .env
+    merlin_login: str | None = None
+    merlin_password: str | None = None
 
 
 _ENV_KEYS = {
@@ -317,6 +322,8 @@ _ENV_KEYS = {
     "llm_model": "LLM_MODEL",
     "llm_engine": "LLM_ENGINE",
     "anthropic_api_key": "ANTHROPIC_API_KEY",
+    "merlin_login": "MERLIN_LOGIN",
+    "merlin_password": "MERLIN_PASSWORD",
     "max_risk_per_trade_rub": "MAX_RISK_PER_TRADE_RUB",
     "max_issuer_percent": "MAX_ISSUER_PERCENT",
     "daily_max_loss_percent": "DAILY_MAX_LOSS_PERCENT",
@@ -352,6 +359,8 @@ def save_settings(body: SettingsIn) -> dict:
             continue
         if field == "t_invest_token" and not value.strip():
             continue  # пустой токен не записываем
+        if field in ("merlin_login", "merlin_password") and not value.strip():
+            continue  # пустые креды Merlin не затираем (write-only поля)
         updates[env_key] = str(value).strip()
         # сразу применяем к живому конфигу — перезапуск не нужен.
         # ВАЖНО: пишем в атрибуты КЛАССА Config (as_dict и guard'ы читают их
@@ -786,6 +795,19 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         lines.append("Вопрос: держать или продавать сейчас?")
     else:
         lines.append("Вопрос: стоит ли покупать на свободные деньги?")
+    # симбиоз-обучение: локальная модель видит прошлые вердикты платного GPT
+    # по этой бумаге и учится на них (GPT — «60% правды»)
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        ops = gpt_advisor.recent_opinions(conn, ticker, limit=3)
+        conn.close()
+        if ops:
+            lines.append("Прошлые вердикты платного GPT по этой бумаге (учись на них):")
+            for o in ops:
+                lines.append(f"  {o['ts'][:10]}: {o['verdict'] or '—'} — "
+                             f"{(o['answer'] or '').strip()[:180]}")
+    except Exception:  # noqa: BLE001 — обучалка не должна ломать совет
+        pass
     try:
         answer = chat(AGENT_SYSTEM_PROMPT, "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
         decision = extract_json(answer)
@@ -879,11 +901,67 @@ from . import agent  # noqa: E402  — после определения _agent_
 agent.set_runner(_agent_cycle)
 
 
+def _gpt_consult(ticker: str, action: str, adv: dict,
+                 regime: str | None) -> dict | None:
+    """Симбиоз перед сделкой автопилота: локальная модель задаёт платному GPT
+    ПОЛНЫЙ вопрос (цена, динамика, позиция, новости) и ждёт вердикт. Ответ GPT
+    («60% правды») сохраняется в advisor_qa — локальная модель учится на нём.
+    None — GPT недоступен (нет браузера/логина): торгуем по локальному решению.
+    """
+    if not (gpt_advisor.available()
+            and gpt_advisor.status().get("logged_in")):
+        return None
+    pos = adv.get("position") or {}
+    tone_n = adv.get("news_tone") or 0
+    ctx = {
+        "price": adv.get("price"),
+        "rsi": adv.get("rsi"),
+        "day_change": adv.get("day_change"),
+        "month_change": adv.get("month_change"),
+        "volume": adv.get("volume"),
+        "ma10": adv.get("ma10"),
+        "regime": regime or "не определён",
+        "news_tone": ("нейтральный" if tone_n == 0 else
+                      ("позитивный" if tone_n > 0 else "негативный")),
+        "position": (f"{pos.get('lots')} лот(ов), плавающий PnL {pos.get('pnl')} ₽"
+                     if pos else "позиции в портфеле нет"),
+        "news_items": [],
+        "local_verdict": action,
+        "local_conf": adv.get("confidence"),
+    }
+    # прошлые мнения GPT — в вопрос (GPT помнит, что сам советовал раньше)
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        ctx["gpt_opinions"] = [
+            f"{o['ts'][:10]}: {o['verdict'] or '—'} — {(o['answer'] or '').strip()[:150]}"
+            for o in gpt_advisor.recent_opinions(conn, ticker, limit=3)]
+        conn.close()
+    except Exception:  # noqa: BLE001
+        ctx["gpt_opinions"] = []
+    try:
+        question = gpt_advisor.build_question(ticker, action, ctx)
+        answer = gpt_advisor.ask(question, timeout=150)
+        verdict, conf = gpt_advisor.parse_verdict(answer)
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            gpt_advisor.save_qa(conn, ticker, question, answer, verdict, conf)
+            conn.close()
+        except Exception:  # noqa: BLE001 — журнал не критичен
+            pass
+        return {"verdict": verdict, "confidence": conf, "answer": answer}
+    except Exception as exc:  # noqa: BLE001 — GPT капризничает, не блокируем
+        return {"error": str(exc)}
+
+
 def _agent_auto_execute(entry: dict) -> list:
     """Автоторговля: исполняет советы последнего прогона.
 
     Предохранители: BUY только action=BUY и confidence>=60, максимум 1 новая
     покупка за прогон, не больше 5 позиций агента; SELL — любые уверенные.
+    СИМБИОЗ: перед каждой сделкой автопилот спрашивает платный GPT (если тот
+    подключён): GPT против сделки — сделка отменяется; GPT за — уверенность
+    пересчитывается с весом 0.6 GPT / 0.4 локальная модель. Ответ GPT оседает
+    в обучалке (advisor_qa → прошлые вердикты в промптах локальной модели).
     Ошибки исполнения (например, запрет прод-ордеров) попадают в журнал.
     """
     executions: list = []
@@ -897,6 +975,27 @@ def _agent_auto_execute(entry: dict) -> list:
         if not ticker:
             continue
         conf = adv.get("confidence") or 0
+        # --- консультация GPT перед сделкой (симбиоз) ---
+        consult = _gpt_consult(ticker, act, adv, entry.get("market_trend"))
+        if consult and consult.get("error"):
+            adv["gpt_error"] = consult["error"]
+        elif consult and consult.get("verdict"):
+            adv["gpt_verdict"] = consult["verdict"]
+            adv["gpt_confidence"] = consult["confidence"]
+            adv["gpt_opinion"] = consult["answer"][:300]
+            if consult["verdict"] != act:
+                executions.append({
+                    "ticker": ticker, "action": act, "skipped": "GPT против",
+                    "gpt_verdict": consult["verdict"],
+                    "gpt_opinion": consult["answer"][:200]})
+                continue
+            if consult["confidence"] is not None:
+                conf = int(round((1 - gpt_advisor.GPT_WEIGHT) * conf
+                                 + gpt_advisor.GPT_WEIGHT * consult["confidence"]))
+                adv["confidence"] = conf
+                adv["reason"] = (str(adv.get("reason") or "")
+                                 + f" [GPT: {consult['verdict']} "
+                                 f"{consult['confidence']}%]")
         if act == "BUY":
             if adv.get("kind") != "buy" or conf < 60:
                 continue
@@ -1895,6 +1994,19 @@ def analyze(body: AnalyzeIn) -> dict:
             f"согласие {ens.get('agree', '—')})")
     except Exception as exc:  # noqa: BLE001 — сводка не должна ломать анализ
         log.warning("tech_summary %s: %s", ticker, exc)
+    # Обучение локальной модели: последние мнения платного GPT по тикеру
+    # (advisor_qa) подмешиваем в промпт — модель видит сильные чужие вердикты.
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        ops = gpt_advisor.recent_opinions(conn, ticker, limit=3)
+        conn.close()
+        if ops:
+            context["gpt_opinions"] = "\n".join(
+                f"- {o['ts'][:16]} GPT: {o['verdict'] or '—'} "
+                f"(уверенность {o['confidence'] if o['confidence'] is not None else '—'}%) — "
+                f"{(o['answer'] or '').strip()[:200]}" for o in ops)
+    except Exception as exc:  # noqa: BLE001 — обучение не должно ломать анализ
+        log.warning("gpt_opinions: %s", exc)
     try:
         answer = chat(load_system_prompt({"min_confidence": limits.min_confidence}),
                       build_user_prompt(context), fmt=SIGNAL_JSON_SCHEMA)
@@ -2012,6 +2124,246 @@ def news_impact(hours: int = 24) -> dict:
         })
     out.sort(key=lambda r: (r["hot_score"], r["tone"]))   # тревожные сверху
     return {"hours": hours, "positions": out}
+
+
+# ====================== платный GPT-советник (getmerlin.in) ======================
+# Ответ внешнего GPT = «60% правды» (вес 0.6), локальная модель = 0.4.
+# Каждый вопрос-ответ пишется в advisor_qa и подмешивается в промпт локальной
+# модели — так локальная учится на чужих сильных вердиктах.
+
+class AdvisorAskIn(BaseModel):
+    ticker: str
+    action: str = "HOLD"
+    question: str | None = None   # свой вопрос: ЛЛМ/человек спрашивает GPT о чём угодно
+
+
+@app.get("/api/advisor/status")
+def advisor_status() -> dict:
+    """Состояние GPT-советника: открыт ли браузер, залогинен ли, ошибки."""
+    return gpt_advisor.status()
+
+
+@app.post("/api/advisor/login")
+def advisor_login() -> dict:
+    """Открыть браузер с getmerlin.in и войти (авто из .env, иначе руками)."""
+    if not config.GPT_ADVISOR_ENABLED:
+        raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
+    if not gpt_advisor.available():
+        raise HTTPException(400, "Selenium не установлен: pip install selenium")
+    return gpt_advisor.start(manual_ok=True)
+
+
+@app.post("/api/advisor/confirm")
+def advisor_confirm() -> dict:
+    """Владелец говорит «я вошёл» — проверяем окно и помечаем GPT готовым.
+
+    Никаких таймеров: момент входа регулирует человек (анонимный
+    «ограниченный» чат Merlin выглядит как обычный — по времени не отличить).
+    """
+    if not gpt_advisor.available():
+        raise HTTPException(400, "Selenium не установлен: pip install selenium")
+    return gpt_advisor.confirm_login()
+
+
+@app.post("/api/advisor/stop")
+def advisor_stop() -> dict:
+    """Закрыть окно браузера советника."""
+    return gpt_advisor.stop()
+
+
+@app.get("/api/advisor/history")
+def advisor_history(ticker: str = "", limit: int = 20) -> dict:
+    """Последние вопросы-ответы платного GPT (обучение локальной модели)."""
+    conn = create_connection(str(config.DB_PATH))
+    if conn is None:
+        raise HTTPException(500, "нет базы")
+    try:
+        if ticker.strip():
+            rows = gpt_advisor.recent_opinions(conn, ticker.strip(), limit=limit)
+        else:
+            cur = conn.execute(
+                "SELECT ts, ticker, question, answer, verdict, confidence "
+                "FROM advisor_qa ORDER BY id DESC LIMIT ?", (int(limit),))
+            rows = [{"ts": r[0], "ticker": r[1], "question": r[2],
+                     "answer": (r[3] or "")[:400], "verdict": r[4],
+                     "confidence": r[5]} for r in (cur.fetchall() or [])]
+        return {"items": rows}
+    finally:
+        conn.close()
+
+
+@app.post("/api/advisor/ask")
+def advisor_ask(body: AdvisorAskIn) -> dict:
+    """Спросить платный GPT о сделке и смешать его вердикт с локальным.
+
+    Итоговая уверенность = 0.4*локальная + 0.6*GPT (владелец: GPT — «60% правды»).
+    """
+    if not config.GPT_ADVISOR_ENABLED:
+        raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
+    ticker = body.ticker.upper().strip()
+    if not ticker:
+        raise HTTPException(400, "Пустой тикер")
+    action = body.action.upper().strip()
+    if action not in ("BUY", "SELL", "HOLD"):
+        raise HTTPException(400, "action: BUY / SELL / HOLD")
+
+    st = gpt_advisor.status()
+    if not st.get("logged_in"):
+        raise HTTPException(400, "GPT не подключён — нажми «Подключить GPT», "
+                                 "войди в окне и подтверди «Я вошёл»")
+
+    free_q = (body.question or "").strip()
+    if free_q:
+        # СВОБОДНЫЙ вопрос: ЛЛМ/человек спрашивает GPT о чём угодно —
+        # ответ всё равно падает в обучалку (advisor_qa → промпты локальной
+        # модели), так копится «общая картина» от хорошего эксперта.
+        try:
+            answer = gpt_advisor.ask(free_q, timeout=180)
+        except RuntimeError as exc:
+            raise HTTPException(502, str(exc))
+        gpt_verdict, gpt_conf = gpt_advisor.parse_verdict(answer)
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            gpt_advisor.save_qa(conn, ticker, free_q, answer, gpt_verdict, gpt_conf)
+            conn.close()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("advisor_qa journal: %s", exc)
+        return {"ticker": ticker, "action": action, "price": None,
+                "local": {"verdict": None, "confidence": None},
+                "gpt": {"verdict": gpt_verdict, "confidence": gpt_conf},
+                "final": {"verdict": gpt_verdict, "confidence": gpt_conf,
+                          "agreement": None},
+                "question": free_q, "answer": answer, "source": "free"}
+
+    # локальный контекст: цена/RSI/ансамбль стратегий/тон новостей/режим рынка
+    raw, source = _fetch_candles(ticker, days=30)
+    df = calculate_indicators(pd.DataFrame(raw))
+    if df.empty or len(df) < 15:
+        raise HTTPException(502, f"Слишком мало свечей по {ticker} ({len(df)})")
+    last = df.iloc[-1]
+    price = round(float(last["close"]), 2)
+    rsi = None if pd.isna(last.get("rsi_14")) else round(float(last["rsi_14"]), 1)
+    ma10 = (None if pd.isna(last.get("sma_10"))
+            else round(float(last["sma_10"]), 2))
+    day_change = month_change = volume = None
+    if len(df) >= 2:
+        prev = float(df.iloc[-2]["close"])
+        if prev:
+            day_change = round((price - prev) / prev * 100, 2)
+    if len(df) >= 21:
+        m = float(df.iloc[-21]["close"])
+        if m:
+            month_change = round((price - m) / m * 100, 2)
+    if "volume" in df.columns and not pd.isna(last.get("volume")):
+        volume = int(float(last["volume"]))
+    try:
+        ens = ensemble(raw)
+        local_verdict = str(ens.get("vote", "HOLD")).upper()
+        local_conf = int(ens.get("agree") or 50)
+    except Exception:  # noqa: BLE001 — ансамбль не обязателен
+        local_verdict, local_conf = "HOLD", 50
+    news_items: list[str] = []
+    try:
+        items = fetch_news(feeds=_parse_feeds())
+        lines, tone = digest_for_ticker(items, ticker, hours=24)
+        news_items = [str(x) for x in lines[:3]]
+        tone_txt = ("нейтральный" if tone == 0 else
+                    ("позитивный" if tone > 0 else "негативный"))
+    except Exception:  # noqa: BLE001
+        tone_txt = "неизвестно"
+    try:
+        regime = _market_regime(days=90).get("trend") or "не определён"
+    except Exception:  # noqa: BLE001
+        regime = "не определён"
+    # позиция по этой бумаге из журнала сделок (сколько куплено и по какой)
+    position_txt = "позиции в портфеле нет"
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        rows = agent_trades_list(conn, limit=200)
+        conn.close()
+        mine = [t for t in rows if t["ticker"] == ticker]
+        lots = sum((t["lots"] if t["action"] == "BUY" else -t["lots"])
+                   for t in mine)
+        if lots > 0:
+            buys = [(t["lots"], t["price"]) for t in mine if t["action"] == "BUY"]
+            wsum = sum(l * p for l, p in buys)
+            avg = round(wsum / max(sum(l for l, _ in buys), 1), 2)
+            pnl = round((price - avg) * lots, 2)
+            position_txt = (f"{lots} лот(а), средняя цена {avg} ₽, "
+                            f"плавающий PnL {pnl:+} ₽")
+        elif lots < 0:
+            position_txt = f"шорт {abs(lots)} лот(а)"
+    except Exception:  # noqa: BLE001 — журнал не должен ломать вопрос
+        pass
+    # прошлые мнения GPT по бумаге — в вопрос (GPT помнит контекст) и в ответ
+    gpt_ops: list[str] = []
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        for o in gpt_advisor.recent_opinions(conn, ticker, limit=3):
+            gpt_ops.append(f"{o['ts'][:10]}: {o['verdict'] or '—'} "
+                           f"({o['confidence'] if o['confidence'] is not None else '—'}%) "
+                           f"— {(o['answer'] or '').strip()[:150]}")
+        conn.close()
+    except Exception:  # noqa: BLE001
+        pass
+
+    local_ctx = {
+        "price": price, "rsi": rsi if rsi is not None else "—",
+        "day_change": day_change if day_change is not None else "—",
+        "month_change": month_change if month_change is not None else "—",
+        "volume": (f"{volume:,}".replace(",", " ") if volume else "—"),
+        "ma10": ma10 if ma10 is not None else "—",
+        "regime": regime, "news_tone": tone_txt, "news_items": news_items,
+        "position": position_txt,
+        "local_verdict": local_verdict, "local_conf": local_conf,
+        "gpt_opinions": gpt_ops,
+    }
+    question = gpt_advisor.build_question(ticker, action, local_ctx)
+    try:
+        answer = gpt_advisor.ask(question, timeout=150)
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc))
+    gpt_verdict, gpt_conf = gpt_advisor.parse_verdict(answer)
+
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        gpt_advisor.save_qa(conn, ticker, question, answer, gpt_verdict, gpt_conf)
+        conn.close()
+    except Exception as exc:  # noqa: BLE001 — журнал не должен ломать ответ
+        log.warning("advisor_qa journal: %s", exc)
+
+    # смешение: 0.4 локальная + 0.6 GPT; нет вердикта GPT — остаётся локальный
+    base_conf = local_conf if 0 <= local_conf <= 100 else 50
+    gpt_c = gpt_conf if gpt_conf is not None else 50
+    final_conf = round(0.4 * base_conf + 0.6 * gpt_c)
+    final_verdict = gpt_verdict or local_verdict
+    agree = bool(gpt_verdict) and (
+        gpt_verdict == local_verdict or
+        {gpt_verdict, local_verdict} <= {"HOLD"} or
+        (action == "BUY" and "SELL" not in {gpt_verdict, local_verdict}) or
+        (action == "SELL" and "BUY" not in {gpt_verdict, local_verdict}))
+    return {
+        "ticker": ticker, "action": action, "price": price,
+        "local": {"verdict": local_verdict, "confidence": local_conf},
+        "gpt": {"verdict": gpt_verdict, "confidence": gpt_conf},
+        "final": {"verdict": final_verdict, "confidence": final_conf,
+                  "agreement": agree},
+        "question": question, "answer": answer, "source": source,
+    }
+
+
+@app.post("/api/shutdown")
+def shutdown_app() -> dict:
+    """Кнопка «Стоп» в шапке: аккуратно завершить процесс приложения.
+
+    Таймер на 0.6с — чтобы успеть отдать ответ фронту до os._exit.
+    Запуск обратно — ЗАПУСК.bat (или ОЛЛАМА.bat, если нужен только бэкенд).
+    """
+    def _bye() -> None:
+        log.warning("Остановка приложения по кнопке «Стоп» (веб-интерфейс)")
+        os._exit(0)
+    threading.Timer(0.6, _bye).start()
+    return {"ok": True, "message": "Приложение останавливается"}
 
 
 @app.post("/api/positions-review")

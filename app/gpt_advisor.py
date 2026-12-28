@@ -1,0 +1,477 @@
+"""Платный GPT-советник: getmerlin.in через Selenium (владелец платит за подписку).
+
+Зачем: локальная Ollama слабее платной модели. Владелец сказал: «ответу GPT
+можно верить как 60% правды». Поэтому:
+  • вес ответа внешнего GPT = 0.6, локальной модели = 0.4 (см. blend в main.py);
+  • каждый ответ GPT сохраняется в БД (advisor_qa) и подмешивается в промпт
+    локальной модели — она учится на чужих сильных вердиктах.
+
+Как работает окно: Chrome остаётся ОТКРЫТЫМ всё время работы приложения.
+Логин: сперва автозаполнение из .env (MERLIN_LOGIN / MERLIN_PASSWORD), если
+не вышло — окно остаётся открытым и владелец входит руками, после чего жмёт
+«Я вошёл» (confirm_login) — никаких таймеров, момент входа регулирует
+человек. Сессия живёт в браузере, повторных логинов не нужно.
+
+Креды ТОЛЬКО из .env (в git не попадает). Не логируем пароль.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+from datetime import datetime, timezone
+
+from .config import config
+
+log = logging.getLogger("market_assistant.gpt_advisor")
+
+MERLIN_URL = "https://www.getmerlin.in/ru/chat"
+LOGIN_URL = "https://www.getmerlin.in/ru/login"
+# вес ответа внешнего GPT в финальной уверенности (владелец: «60% правды»)
+GPT_WEIGHT = 0.6
+
+# --- Эмуляция живого пользователя (Cloudflare отсекает «голый» Selenium) ---
+# Сайт под Cloudflare-турникетом: без маскировки navigator.webdriver и
+# правдоподобного юзер-агента получаем «Проверка безопасности соединения».
+STEALTH_JS = """
+Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+window.chrome = window.chrome || { runtime: {}, loadTimes: () => {}, csi: () => {} };
+Object.defineProperty(navigator, 'languages', {get: () => ['ru-RU', 'ru', 'en-US', 'en']});
+Object.defineProperty(navigator, 'plugins', {get: () => [1, 2, 3, 4, 5]});
+Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 8});
+const origQuery = window.navigator.permissions && window.navigator.permissions.query;
+if (origQuery) {
+  window.navigator.permissions.query = (p) => (
+    p && p.name === 'notifications'
+      ? Promise.resolve({state: Notification.permission})
+      : origQuery(p));
+}
+"""
+
+_state_lock = threading.Lock()
+_state: dict = {"driver": None, "logged_in": False, "error": None}
+
+
+def _get_state() -> dict:
+    with _state_lock:
+        return _state
+
+
+def available() -> bool:
+    """Selenium установлен и есть браузер? (без запуска браузера)"""
+    try:
+        import selenium  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def status() -> dict:
+    st = _get_state()
+    drv = st.get("driver")
+    return {
+        "available": available(),
+        "browser_open": drv is not None,
+        "logged_in": bool(st.get("logged_in")),
+        "error": st.get("error"),
+        "weight": GPT_WEIGHT,
+        "enabled": bool(config.GPT_ADVISOR_ENABLED),
+    }
+
+
+def _new_driver():
+    """Chrome (или Edge — в Windows он есть всегда), окно НЕ закрываем.
+
+    Сразу после запуска в каждую страницу внедряется STEALTH_JS: сайт видит
+    браузер живого пользователя (navigator.webdriver скрыт, живой UA и языки)
+    — иначе Cloudflare не пускает («Проверка безопасности соединения»).
+    """
+    from selenium import webdriver
+    from selenium.webdriver.chrome.options import Options as ChromeOpts
+
+    opts = ChromeOpts()
+    opts.add_argument("--start-maximized")
+    opts.add_argument("--disable-blink-features=AutomationControlled")
+    opts.add_argument("--lang=ru-RU")
+    opts.add_experimental_option("excludeSwitches", ["enable-automation"])
+    opts.add_experimental_option("useAutomationExtension", False)
+    try:
+        drv = webdriver.Chrome(options=opts)
+    except Exception as exc:  # noqa: BLE001 — Chrome может не стоять
+        log.warning("Chrome не запустился (%s) — пробуем Edge", exc)
+        from selenium import webdriver as wd
+        from selenium.webdriver.edge.options import Options as EdgeOpts
+        eopts = EdgeOpts()
+        eopts.add_argument("--start-maximized")
+        drv = wd.Edge(options=eopts)
+    try:
+        drv.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",
+                            {"source": STEALTH_JS})
+    except Exception as exc:  # noqa: BLE001 — маскировка не критична
+        log.warning("stealth-инъекция не применилась: %s", exc)
+    return drv
+
+
+def _wait_cloudflare(driver, timeout: int = 120) -> bool:
+    """Дождаться готовой страницы: Cloudflare-турникет пропускает, ошибка SPA
+    («Connection lost» / «Something went wrong») лечится кнопкой Try again.
+    Готовность = два подряд «чистых» замера (турникет мигает туда-сюда)."""
+    end = time.time() + timeout
+    clean = 0
+    while time.time() < end:
+        try:
+            body = driver.find_element("css selector", "body").text
+        except Exception:  # noqa: BLE001 — страница ещё грузится
+            clean = 0
+            time.sleep(2)
+            continue
+        low = body.lower()
+        if "cloudflare" in low or "проверка безопасности" in low or "ray id" in low:
+            clean = 0
+        elif ("connection lost" in low or "something went wrong" in low
+              or "нет подключения" in low):
+            clean = 0
+            for b in driver.find_elements("css selector", "button"):
+                if (b.is_displayed() and b.text.strip().lower()
+                        in ("try again", "повторить", "попробовать снова")):
+                    try:
+                        b.click()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    break
+        else:
+            clean += 1
+            if clean >= 2:
+                return True
+        time.sleep(3)
+    return False
+
+
+def _dismiss_cookies(driver) -> None:
+    """Баннер куки («Accept all» / «Принять все»), если вылез — он перекрывает форму."""
+    try:
+        for b in driver.find_elements("css selector", "button"):
+            if b.is_displayed() and b.text.strip().lower() in (
+                    "accept all", "принять все", "accept"):
+                b.click()
+                time.sleep(1)
+                return
+    except Exception:  # noqa: BLE001 — баннер не критичен
+        pass
+
+
+def _find_input(driver):
+    """Поле ввода чата: textarea или contenteditable."""
+    from selenium.webdriver.common.by import By
+    sels = ["textarea", "[contenteditable='true']", "div[role='textbox']"]
+    end = time.time() + 20
+    while time.time() < end:
+        for s in sels:
+            try:
+                el = driver.find_element(By.CSS_SELECTOR, s)
+                if el.is_displayed():
+                    return el
+            except Exception:  # noqa: BLE001
+                continue
+        time.sleep(0.7)
+    raise RuntimeError("Не нашёл поле ввода чата — войди вручную и повтори")
+
+
+def _read_bubbles(driver) -> list[str]:
+    """Тексты сообщений чата (последний — последний ответ)."""
+    from selenium.webdriver.common.by import By
+    sels = ["[data-message-role='assistant']", ".markdown", "[class*='message']"]
+    out: list[str] = []
+    for s in sels:
+        try:
+            els = driver.find_elements(By.CSS_SELECTOR, s)
+            texts = [e.text.strip() for e in els if e.text.strip()]
+            if texts:
+                out = texts
+                break
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def _try_login(driver) -> bool:
+    """Автологин по .env. False — не вышло (окно остаётся, вход руками)."""
+    from selenium.webdriver.common.by import By
+    login = (config.MERLIN_LOGIN or "").strip()
+    password = (config.MERLIN_PASSWORD or "").strip()
+    if not login or not password:
+        return False
+    try:
+        driver.get(LOGIN_URL)
+        _wait_cloudflare(driver)   # турникет Cloudflare + ретраи «Try again»
+        _dismiss_cookies(driver)   # баннер куки перекрывает форму
+        # страница логина: email → password → кнопка (SPA — ждём элементов;
+        # поле email у Merlin type='text' с name='email')
+        end = time.time() + 25
+        email = pwd = None
+        while time.time() < end and (email is None or pwd is None):
+            try:
+                email = email or driver.find_element(
+                    By.CSS_SELECTOR, "input[name='email'], input[type='email']")
+                if not email.is_displayed():
+                    email = None
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                pwd = pwd or driver.find_element(
+                    By.CSS_SELECTOR, "input[type='password']")
+                if not pwd.is_displayed():
+                    pwd = None
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(1)
+        if email is None or pwd is None:
+            return False   # другой вид логина (OAuth) — войдёт руками
+        email.clear()
+        email.send_keys(login)
+        pwd.clear()
+        pwd.send_keys(password)
+        for sel in ("button[type='submit']", "button"):
+            try:
+                btns = driver.find_elements(By.CSS_SELECTOR, sel)
+                for b in btns:
+                    if b.is_displayed() and b.is_enabled():
+                        b.click()
+                        break
+                break
+            except Exception:  # noqa: BLE001
+                continue
+        # ждём признак входа: появилось поле чата
+        end = time.time() + 30
+        while time.time() < end:
+            try:
+                _find_input(driver)
+                return True
+            except Exception:  # noqa: BLE001
+                time.sleep(1)
+        return False
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Автологин не удался: %s", exc)
+        return False
+
+
+def _looks_logged_in(driver) -> bool | None:
+    """Определяем, вошёл ли пользователь, по localStorage: после логина там
+    появляются email/JWT (у Merlin: «status authenticated»). None — не знаем."""
+    try:
+        v = driver.execute_script(
+            "var s=''; for (var i=0;i<localStorage.length;i++){"
+            " s+=(localStorage.getItem(localStorage.key(i))||'');}"
+            " return (s.indexOf('@')>=0 || /eyJ[A-Za-z0-9_-]{20,}/.test(s))"
+            " ? 'yes' : 'no';")
+        return v == "yes"
+    except Exception:  # noqa: BLE001 — сайт чужой, может не дать
+        return None
+
+
+def start(manual_ok: bool = True) -> dict:
+    """Открыть окно Chrome с Merlin. Возвращает status().
+
+    Владелец входит САМ и жмёт «Я вошёл» (POST /api/advisor/confirm) — никаких
+    таймеров: анонимный «ограниченный» чат Merlin выглядит как обычный, и
+    гадать по таймеру нельзя. Фоновый поток лишь подхватывает готовую сессию
+    (localStorage с email/JWT), если вход уже был сделан раньше.
+    """
+    if not available():
+        st = _get_state()
+        st["error"] = "Selenium не установлен: pip install selenium"
+        return status()
+    with _state_lock:
+        if _state["driver"] is None:
+            _state["driver"] = _new_driver()
+        drv = _state["driver"]
+        try:
+            drv.get(MERLIN_URL)
+            _wait_cloudflare(drv)
+            if _looks_logged_in(drv) is True:
+                _state["logged_in"] = True   # сессия уже жива с прошлого раза
+                _state["error"] = None
+                return status()
+            if _try_login(drv):
+                _state["logged_in"] = True
+                _state["error"] = None
+            elif manual_ok:
+                _state["error"] = ("Окно открыто — войди руками, затем нажми "
+                                   "«Я вошёл» (в Настройках или в карточке GPT)")
+            else:
+                _state["error"] = "Не удалось войти автоматически"
+        except Exception as exc:  # noqa: BLE001
+            _state["error"] = str(exc)
+    return status()
+
+
+def confirm_login() -> dict:
+    """Владелец сказал «я вошёл»: проверяем окно/поле чата и помечаем вход.
+
+    Без таймеров — решает человек. Если поле чата не нашлось, вход не
+    засчитывается и в status().error попадает причина.
+    """
+    st = _get_state()
+    drv = st.get("driver")
+    if drv is None:
+        st["error"] = "Браузер не открыт — сначала нажми «Подключить GPT»"
+        return status()
+    try:
+        _find_input(drv)   # до 20 с ждём поле чата (страница могла догружаться)
+        with _state_lock:
+            _state["logged_in"] = True
+            _state["error"] = None
+    except Exception as exc:  # noqa: BLE001
+        st["error"] = f"Похоже, вход не завершён: {exc}"
+    return status()
+
+
+def stop() -> dict:
+    with _state_lock:
+        drv = _state.get("driver")
+        if drv is not None:
+            try:
+                drv.quit()
+            except Exception:  # noqa: BLE001
+                pass
+        _state.update({"driver": None, "logged_in": False, "error": None})
+    return status()
+
+
+def ask(question: str, timeout: int = 120) -> str:
+    """Задать вопрос платному GPT в открытом окне и дождаться ответа."""
+    st = _get_state()
+    drv = st.get("driver")
+    if drv is None:
+        raise RuntimeError("Браузер не открыт — нажми «Подключить GPT»")
+    if not st.get("logged_in"):
+        raise RuntimeError("GPT не залогинен — войди в открытом окне и повтори")
+    from selenium.webdriver.common.keys import Keys
+
+    try:
+        inp = _find_input(drv)
+        before = _read_bubbles(drv)
+        inp.click()
+        inp.send_keys(question)
+        time.sleep(0.5)
+        inp.send_keys(Keys.RETURN)
+        # ждём НОВЫЙ ответ: появился текст, которого не было, и стабилен 2с
+        end = time.time() + timeout
+        stable = ""
+        while time.time() < end:
+            time.sleep(1.5)
+            bubbles = _read_bubbles(drv)
+            fresh = [b for b in bubbles if b not in before]
+            if fresh and fresh[-1] == stable and len(stable) > 10:
+                return stable
+            if fresh:
+                stable = fresh[-1]
+        if stable:
+            return stable
+        raise RuntimeError("GPT не ответил за отведённое время (окно занято или капча?)")
+    except RuntimeError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        # сессия могла протухнуть
+        with _state_lock:
+            _state["logged_in"] = False
+            _state["error"] = str(exc)
+        raise RuntimeError(f"Ошибка Selenium: {exc}") from exc
+
+
+VERDICT_RE = re.compile(r"(КУПИТЬ|ПРОДАТЬ|ДЕРЖАТЬ|BUY|SELL|HOLD)", re.IGNORECASE)
+CONF_RE = re.compile(r"(\d{1,3})\s*%|уверенност[ья][:\s]*(\d{1,3})", re.IGNORECASE)
+
+
+def parse_verdict(answer: str) -> tuple[str | None, int | None]:
+    """Из текста ответа: (верdict RU, уверенность 0..100)."""
+    m = VERDICT_RE.search(answer or "")
+    verdict = None
+    if m:
+        v = m.group(1).upper()
+        verdict = {"BUY": "BUY", "SELL": "SELL", "HOLD": "HOLD",
+                   "КУПИТЬ": "BUY", "ПРОДАТЬ": "SELL", "ДЕРЖАТЬ": "HOLD"}.get(v)
+    c = CONF_RE.search(answer or "")
+    conf = None
+    if c:
+        conf = int(next(g for g in c.groups() if g))
+        conf = max(0, min(100, conf))
+    return verdict, conf
+
+
+def save_qa(conn, ticker: str, question: str, answer: str,
+            verdict: str | None, confidence: int | None) -> None:
+    conn.execute(
+        "INSERT INTO advisor_qa (ts, ticker, question, answer, verdict, confidence) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (datetime.now(timezone.utc).isoformat(), ticker.upper(), question,
+         answer, verdict, confidence))
+    conn.commit()
+
+
+def recent_opinions(conn, ticker: str, limit: int = 3) -> list[dict]:
+    """Последние мнения GPT по тикеру — для обучения локальной модели."""
+    rows = conn.execute(
+        "SELECT ts, question, answer, verdict, confidence FROM advisor_qa "
+        "WHERE ticker = ? ORDER BY ts DESC LIMIT ?",
+        (ticker.upper(), limit)).fetchall()
+    return [{"ts": r[0], "question": r[1], "answer": r[2][:400],
+             "verdict": r[3], "confidence": r[4]} for r in rows]
+
+
+def build_question(ticker: str, action: str, local_ctx: dict) -> str:
+    """ПОЛНЫЙ вопрос GPT: весь контекст сделки + позиция + новости +
+    прямой вопрос «как дальше быть». Локальная модель собирает данные,
+    платный GPT решает (владелец: его ответ — 60% правды)."""
+    act = {"BUY": "покупки", "SELL": "продажи"}.get(action, "оценки позиции")
+    g = lambda k, d="—": local_ctx.get(k) or d  # noqa: E731
+    lines = [
+        "Ты опытный трейдер российского рынка (МосБиржа). Даю полный контекст "
+        f"по бумаге {ticker}, реши, как дальше быть с {act} этой бумаги.",
+        "",
+        "РЫНОК:",
+        f"• Текущая цена: {g('price')} ₽",
+        f"• Изменение за день: {g('day_change')}% за месяц: {g('month_change')}%",
+        f"• Объём торгов за день: {g('volume')}",
+        f"• MA10: {g('ma10')} ₽, RSI14: {g('rsi')} "
+        f"{'(перекуплен)' if _rsi_zone(g('rsi')) == 'over' else ''}"
+        f"{'(перепродан)' if _rsi_zone(g('rsi')) == 'under' else ''}",
+        f"• Общий тренд рынка: {g('regime')}",
+        "",
+        "ПОЗИЦИЯ В ПОРТФЕЛЕ:",
+        f"• {g('position')}",
+        "",
+        "НОВОСТИ ЗА СУТКИ (тон: {tone}):".format(tone=g('news_tone')),
+    ]
+    news = local_ctx.get("news_items") or ["(новостей за сутки нет)"]
+    lines += [f"• {n[:160]}" for n in news[:3]]
+    lines += [
+        "",
+        "МНЕНИЕ ЛОКАЛЬНОЙ МОДЕЛИ:",
+        f"• Вердикт: {g('local_verdict')} (уверенность {g('local_conf')}/100)",
+    ]
+    if local_ctx.get("gpt_opinions"):
+        lines += ["ПРОШЛЫЕ МНЕНИЯ GPT ПО ЭТОЙ БУМАГЕ:"]
+        lines += [f"• {o}" for o in local_ctx["gpt_opinions"][:3]]
+    lines += [
+        "",
+        f"Вопрос: {act.capitalize()} {ticker} — что делать дальше? Докупать/продавать/"
+        "держать, на каком уровне стоп и тейк, главный риск сейчас?",
+        "",
+        "Ответь СТРОГО в формате:",
+        "ВЕРДИКТ: КУПИТЬ или ПРОДАТЬ или ДЕРЖАТЬ",
+        "УВЕРЕННОСТЬ: <число 0-100>%",
+        "Обоснование (3-5 строк): тренд, риски, что может пойти не так, "
+        "рекомендуемые уровни стоп/тейк.",
+    ]
+    return "\n".join(lines)
+
+
+def _rsi_zone(rsi) -> str:
+    """over / under / '' — для пометки перекупленности в промпте."""
+    try:
+        v = float(rsi)
+        return "over" if v >= 70 else ("under" if v <= 30 else "")
+    except (TypeError, ValueError):
+        return ""

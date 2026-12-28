@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, Settings } from '../api';
+import { api, AdvisorAnswer, AdvisorStatus, Settings } from '../api';
 
 interface CollectStatus {
   interval_min: number;
@@ -29,6 +29,8 @@ export default function SettingsPage() {
   const [llmModel, setLlmModel] = useState('');
   const [llmEngine, setLlmEngine] = useState('ollama');
   const [claudeKey, setClaudeKey] = useState('');
+  const [merlinLogin, setMerlinLogin] = useState('');
+  const [merlinPassword, setMerlinPassword] = useState('');
   const [models, setModels] = useState<string[]>([]);
   const [showToken, setShowToken] = useState(false);
   const [risk, setRisk] = useState({
@@ -38,6 +40,14 @@ export default function SettingsPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  // Платный GPT-советник: подключение + подтверждение входа + свободный вопрос
+  const [gptSt, setGptSt] = useState<AdvisorStatus | null>(null);
+  const [gptQ, setGptQ] = useState('');
+  const [gptAns, setGptAns] = useState<AdvisorAnswer | null>(null);
+
+  const loadGpt = () => {
+    api.get<AdvisorStatus>('/api/advisor/status').then(setGptSt).catch(() => {});
+  };
 
   useEffect(() => {
     api.get<Settings>('/api/settings').then((s) => {
@@ -56,6 +66,7 @@ export default function SettingsPage() {
     api.get<CollectStatus>('/api/collect/status').then(setCollect).catch(() => {});
     api.get<Stats>('/api/stats').then(setStats).catch(() => {});
     loadModels();
+    loadGpt();
   }, []);
 
   const loadModels = () => {
@@ -83,9 +94,13 @@ export default function SettingsPage() {
         ollama_url: ollamaUrl, llm_model: llmModel,
         llm_engine: llmEngine,
         anthropic_api_key: claudeKey || undefined,
+        merlin_login: merlinLogin || undefined,
+        merlin_password: merlinPassword || undefined,
       });
       setSettings(updated);
       setClaudeKey('');
+      setMerlinLogin('');
+      setMerlinPassword('');
       setMessage('Настройки LLM сохранены. Перезапуск не нужен.');
     } catch (e) {
       setError((e as Error).message);
@@ -163,6 +178,53 @@ export default function SettingsPage() {
     } finally {
       setBusy('');
     }
+  };
+
+  // ===== Платный GPT: подключение, «Я вошёл», свободный вопрос =====
+  const gptConnect = async () => {
+    setBusy('gpt-connect'); setError(''); setGptAns(null);
+    try {
+      const st = await api.post<AdvisorStatus>('/api/advisor/login');
+      setGptSt(st);
+      if (!st.logged_in) {
+        setMessage('Окно Chrome с GPT открыто. Войди в нём (подписка Merlin), '
+          + 'затем нажми «✅ Я вошёл». Окно можно оставить открытым — сессия сохранится.');
+      }
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const gptConfirm = async () => {
+    setBusy('gpt-confirm'); setError('');
+    try {
+      const st = await api.post<AdvisorStatus>('/api/advisor/confirm');
+      setGptSt(st);
+      setMessage(st.logged_in
+        ? '✅ GPT готов — можно спрашивать (кнопка «💬 Задать вопрос» ниже или на карточке анализа).'
+        : (st.error || 'Вход не подтверждён — проверь окно браузера.'));
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const gptStop = async () => {
+    setBusy('gpt-stop'); setError('');
+    try {
+      const st = await api.post<AdvisorStatus>('/api/advisor/stop');
+      setGptSt(st);
+      setMessage('Окно GPT закрыто. Следующий вопрос снова откроет его.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const gptAsk = async () => {
+    if (!gptQ.trim()) { setError('Напиши вопрос для GPT'); return; }
+    setBusy('gpt-ask'); setError(''); setGptAns(null);
+    try {
+      // свой вопрос — без привязки к бумаге/сделке; ответ всё равно идёт в обучалку
+      const r = await api.post<AdvisorAnswer>('/api/advisor/ask', {
+        ticker: 'ОБЩИЙ', action: 'HOLD', question: gptQ.trim(),
+      });
+      setGptAns(r);
+      setGptQ('');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
   };
 
   if (!settings) return <div className="panel">{error || 'Загрузка...'}</div>;
@@ -286,6 +348,31 @@ export default function SettingsPage() {
             Ключ ещё не задан: без него при движке «claude» анализ упадёт с ошибкой 401.
           </p>
         )}
+        <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
+          <label className="muted">GPT-советник (getmerlin.in):</label>
+          <input
+            type="text" className="grow" style={{ maxWidth: 220 }}
+            placeholder={settings.merlin_login_set ? 'логин сохранён — введите новый, чтобы заменить' : 'логин (email) от getmerlin.in'}
+            value={merlinLogin}
+            onChange={(e) => setMerlinLogin(e.target.value)}
+          />
+          <input
+            type="password" className="grow" style={{ maxWidth: 220 }}
+            placeholder={settings.merlin_password_set ? 'пароль сохранён — введите новый, чтобы заменить' : 'пароль от getmerlin.in'}
+            value={merlinPassword}
+            onChange={(e) => setMerlinPassword(e.target.value)}
+          />
+          <span className={`badge ${settings.merlin_login_set && settings.merlin_password_set ? 'ok' : 'demo'}`}>
+            {settings.merlin_login_set && settings.merlin_password_set ? 'креды заданы' : 'креды не заданы'}
+          </span>
+        </div>
+        <p className="muted" style={{ marginTop: 6 }}>
+          Креды пишутся только в .env (в git не попадают). Ответ платного GPT
+          считается «60% правды»: смешивается с вердиктом локальной модели
+          (вес 0.6 против 0.4) и подмешивается в её промпт — модель учится.
+          Браузер открывается кнопкой «Подключить GPT» на карточке анализа;
+          если автологин не прошёл — войди руками в открытом окне.
+        </p>
         <div className="row" style={{ marginTop: 12 }}>
           <button className="primary" onClick={save} disabled={busy !== ''}
                   title="Сохранить URL Ollama, выбранную модель и движок анализа (Ollama или Claude API). Применяется сразу, перезапуск не нужен.">
@@ -296,6 +383,61 @@ export default function SettingsPage() {
             {busy === 'ollama' ? 'Проверка...' : 'Проверить Ollama'}
           </button>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>🧠 Платный GPT-советник (вес 60%)
+          <span className={`badge ${gptSt?.logged_in ? 'ok' : 'demo'}`} style={{ marginLeft: 10 }}>
+            {gptSt?.logged_in ? 'подключён' : gptSt?.browser_open ? 'окно открыто — войди и подтверди' : 'не подключён'}
+          </span>
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Как подключить: 1) нажми «🔌 Подключить GPT» — откроется окно Chrome с
+          getmerlin.in; 2) войди в нём руками (логин/пароль из блока выше);
+          3) нажми «✅ Я вошёл» — приложение проверит окно и начнёт работать.
+          Никаких таймеров: момент входа регулируешь ты. Окно держится открытым,
+          пока работает приложение — чат не грузится лишний раз.
+        </p>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button className="secondary" onClick={gptConnect} disabled={busy !== ''}
+                  title="Открыть окно Chrome с getmerlin.in. Автологин попробует заполнить креды из .env, если не выйдет — войди руками и нажми «Я вошёл».">
+            {busy === 'gpt-connect' ? 'Открываю...' : '🔌 Подключить GPT'}
+          </button>
+          <button className="primary" onClick={gptConfirm} disabled={busy !== '' || !gptSt?.browser_open}
+                  title="Я закончил авторизацию в открытом окне — проверить и разрешить вопросы.">
+            {busy === 'gpt-confirm' ? 'Проверяю...' : '✅ Я вошёл'}
+          </button>
+          <button className="secondary" onClick={gptStop} disabled={busy !== '' || !gptSt?.browser_open}
+                  title="Закрыть окно браузера с GPT (сессия сохранится в браузере, при следующем подключении вход не понадобится).">
+            {busy === 'gpt-stop' ? 'Закрываю...' : '⏹ Закрыть окно'}
+          </button>
+        </div>
+        <div className="row" style={{ marginTop: 12, alignItems: 'flex-start' }}>
+          <textarea
+            className="grow" rows={3}
+            placeholder="Свободный вопрос GPT (необязательно): «Какой сектор сейчас переоценён?», «Что думаешь про ставку ЦБ для рынка?» — ответ сохраняется в обучалку локальной модели"
+            value={gptQ} onChange={(e) => setGptQ(e.target.value)}
+          />
+          <button className="primary" onClick={gptAsk} disabled={busy !== '' || !gptSt?.logged_in}
+                  title="Задать свой вопрос платному GPT. Ответ анализируется (вердикт/уверенность) и падает в журнал advisor_qa — локальная модель учится на нём.">
+            {busy === 'gpt-ask' ? '⏳ GPT думает (до 3 мин)...' : '💬 Задать вопрос'}
+          </button>
+        </div>
+        {gptAns && (
+          <div style={{ marginTop: 10 }}>
+            {gptAns.gpt.verdict && (
+              <p style={{ marginTop: 0 }}>
+                <b>GPT: {gptAns.gpt.verdict}</b>
+                {gptAns.gpt.confidence != null && <> · уверенность {gptAns.gpt.confidence}%</>}
+                <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
+                  (не 100% прогноз — хороший эксперт; ответы копятся в общую картину
+                  и подмешиваются в промпты локальной модели)
+                </span>
+              </p>
+            )}
+            <pre className="reason" style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}>{gptAns.answer}</pre>
+          </div>
+        )}
       </div>
 
       <div className="panel">

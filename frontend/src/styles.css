@@ -69,6 +69,9 @@ body {
   padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
 }
 .theme-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.theme-btn.stop { margin-left: 10px; border-color: #b91c1c; color: #f87171; }
+.theme-btn.stop:hover:not(:disabled) { background: rgba(185, 28, 28, .18); }
+.theme-btn.stop:disabled { opacity: .6; cursor: default; }
 
 .main { padding-top: 20px; }
 
