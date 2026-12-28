@@ -4,24 +4,27 @@ import Dashboard from './pages/Dashboard';
 import News from './pages/News';
 import Settings from './pages/Settings';
 import AutoTrader from './pages/AutoTrader';
+import GptAdvisorPage from './pages/GptAdvisor';
 
-type Tab = 'dashboard' | 'autotreader' | 'news' | 'settings';
+type Tab = 'dashboard' | 'autotreader' | 'gpt' | 'news' | 'settings';
 type Theme = 'dark' | 'dim' | 'ozon';
 
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'dashboard', label: 'Анализ', title: 'Главная рабочая вкладка: график, кнопки КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ с разбором модели, портфель, подборка, автопилот, сделки, аналитика' },
   { id: 'autotreader', label: '🤖 Автотрейдер', title: 'Отдельная вкладка автопилота: живой пульс (работает/стоит, когда следующий прогон), тумблеры (сохраняются между сессиями), журнал прогонов с причинами «почему не купил» и журнал сделок. Адрес: localhost:5174/autotreader — можно в закладки' },
+  { id: 'gpt', label: '🧠 GPT', title: 'Прозрачность GPT-советника: статус подключения, живая лента «вопрос отправлен → ответ забран → разобран» и полный журнал вопросов-ответов. Адрес: localhost:5174/gpt' },
   { id: 'news', label: 'Новости', title: 'Новости: влияние на твои позиции, разбор позиций моделью, направления (макро/нефтегаз/банки…) и все ленты блоками' },
   { id: 'settings', label: 'Настройки', title: 'Токен T-Invest, локальная LLM (Ollama) с выбором модели, встроенные промпты анализа, накопление данных и риск-лимиты' },
 ];
 
 // адрес вкладки: /autotreader, /news, /settings — deep link и закладки
 const TAB_PATHS: Record<Tab, string> = {
-  dashboard: '/', autotreader: '/autotreader', news: '/news', settings: '/settings',
+  dashboard: '/', autotreader: '/autotreader', gpt: '/gpt', news: '/news', settings: '/settings',
 };
 const tabFromPath = (): Tab => {
   const p = window.location.pathname.replace(/\/+$/, '').toLowerCase();
   if (p.startsWith('/auto')) return 'autotreader';
+  if (p.startsWith('/gpt')) return 'gpt';
   if (p.startsWith('/news')) return 'news';
   if (p.startsWith('/settings')) return 'settings';
   return 'dashboard';
@@ -103,6 +106,7 @@ export default function App() {
       <main className="main">
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'autotreader' && <AutoTrader />}
+        {tab === 'gpt' && <GptAdvisorPage />}
         {tab === 'news' && <News />}
         {tab === 'settings' && <Settings />}
       </main>

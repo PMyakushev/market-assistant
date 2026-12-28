@@ -2547,12 +2547,16 @@ def advisor_stop() -> dict:
 
 
 @app.get("/api/advisor/history")
-def advisor_history(ticker: str = "", limit: int = 20) -> dict:
-    """Последние вопросы-ответы платного GPT (обучение локальной модели)."""
+def advisor_history(ticker: str = "", limit: int = 20, full: int = 0) -> dict:
+    """Последние вопросы-ответы платного GPT (обучение локальной модели).
+
+    full=1 — вернуть ответ ЦЕЛИКОМ (вкладка «🧠 GPT»), иначе — первые 400 символов.
+    """
     conn = create_connection(str(config.DB_PATH))
     if conn is None:
         raise HTTPException(500, "нет базы")
     try:
+        cut = (lambda a: a) if full else (lambda a: (a or "")[:400])
         if ticker.strip():
             rows = gpt_advisor.recent_opinions(conn, ticker.strip(), limit=limit)
         else:
@@ -2560,11 +2564,20 @@ def advisor_history(ticker: str = "", limit: int = 20) -> dict:
                 "SELECT ts, ticker, question, answer, verdict, confidence "
                 "FROM advisor_qa ORDER BY id DESC LIMIT ?", (int(limit),))
             rows = [{"ts": r[0], "ticker": r[1], "question": r[2],
-                     "answer": (r[3] or "")[:400], "verdict": r[4],
+                     "answer": cut(r[3]), "verdict": r[4],
                      "confidence": r[5]} for r in (cur.fetchall() or [])]
         return {"items": rows}
     finally:
         conn.close()
+
+
+@app.get("/api/advisor/events")
+def advisor_events() -> dict:
+    """Живая лента советника: вопрос отправлен → ответ забран → разобран.
+
+    Вкладка «🧠 GPT» показывает её в реальном времени — видно, что ответы
+    действительно забираются из окна и анализируются."""
+    return {"items": gpt_advisor.events()}
 
 
 @app.post("/api/advisor/ask")

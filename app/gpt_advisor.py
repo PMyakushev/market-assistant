@@ -59,6 +59,27 @@ def _get_state() -> dict:
         return _state
 
 
+# --- Лента событий «что GPT делает прямо сейчас» (вкладка «🧠 GPT») ---
+# Владелец 28.12: «хочу видеть, что ответы GPT действительно забираются
+# и анализируются». Пишем каждое событие: вопрос отправлен, ответ забран
+# (сколько символов, превью), ошибка. Живёт в памяти, последние 30.
+_events: list[dict] = []
+_events_lock = threading.Lock()
+
+
+def _log_event(kind: str, **kw) -> None:
+    ev = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, **kw}
+    with _events_lock:
+        _events.insert(0, ev)
+        del _events[30:]
+
+
+def events() -> list[dict]:
+    """Последние события советника — для живой ленты на вкладке «🧠 GPT»."""
+    with _events_lock:
+        return list(_events)
+
+
 def available() -> bool:
     """Selenium установлен и есть браузер? (без запуска браузера)"""
     try:
@@ -454,6 +475,7 @@ def ask(question: str, timeout: int = 240) -> str:
         raise RuntimeError("GPT не залогинен — войди в открытом окне и повтори")
     from selenium.webdriver.common.keys import Keys
 
+    _log_event("ask", text=question[:160])
     try:
         inp = _find_input(drv)
         before = set(_read_bubbles(drv))
@@ -480,14 +502,21 @@ def ask(question: str, timeout: int = 240) -> str:
             if cur and cur == stable and len(stable) > 20:
                 stable_n += 1
                 if (stable_n >= 3 and _send_ready(drv)) or stable_n >= 6:
+                    _log_event("answer", chars=len(stable), text=stable[:160],
+                               how="стрим дочитан автоматом")
                     return stable   # стрим закончился — текст не растёт
             elif cur:
                 stable = cur
                 stable_n = 0
         if len(stable) > 100:
+            _log_event("answer", chars=len(stable), text=stable[:160],
+                       how="таймаут — забран частичный ответ")
             return stable   # таймаут, но ответ уже содержательный — отдаём что есть
         if stable:
+            _log_event("answer", chars=len(stable), text=stable[:160],
+                       how="таймаут — забран короткий ответ")
             return stable   # короткий, но осмысленный — тоже отдаём
+        _log_event("error", text="GPT не ответил за отведённое время")
         raise RuntimeError("GPT не ответил за отведённое время (окно занято или капча?)"
                            " — можно нажать «📥 Забрать ответ», когда он допечатает")
     except RuntimeError:
@@ -519,7 +548,9 @@ def fetch_answer() -> str:
     bubbles = _read_bubbles(drv)
     if not bubbles:
         raise RuntimeError("В окне GPT нет сообщений — задай вопрос сначала")
-    return bubbles[-1]
+    ans = bubbles[-1]
+    _log_event("answer", chars=len(ans), text=ans[:160], how="забран кнопкой (ручник)")
+    return ans
 
 
 VERDICT_RE = re.compile(r"(КУПИТЬ|ПРОДАТЬ|ДЕРЖАТЬ|BUY|SELL|HOLD)", re.IGNORECASE)
