@@ -1,5 +1,415 @@
 [
  {
+  "ts": "2026-12-28 18:01",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0548,
+    "micro_trend": "за 365 мин: -1.26%, последний час: -0.21%",
+    "hot_words": [
+     "санкции",
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 59,
+    "reason": "Технический стоп для лонга выше текущей цены, рынок в целом движется вверх, стратегии поддерживают покупку. [GPT: BUY 58%]",
+    "stop_loss_price": 0.056,
+    "take_profit_price": 0.068,
+    "advice_source": "llm",
+    "gpt_verdict": "BUY",
+    "gpt_confidence": 58,
+    "gpt_opinion": "Gemini 4 Argon\nВЕРДИКТ: КУПИТЬ УВЕРЕННОСТЬ: 58% СТОП: 0.056 ₽ ТЕЙК: 0.068 ₽ ОБОСНОВАНИЕ: На фоне растущего общего рынка (тренд up) и бычьего сигнала локальной модели (BUY 60/100) оправдан аккуратный вход в лонг от круглой поддержки 0.06 ₽ с соотношением риск/прибыль 1:2. Так как позиция в портфеле е"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 63.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.3,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4589,
+    "micro_trend": "за 365 мин: -1.17%, последний час: +0.64%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 57,
+    "reason": "На фоне восходящего тренда широкого рынка и сигнала локальной модели, а также сильного позитивного отклика на последние новости.",
+    "stop_loss_price": 0.4687,
+    "take_profit_price": 0.5329,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 493.5,
+    "score": 58.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 8.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 478.1036,
+    "micro_trend": "за 365 мин: -0.54%, последний час: -0.20%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 64,
+    "reason": "Растущий рынок, нейтральный тон новостей и сильный позитив в свежих данных. [GPT: BUY 64%]",
+    "stop_loss_price": 472.0,
+    "take_profit_price": 535.0,
+    "advice_source": "llm",
+    "gpt_verdict": "BUY",
+    "gpt_confidence": 64,
+    "gpt_opinion": "Ты опытный трейдер российского рынка (МосБиржа). Даю полный контекст по бумаге SIBN, реши, как дальше быть с покупки этой бумаги.\nРЫНОК:\n• Текущая цена: 493.5 ₽\n• Изменение за день: —% за месяц: —%\n• Объём торгов за день: —\n• MA10: — ₽, RSI14: — \n• Общий тренд рынка: up\nПОЗИЦИЯ В ПОРТФЕЛЕ:\n• позиции"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 272.84,
+    "score": 52.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 7.1,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -3.95
+    },
+    "atr_stop_recommended": 267.2846,
+    "micro_trend": "за 365 мин: -0.50%, последний час: +0.10%",
+    "hot_words": [
+     "рост показателей",
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "\"Сравни\": количество заявок на кредитные карты выросло на 27% за год",
+      "source": "РИА"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 60,
+    "reason": "Технический стоп не наступает, микро-тренд положительный, но небольшой отыгрыш цены.",
+    "stop_loss_price": 267.2846,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1013.49,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -3.95
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "FEES",
+    "action": "BUY",
+    "skipped": "уверенность 59 < 60 — сигнал слабый",
+    "confidence": 59
+   },
+   {
+    "ticker": "HYDR",
+    "action": "BUY",
+    "skipped": "уверенность 57 < 60 — сигнал слабый",
+    "confidence": 57
+   },
+   {
+    "ticker": "SIBN",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Dlya torgovli e`tim instrumentom neobxodimo projti sootvetstvuyushhij test v razdele 'Profil`' mobil`nogo prilozheniya\",\"description\":\"30049\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-28 17:51",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 64.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.0549,
+    "micro_trend": "за 365 мин: -1.15%, последний час: -0.17%",
+    "hot_words": [
+     "санкции",
+     "авария",
+     "рекордный результат"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "Перестрахование налетело на риски // РНПК в аварийном порядке увеличила тарифы",
+      "source": "Ъ-Финансы"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Технический стоп для лонга выше текущей цены, рынок в целом движется вверх, стратегии поддерживают покупку.",
+    "stop_loss_price": 0.0549,
+    "take_profit_price": 0.0626,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 63.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 0.4588,
+    "micro_trend": "за 365 мин: -1.39%, последний час: +0.64%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 58,
+    "reason": "Свежий сильный позитив (рекордный результат) и нейтральный тон новостей аргументируют за покупку. Микро-тренд в положительном направлении. [GPT: BUY 57%]",
+    "stop_loss_price": 0.465,
+    "take_profit_price": 0.54,
+    "advice_source": "llm",
+    "gpt_verdict": "BUY",
+    "gpt_confidence": 57,
+    "gpt_opinion": "Gemini 4 Argon\nВЕРДИКТ: КУПИТЬ УВЕРЕННОСТЬ: 57% СТОП: 0.465 ₽ ТЕЙК: 0.540 ₽ ОБОСНОВАНИЕ: На фоне восходящего тренда широкого рынка (up) и сигнала локальной модели (BUY 60/100) имеет смысл открыть спекулятивный лонг в РусГидро вблизи психологического рубежа 0.50 ₽ с соотношением риск/прибыль 1:2. Поз"
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 493.1,
+    "score": 58.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 8.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 477.7036,
+    "micro_trend": "за 365 мин: -0.65%, последний час: -0.34%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 62,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя цена немного отставает от микро-трендов. [GPT: BUY 64%]",
+    "stop_loss_price": 472.0,
+    "take_profit_price": 535.0,
+    "advice_source": "llm",
+    "gpt_verdict": "BUY",
+    "gpt_confidence": 64,
+    "gpt_opinion": "Gemini 4 Argon\nВЕРДИКТ: КУПИТЬ УВЕРЕННОСТЬ: 64% СТОП: 472.0 ₽ ТЕЙК: 535.0 ₽ ОБОСНОВАНИЕ: На фоне растущего рынка (тренд up) и бычьего сигнала локальной модели (BUY 60/100) покупка Газпром нефти оправдана в расчете на пробой круглого уровня сопротивления 500 ₽ с соотношением риск/прибыль 1:2. В отлич"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 272.63,
+    "score": 52.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 6.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -4.15
+    },
+    "atr_stop_recommended": 267.0746,
+    "micro_trend": "за 365 мин: -0.57%, последний час: +0.01%",
+    "hot_words": [
+     "рост показателей",
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": 0,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "\"Сравни\": количество заявок на кредитные карты выросло на 27% за год",
+      "source": "РИА"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Экс-премьер Франции призвал ввести санкции против США",
+      "source": "ТАСС"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Технический стоп не наступил, микро-тренд нейтральный, нет явных сигналов для продажи.",
+    "stop_loss_price": 267.0746,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1013.49,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -4.15
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "FEES",
+    "action": "BUY",
+    "skipped": "математика не сходится: ожидаемая доходность -0.8% ниже издержек ~1.1% (стоп/тейк по совету)",
+    "confidence": 60
+   },
+   {
+    "ticker": "HYDR",
+    "action": "BUY",
+    "skipped": "уверенность 58 < 60 — сигнал слабый",
+    "confidence": 58
+   },
+   {
+    "ticker": "SIBN",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Dlya torgovli e`tim instrumentom neobxodimo projti sootvetstvuyushhij test v razdele 'Profil`' mobil`nogo prilozheniya\",\"description\":\"30049\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
   "ts": "2026-12-28 15:57",
   "trigger": "auto",
   "advice": [
@@ -6602,124 +7012,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.58
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 03:09",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 9.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 120 мин: +0.90%, последний час: +0.78%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.62
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: +0.12%, последний час: -0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 9.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.62
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 03:03",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 9.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 125 мин: +0.90%, последний час: +0.78%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.57
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.13%, последний час: -0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 9.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.57
    }
   ],
   "executions": []
