@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 _LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_log.json"
+_STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_state.json"
 _MAX_ENTRIES = 100
 
 _lock = threading.Lock()
@@ -53,8 +54,38 @@ def set_auto(enabled: bool) -> None:
     """Включить/выключить автоторговлю: агент сам исполняет свои советы."""
     global _auto
     _auto = bool(enabled)
+    _save_state()
     if _auto:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
+
+
+def _save_state() -> None:
+    """Сохранить тумблеры автопилота на диск — переживают рестарт бэкенда.
+
+    Урок 28.12: состояние жило только в памяти, каждый рестарт (допилили
+    код — перезапустили) выключал автоторговлю, и владелец замечал это
+    только по затихшему журналу."""
+    try:
+        _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _STATE_PATH.write_text(json.dumps({
+            "enabled": _enabled, "interval_min": _interval_min, "auto": _auto,
+        }, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass  # журнал/состояние не должны ронять агент
+
+
+def _restore_state() -> None:
+    """При старте поднять сохранённые тумблеры (если файл есть)."""
+    global _enabled, _interval_min, _auto
+    try:
+        if not _STATE_PATH.exists():
+            return
+        st = json.loads(_STATE_PATH.read_text(encoding="utf-8"))
+        _enabled = bool(st.get("enabled"))
+        _interval_min = max(0, int(st.get("interval_min") or 0))
+        _auto = bool(st.get("auto"))
+    except (json.JSONDecodeError, OSError, ValueError):
+        pass  # битое состояние — стартуем выключенными, это безопасно
 
 
 def _append_entry(entry: dict) -> None:
@@ -150,10 +181,11 @@ def _loop() -> None:
 
 
 def start() -> None:
-    """Запустить фоновый поток (идемпотентно)."""
+    """Запустить фоновый поток (идемпотентно). Поднимает сохранённые тумблеры."""
     global _thread
     if _thread is None or not _thread.is_alive():
         _stop.clear()
+        _restore_state()
         _thread = threading.Thread(target=_loop, name="agent-loop", daemon=True)
         _thread.start()
 
@@ -185,6 +217,7 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
     global _enabled, _interval_min
     _interval_min = max(0, int(interval_min)) if interval_min > 0 else 0
     _enabled = bool(enabled)
+    _save_state()
     if _enabled:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
     return status()

@@ -1,0 +1,245 @@
+// Отдельная вкладка автотрейдера (localhost:5174/autotreader — можно в закладки).
+// Здесь живёт всё по автопилоту: тумблеры, журнал прогонов (советы + что
+// исполнено и почему отклонено) и журнал сделок с чистым итогом (− комиссия).
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api';
+
+interface AgentStatus {
+  enabled: boolean; interval_min: number; adaptive: boolean;
+  effective_interval_min: number; running: boolean; auto: boolean;
+  last_run: string | null; last_error: string | null;
+}
+interface Advice { ticker?: string; kind?: string; action?: string; confidence?: number;
+  stop_loss_price?: number | null; take_profit_price?: number | null;
+  advice_source?: string; reason?: string; error?: string; skipped?: string; }
+interface Exec { [k: string]: unknown; }
+interface HistoryEntry {
+  ts: string; trigger: string; cash?: number | null; market_trend?: string | null;
+  error?: string; advice?: Advice[]; executions?: Exec[];
+}
+interface Trade { ts: string; ticker: string; action: string; lots: number;
+  lot_size: number | null; price: number; commission: number | null;
+  pnl: number | null; source: string | null; reason: string | null; }
+interface TradesResp {
+  trades: Trade[];
+  summary: { trades: number; buys: number; sells: number; commissions: number;
+    realized_pnl: number; net_pnl: number; unrealized_pnl: number;
+    open_positions: number; portfolio_value: number; available_cash: number;
+    total_result: number };
+}
+
+const actionBadge = (a?: string) =>
+  a === 'BUY' ? 'buy' : a === 'SELL' ? 'sell' : 'hold';
+const actionRu = (a?: string, kind?: string) => {
+  if (a === 'BUY') return 'КУПИТЬ';
+  if (a === 'SELL') return kind === 'have' ? 'ПРОДАТЬ' : 'НЕ ПОКУПАТЬ';
+  return kind === 'have' ? 'ДЕРЖАТЬ' : 'ЖДАТЬ';
+};
+
+const fmtExec = (x: Exec): string => {
+  if (x.error) return `⛔ ошибка: ${x.error}`;
+  if (x.skipped) return `⏭ скип: ${x.skipped}`;
+  const orders = (x.orders as Array<Record<string, unknown>>) || [];
+  const parts = orders.map((o) => {
+    const t = String(o.type || '');
+    if (t.endsWith('_rejected')) return `заявка отклонена брокером (${t})`;
+    return `${t}: ${o.lots} лот × ${o.price ?? '—'} ₽ — ${String(o.status || '').replace('EXECUTION_REPORT_STATUS_', '')}`;
+  });
+  return parts.length ? parts.join('; ') : JSON.stringify(x).slice(0, 160);
+};
+
+export default function AutoTrader() {
+  const [st, setSt] = useState<AgentStatus | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [trades, setTrades] = useState<TradesResp | null>(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [now, setNow] = useState(Date.now());
+
+  const reload = useCallback(async () => {
+    try {
+      const [s, h, t] = await Promise.all([
+        api.get<AgentStatus>('/api/agent/status'),
+        api.get<{ items: HistoryEntry[] }>('/api/agent/history?limit=25'),
+        api.get<TradesResp>('/api/agent/trades'),
+      ]);
+      setSt(s); setHistory(h.items || []); setTrades({ ...t, trades: (t as { trades?: Trade[]; items?: Trade[] }).items || t.trades || [] });
+    } catch (e) { setErr((e as Error).message); }
+  }, []);
+
+  useEffect(() => { reload(); }, [reload]);
+  // ЖИВОЙ ПУЛЬС: обновляем каждые 15 с — вкладка сама показывает, что
+  // автоторговля дышит (прогон идёт / сколько до следующего / что сделал)
+  useEffect(() => {
+    const id = setInterval(reload, 15000);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => { clearInterval(id); clearInterval(tick); };
+  }, [reload]);
+
+  // минуты до следующего прогона (по последнему прогону и интервалу)
+  const nextIn = (() => {
+    if (!st?.last_run) return null;
+    const last = new Date(st.last_run.replace(' ', 'T')).getTime();
+    if (isNaN(last)) return null;
+    const mins = st.effective_interval_min - (now - last) / 60000;
+    return mins > 0 ? Math.ceil(mins) : 0;
+  })();
+  const alive = !!(st?.auto || st?.enabled);
+
+  const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
+    setBusy(key); setErr(''); setMsg('');
+    try { await fn(); setMsg(ok); await reload(); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(''); }
+  };
+
+  return (
+    <div>
+      {/* ===== ЖИВОЙ ПУЛЬС: работает она или умерла — видно сразу ===== */}
+      <div className="panel">
+        <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 28, lineHeight: 1 }}>{alive ? '🟢' : '🔴'}</span>
+          {alive ? 'АВТОТОРГОВЛЯ ЖИВАЯ — работает фоном' : 'АВТОТОРГОВЛЯ СТОИТ — тумблеры выключены'}
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          {st?.running && <>⏳ <b>Прогон идёт прямо сейчас</b> — сканирует счёт, рынок, новости (до пары минут), потом появится в журнале ниже. </>}
+          {!st?.running && nextIn != null && alive && <>⏱ Следующий прогон через ~<b>{nextIn} мин</b> (интервал {st?.effective_interval_min} мин — на сессии чаще, ночью реже). </>}
+          {st?.last_run && <>Последний прогон: <b>{st.last_run}</b>. </>}
+          {!st?.last_run && <>Прогонов ещё не было — нажми «⟳ Прогон сейчас» и через пару минут журнал оживёт. </>}
+          {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент только советует, сделки не идут. </>}
+          {st?.enabled ? <>⏱ Таймер <b>вкл</b>.</> : <>⏸ Таймер выкл.</>}
+        </p>
+        {st?.last_error && (
+          <p className="badge block">ошибка последнего прогона: {st.last_error}</p>
+        )}
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button className={st?.enabled ? 'secondary' : 'primary'}
+                  disabled={busy !== ''}
+                  onClick={() => act('sched', () => api.post('/api/agent/schedule', { enabled: !st?.enabled, interval_min: 0 }),
+                    st?.enabled ? 'Таймер выключен.' : 'Таймер включён (адаптивный интервал).')}>
+            {busy === 'sched' ? '…' : st?.enabled ? '⏸ Выключить таймер' : '▶ Включить таймер'}
+          </button>
+          <button className={st?.auto ? 'secondary' : 'primary'}
+                  disabled={busy !== ''}
+                  onClick={() => act('auto', () => api.post('/api/agent/auto', { enabled: !st?.auto }),
+                    st?.auto ? 'Автоторговля выключена — агент только советует.' : 'Автоторговля включена — агент сам исполняет советы.')}>
+            {busy === 'auto' ? '…' : st?.auto ? '🛑 Выключить автоторговлю' : '⚡ Включить автоторговлю'}
+          </button>
+          <button className="secondary" disabled={busy !== ''}
+                  onClick={() => act('run', () => api.post('/api/agent/run', {}), 'Прогон запущен — результат появится в журнале ниже.')}>
+            {busy === 'run' ? '⏳ Прогон идёт...' : '⟳ Прогон сейчас'}
+          </button>
+          <button className="secondary" disabled={busy !== ''}
+                  onClick={() => { if (window.confirm('Очистить журнал прогонов? Сделки в базе останутся.')) {
+                    act('clear', () => api.post('/api/agent/history-clear', {}), 'Журнал прогонов очищен.');
+                  } }}>
+            🗑 Очистить журнал прогонов
+          </button>
+        </div>
+        {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
+        {err && <p className="badge block" style={{ marginTop: 8 }}>{err}</p>}
+      </div>
+
+      {/* ===== Итог счёта ===== */}
+      {trades && (
+        <div className="panel">
+          <h2>💰 Итог автоторговли</h2>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
+            <span>Портфель: <b>{trades.summary.portfolio_value?.toFixed(2)} ₽</b></span>
+            <span>Свободно: <b>{trades.summary.available_cash?.toFixed(2)} ₽</b></span>
+            <span>Позиций: <b>{trades.summary.open_positions}</b></span>
+            <span>Сделок: <b>{trades.summary.trades}</b> (покупок {trades.summary.buys}, продаж {trades.summary.sells})</span>
+            <span>Комиссий: <b style={{ color: 'var(--red)' }}>−{trades.summary.commissions?.toFixed(2)} ₽</b></span>
+            <span>Чистыми (− комиссия): <b style={{ color: (trades.summary.net_pnl ?? 0) < 0 ? 'var(--red)' : 'var(--green)' }}>
+              {trades.summary.net_pnl?.toFixed(2)} ₽</b></span>
+            <span>Плавающий PnL: <b style={{ color: (trades.summary.unrealized_pnl ?? 0) < 0 ? 'var(--red)' : 'var(--green)' }}>
+              {trades.summary.unrealized_pnl?.toFixed(2)} ₽</b></span>
+            <span>Всего: <b style={{ color: (trades.summary.total_result ?? 0) < 0 ? 'var(--red)' : 'var(--green)' }}>
+              {trades.summary.total_result?.toFixed(2)} ₽</b></span>
+          </div>
+        </div>
+      )}
+
+      {/* ===== Журнал прогонов ===== */}
+      <div className="panel">
+        <h2>📓 Журнал прогонов (последние {history.length})</h2>
+        {!history.length && <p className="muted">Прогонов ещё не было — нажми «⟳ Прогон сейчас».</p>}
+        {history.map((e, i) => (
+          <div key={i} style={{ borderTop: i ? '1px solid var(--border)' : 'none', padding: '10px 0' }}>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <b>{e.ts}</b>
+              <span className="badge hold">{e.trigger === 'auto' ? '🤖 авто' : e.trigger === 'manual' ? '✋ вручную' : '⏱ таймер'}</span>
+              {e.cash != null && <span className="muted">касса {e.cash} ₽</span>}
+              {e.market_trend && <span className="muted">рынок: {e.market_trend}</span>}
+              {e.error && <span className="badge block">ошибка: {e.error}</span>}
+            </div>
+            {(e.advice || []).map((a, j) => (
+              <div key={j} className="row" style={{ gap: 8, marginTop: 4, alignItems: 'baseline' }}>
+                <span className={`badge ${actionBadge(a.action)}`}>{actionRu(a.action, a.kind)} {a.ticker}</span>
+                {a.confidence != null && <span className="muted" style={{ fontSize: 12 }}>уверенность {a.confidence}</span>}
+                {a.stop_loss_price != null && <span className="muted" style={{ fontSize: 12 }}>стоп {a.stop_loss_price}</span>}
+                {a.take_profit_price != null && <span className="muted" style={{ fontSize: 12 }}>тейк {a.take_profit_price}</span>}
+                {a.advice_source && <span className="muted" style={{ fontSize: 12 }}>решение: {a.advice_source === 'gpt' ? 'GPT' : a.advice_source === 'llm' ? 'модель' : 'техника'}</span>}
+                {a.reason && <span className="muted" style={{ fontSize: 12, flex: 1 }}>{String(a.reason).slice(0, 140)}</span>}
+                {a.error && <span className="badge block">совет не удался</span>}
+              </div>
+            ))}
+            {(e.executions || []).length > 0 && (
+              <div style={{ marginTop: 6, fontSize: 12 }}>
+                {(e.executions || []).map((x, j) => (
+                  <div key={j} className="muted" style={{ marginTop: 2 }}>
+                    ▸ <b>{String(x.ticker || '')} {String(x.action || '')}</b>: {fmtExec(x)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* ===== Журнал сделок ===== */}
+      {trades && (
+        <div className="panel">
+          <h2>🧾 Сделки агента</h2>
+          {!trades.trades.length && <p className="muted">Сделок пока нет.</p>}
+          {!!trades.trades.length && (
+            <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
+                  <th style={{ padding: '4px 8px' }}>когда</th>
+                  <th>бумага</th>
+                  <th>действие</th>
+                  <th>лотов</th>
+                  <th>цена</th>
+                  <th>комиссия</th>
+                  <th>PnL</th>
+                  <th>почему</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trades.trades.map((t, i) => (
+                  <tr key={i} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td style={{ padding: '4px 8px' }}>{String(t.ts).replace('T', ' ').slice(0, 16)}</td>
+                    <td><b>{t.ticker}</b></td>
+                    <td className={`badge ${t.action === 'BUY' ? 'buy' : 'sell'}`}>{t.action === 'BUY' ? 'покупка' : 'продажа'}</td>
+                    <td>{t.lots}</td>
+                    <td>{t.price?.toFixed?.(2) ?? t.price}</td>
+                    <td>{t.commission != null ? t.commission.toFixed(2) : '—'}</td>
+                    <td style={{ color: (t.pnl ?? 0) < 0 ? 'var(--red)' : (t.pnl ?? 0) > 0 ? 'var(--green)' : undefined }}>
+                      {t.pnl != null ? t.pnl.toFixed(2) : '—'}
+                    </td>
+                    <td className="muted" style={{ fontSize: 12, maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        title={t.reason || ''}>
+                      {t.source || ''}{t.reason ? `: ${t.reason}` : ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
