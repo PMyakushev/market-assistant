@@ -20,3 +20,5 @@ data/*.db
 .checks/
 
 data/universe_cache.json
+
+data/universe_cache.json
