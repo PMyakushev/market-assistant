@@ -1,5 +1,207 @@
 [
  {
+  "ts": "2026-12-28 13:44",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "LQDT",
+    "kind": "buy",
+    "price": 2.17,
+    "score": 62.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -14.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "atr_stop_recommended": 2.1671,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Тревоги вокруг ИИ и ужесточение чип-санкций против Китая давят на рынки",
+      "source": "Инвестинг"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежие новости о рекордном результате положительно влияют на цену, хотя тон нейтральный. Свободных денег достаточно для покупки.",
+    "stop_loss_price": 2.1671,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGLD",
+    "kind": "buy",
+    "price": 11.51,
+    "score": 31.8,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -31.8,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "atr_stop_recommended": 11.1136,
+    "micro_trend": "за 215 мин: -1.37%, последний час: +0.17%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Тревоги вокруг ИИ и ужесточение чип-санкций против Китая давят на рынки",
+      "source": "Инвестинг"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 60,
+    "reason": "Свежий сильный позитив (рекордный результат) и нейтральный тон новостей аргументируют в пользу покупки. Технический стоп для лонга находится ниже текущей цены.",
+    "stop_loss_price": 10.94,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "have",
+    "price": 0.49,
+    "score": 63.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 2,
+     "pnl": -27.6
+    },
+    "atr_stop_recommended": 0.4592,
+    "micro_trend": "за 350 мин: -2.40%, последний час: -0.61%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Тревоги вокруг ИИ и ужесточение чип-санкций против Китая давят на рынки",
+      "source": "Инвестинг"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Технический тренд нисходящий, микро-тренд за последние часы отрицательный. Новости о санкциях могут вызвать дополнительное давление на цену.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 273.81,
+    "score": 55.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 8.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "position": {
+     "lots": 1,
+     "pnl": -3.02
+    },
+    "atr_stop_recommended": 268.3586,
+    "micro_trend": "за 350 мин: -1.15%, последний час: +0.09%",
+    "hot_words": [
+     "санкции",
+     "рекордный результат"
+    ],
+    "hot_score": -1,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Тревоги вокруг ИИ и ужесточение чип-санкций против Китая давят на рынки",
+      "source": "Инвестинг"
+     },
+     {
+      "word": "рекордный результат",
+      "tone": 2,
+      "title": "Сектор идет на рекордную прибыль // Банки хорошо зарабатывают даже при высокой ключевой ставке",
+      "source": "Ъ-Финансы"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Текущий микротренд отрицательный, а также есть негативные новости о санкциях. В портфеле убыток.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 40.51,
+  "market_trend": "up",
+  "positions": [
+   {
+    "ticker": "HYDR",
+    "pnl": -27.6
+   },
+   {
+    "ticker": "SBER",
+    "pnl": -3.02
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "LQDT",
+    "action": "BUY",
+    "error": "Рынок по LQDT сейчас закрыт — заявка не отправлена. Агент повторит попытку на следующем прогоне (суббота: сессия 09:50–19:00 МСК; будни: 10:00–18:50, вечер 19:05–23:50)."
+   },
+   {
+    "ticker": "TGLD",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Instrument forbidden for trading by API\",\"description\":\"30052\"} (trackingId=None)"
+   },
+   {
+    "ticker": "HYDR",
+    "action": "SELL",
+    "orders": [
+     {
+      "type": "market_sell",
+      "lots": 2,
+      "price": 0.49,
+      "demo": false,
+      "orderId": "88510723974",
+      "status": "EXECUTION_REPORT_STATUS_FILL",
+      "requestedLots": 2,
+      "operation": "Sell"
+     }
+    ]
+   }
+  ]
+ },
+ {
   "ts": "2026-12-28 11:13",
   "trigger": "auto",
   "advice": [
@@ -6310,65 +6512,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.15
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 02:46",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 2.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 130 мин: +0.04%, последний час: +0.18%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.8
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 235 мин: +0.21%, последний час: +0.25%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 2.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.8
    }
   ],
   "executions": []
