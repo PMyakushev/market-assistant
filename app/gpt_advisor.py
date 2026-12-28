@@ -206,6 +206,50 @@ def _read_bubbles(driver) -> list[str]:
     return out
 
 
+def _set_text(driver, inp, text: str) -> None:
+    """Вставить ВЕСЬ промпт ОДНИМ действием, без единого Enter.
+
+    Баг 28.12: send_keys с переносами строк отправлял сообщение после
+    ПЕРВОЙ строки (Merlin шлёт по Enter) — GPT отвечал на огрызок
+    «Ты опытный трейдер…», а остальной текст печатался уже следующим
+    сообщением. Теперь: textarea — value + input-событие; contenteditable —
+    execCommand('insertText') (вставляет мультистроку как один блок).
+    """
+    driver.execute_script(
+        "arguments[0].focus();", inp)
+    time.sleep(0.2)
+    if inp.tag_name.lower() == "textarea":
+        driver.execute_script(
+            "arguments[0].value = arguments[1];"
+            "arguments[0].dispatchEvent(new Event('input', {bubbles:true}));",
+            inp, text)
+    else:
+        driver.execute_script(
+            "document.execCommand('insertText', false, arguments[0]);",
+            text)
+
+
+def _click_send(driver) -> bool:
+    """Нажать кнопку отправки (надёжнее, чем Enter — который в чате шлёт
+    недопечатанное). False — кнопки не нашли, останется RETURN-фолбэк."""
+    from selenium.webdriver.common.by import By
+    sels = ["button[type='submit']", "form button",
+            "button[aria-label*='Send']", "button[aria-label*='send']",
+            "button[aria-label*='отправ']"]
+    for s in sels:
+        try:
+            for b in driver.find_elements(By.CSS_SELECTOR, s):
+                try:
+                    if b.is_displayed() and b.is_enabled():
+                        b.click()
+                        return True
+                except Exception:  # noqa: BLE001 — кнопка могла смениться
+                    continue
+        except Exception:  # noqa: BLE001 — селектор не подошёл
+            continue
+    return False
+
+
 def _try_login(driver) -> bool:
     """Автологин по .env. False — не вышло (окно остаётся, вход руками)."""
     from selenium.webdriver.common.by import By
@@ -370,8 +414,17 @@ def stop() -> dict:
     return status()
 
 
-def ask(question: str, timeout: int = 120) -> str:
-    """Задать вопрос платному GPT в открытом окне и дождаться ответа."""
+def ask(question: str, timeout: int = 240) -> str:
+    """Задать вопрос платному GPT в открытом окне и дождаться ответа.
+
+    Баги 28.12 (исправлены): 1) send_keys посылал промпт по строкам — GPT
+    отвечал на первую строку; 2) «свежим» считалось эхо нашего же вопроса —
+    приложение возвращало ВОПРОС как ответ (в нём есть шаблон «КУПИТЬ или
+    ПРОДАТЬ», парсер вытаскивал мусорный вердикт). Теперь: промпт вставляется
+    целиком одним действием + кнопка «отправить»; из «свежих» реплик
+    исключается всё, что является частью вопроса.
+    """
+    global _last_question
     st = _get_state()
     drv = st.get("driver")
     if drv is None:
@@ -382,25 +435,29 @@ def ask(question: str, timeout: int = 120) -> str:
 
     try:
         inp = _find_input(drv)
-        before = _read_bubbles(drv)
-        inp.click()
-        inp.send_keys(question)
-        time.sleep(0.5)
-        inp.send_keys(Keys.RETURN)
-        # ждём НОВЫЙ ответ: появился текст, которого не было, и стабилен 2с
+        before = set(_read_bubbles(drv))
+        _set_text(drv, inp, question)
+        _last_question = question
+        time.sleep(0.4)
+        if not _click_send(drv):
+            inp.send_keys(Keys.RETURN)   # фолбэк: кнопки не нашлось
+        # ждём НОВЫЙ ответ: это НЕ наш вопрос (и не его кусок), текст появился
+        # и стабилен два замера подряд
         end = time.time() + timeout
         stable = ""
         while time.time() < end:
-            time.sleep(1.5)
+            time.sleep(2)
             bubbles = _read_bubbles(drv)
-            fresh = [b for b in bubbles if b not in before]
-            if fresh and fresh[-1] == stable and len(stable) > 10:
+            fresh = [b for b in bubbles
+                     if b not in before and b not in question]
+            if fresh and fresh[-1] == stable and len(stable) > 20:
                 return stable
             if fresh:
                 stable = fresh[-1]
-        if stable:
+        if stable and len(stable) > 20:
             return stable
-        raise RuntimeError("GPT не ответил за отведённое время (окно занято или капча?)")
+        raise RuntimeError("GPT не ответил за отведённое время (окно занято или капча?)"
+                           " — можно нажать «📥 Забрать ответ», когда он допечатает")
     except RuntimeError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -409,6 +466,28 @@ def ask(question: str, timeout: int = 120) -> str:
             _state["logged_in"] = False
             _state["error"] = str(exc)
         raise RuntimeError(f"Ошибка Selenium: {exc}") from exc
+
+
+_last_question: str | None = None
+
+
+def last_question() -> str | None:
+    """Последний вопрос, отправленный в окно GPT (для кнопки «Забрать ответ»)."""
+    return _last_question
+
+
+def fetch_answer() -> str:
+    """Прочитать ПОСЛЕДНЮЮ реплику из открытого окна GPT (кнопка «📥 Забрать
+    ответ»): если авто-ловушка не дождалась/капризнула — владелец забирает
+    ответ руками, история всё равно фиксируется."""
+    st = _get_state()
+    drv = st.get("driver")
+    if drv is None:
+        raise RuntimeError("Браузер не открыт — сначала «Подключить GPT»")
+    bubbles = _read_bubbles(drv)
+    if not bubbles:
+        raise RuntimeError("В окне GPT нет сообщений — задай вопрос сначала")
+    return bubbles[-1]
 
 
 VERDICT_RE = re.compile(r"(КУПИТЬ|ПРОДАТЬ|ДЕРЖАТЬ|BUY|SELL|HOLD)", re.IGNORECASE)
@@ -429,6 +508,26 @@ def parse_verdict(answer: str) -> tuple[str | None, int | None]:
         conf = int(next(g for g in c.groups() if g))
         conf = max(0, min(100, conf))
     return verdict, conf
+
+
+# «СТОП: 264.80 ₽» / «Рекомендуемый стоп-лосс: 0.0565» / «стоп — 50,8»
+_STOP_RE = re.compile(r"стоп(?:[-\s]*лосс)?[^0-9\n]{0,24}?(\d+(?:[.,]\d+)?)", re.IGNORECASE)
+# «ТЕЙК: 288.00–292.00 ₽» / «тейк-профит 0.0660» — берём ПЕРВОЕ число диапазона
+_TAKE_RE = re.compile(r"тейк(?:[-\s]*профит)?[^0-9\n]{0,24}?(\d+(?:[.,]\d+)?)", re.IGNORECASE)
+
+
+def parse_levels(answer: str) -> tuple[float | None, float | None]:
+    """Достать из ответа GPT уровни (стоп, тейк) — они идут в EV-гейт."""
+    ans = answer or ""
+    def _num(m):
+        if not m:
+            return None
+        try:
+            v = float(m.group(1).replace(",", ".").replace(" ", ""))
+            return v if v > 0 else None
+        except (ValueError, IndexError):
+            return None
+    return _num(_STOP_RE.search(ans)), _num(_TAKE_RE.search(ans))
 
 
 def save_qa(conn, ticker: str, question: str, answer: str,
@@ -490,11 +589,13 @@ def build_question(ticker: str, action: str, local_ctx: dict) -> str:
         f"Вопрос: {act.capitalize()} {ticker} — что делать дальше? Докупать/продавать/"
         "держать, на каком уровне стоп и тейк, главный риск сейчас?",
         "",
-        "Ответь СТРОГО в формате:",
+        "Ответь СТРОГО в этом формате (все 5 строк, числа — цена в рублях):",
         "ВЕРДИКТ: КУПИТЬ или ПРОДАТЬ или ДЕРЖАТЬ",
         "УВЕРЕННОСТЬ: <число 0-100>%",
-        "Обоснование (3-5 строк): тренд, риски, что может пойти не так, "
-        "рекомендуемые уровни стоп/тейк.",
+        "СТОП: <цена стоп-лосса> ₽",
+        "ТЕЙК: <цена тейк-профита> ₽",
+        "ОБОСНОВАНИЕ: 3-5 строк — тренд, риски, что может пойти не так.",
+        "Никакого текста до первой строки и после обоснования.",
     ]
     return "\n".join(lines)
 

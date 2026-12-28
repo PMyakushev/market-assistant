@@ -962,6 +962,15 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                     base["action"] = "BUY"
                     base["confidence"] = gconf
                     base["advice_source"] = "gpt"
+                    # уровни от GPT валиднее ATR-прикидки — берём их
+                    try:
+                        gs, gt = consult.get("stop"), consult.get("take")
+                        if gs and 0 < float(gs) < price:
+                            base["stop_loss_price"] = float(gs)
+                        if gt and float(gt) > price:
+                            base["take_profit_price"] = float(gt)
+                    except (TypeError, ValueError):
+                        pass
                     base["reason"] = (str(base.get("reason") or "")
                                       + f" GPT решает: BUY {gconf}% — "
                                       + (consult.get("answer") or "")[:200])
@@ -1102,15 +1111,17 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         ctx["gpt_opinions"] = []
     try:
         question = gpt_advisor.build_question(ticker, action, ctx)
-        answer = gpt_advisor.ask(question, timeout=150)
+        answer = gpt_advisor.ask(question, timeout=240)
         verdict, conf = gpt_advisor.parse_verdict(answer)
+        stop_l, take_l = gpt_advisor.parse_levels(answer)
         try:
             conn = create_connection(str(config.DB_PATH))
             gpt_advisor.save_qa(conn, ticker, question, answer, verdict, conf)
             conn.close()
         except Exception:  # noqa: BLE001 — журнал не критичен
             pass
-        return {"verdict": verdict, "confidence": conf, "answer": answer}
+        return {"verdict": verdict, "confidence": conf,
+                "stop": stop_l, "take": take_l, "answer": answer}
     except Exception as exc:  # noqa: BLE001 — GPT капризничает, не блокируем
         return {"error": str(exc)}
 
@@ -1154,6 +1165,17 @@ def _agent_auto_execute(entry: dict) -> list:
             adv["gpt_verdict"] = consult["verdict"]
             adv["gpt_confidence"] = consult["confidence"]
             adv["gpt_opinion"] = consult["answer"][:300]
+            # уровни СТОП/ТЕЙК от GPT — в совет: EV-гейт считает по ним
+            # (валидность: стоп ниже цены, тейк выше — иначе мусор игнорируем)
+            try:
+                px = float(adv.get("price") or 0)
+                gs, gt = consult.get("stop"), consult.get("take")
+                if px > 0 and gs and 0 < float(gs) < px:
+                    adv["stop_loss_price"] = float(gs)
+                if px > 0 and gt and float(gt) > px:
+                    adv["take_profit_price"] = float(gt)
+            except (TypeError, ValueError):
+                pass
             if consult["verdict"] != act:
                 executions.append({
                     "ticker": ticker, "action": act, "skipped": "GPT против",
@@ -2703,6 +2725,42 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
                   "agreement": agree},
         "question": question, "answer": answer, "source": source,
     }
+
+
+class AdvisorFetchIn(BaseModel):
+    ticker: str = ""
+    question: str | None = None   # если не передан — берём последний заданный
+
+
+@app.post("/api/advisor/fetch-answer")
+def advisor_fetch_answer(body: AdvisorFetchIn | None = None) -> dict:
+    """Кнопка «📥 Забрать ответ»: прочитать последнюю реплику из окна GPT.
+
+    Если авто-ловушка ответа капризнула (GPT думал дольше таймаута, вкладка
+    перезагрузилась) — владелец забирает ответ руками, и он ВСЁ РАВНО оседает
+    в журнале advisor_qa: история мнений не теряется.
+    """
+    if not config.GPT_ADVISOR_ENABLED:
+        raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
+    try:
+        answer = gpt_advisor.fetch_answer()
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc))
+    question = (body.question if body and body.question else None) \
+        or gpt_advisor.last_question()
+    ticker = (body.ticker if body else "ОБЩИЙ").upper().strip() or "ОБЩИЙ"
+    verdict, conf = gpt_advisor.parse_verdict(answer)
+    saved = False
+    if question and verdict:
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            gpt_advisor.save_qa(conn, ticker, question, answer, verdict, conf)
+            conn.close()
+            saved = True
+        except Exception as exc:  # noqa: BLE001 — журнал не должен ронять кнопку
+            log.warning("advisor_qa journal (fetch): %s", exc)
+    return {"answer": answer, "verdict": verdict, "confidence": conf,
+            "question": question, "saved": saved}
 
 
 @app.post("/api/shutdown")

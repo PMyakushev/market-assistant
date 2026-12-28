@@ -678,6 +678,30 @@ export default function Dashboard() {
       setGptBusy(false);
     }
   };
+  // «Забрать ответ»: если авто-ловушка не дождалась (GPT думал дольше таймаута) —
+  // читаем последнюю реплику из окна; ответ всё равно сохраняется в журнал
+  const fetchGpt = async () => {
+    setGptBusy(true); setGptMsg('');
+    try {
+      const r = await api.post<{ answer: string; verdict?: string | null;
+        confidence?: number | null; saved: boolean }>(
+        '/api/advisor/fetch-answer', { ticker });
+      setGptAnswer({
+        ticker, action: 'HOLD', price: null,
+        local: { verdict: null, confidence: null },
+        gpt: { verdict: r.verdict ?? null, confidence: r.confidence ?? null },
+        final: { verdict: r.verdict ?? null, confidence: r.confidence ?? null, agreement: null },
+        question: '', answer: r.answer, source: 'fetch',
+      });
+      setGptMsg(r.saved
+        ? '📥 Ответ забран из окна GPT и сохранён в журнал мнений.'
+        : '📥 Ответ забран из окна GPT (вердикт не распознан — в журнал не записан).');
+    } catch (e) {
+      setGptMsg((e as Error).message);
+    } finally {
+      setGptBusy(false);
+    }
+  };
 
   // Глубокий анализ: история ~3 года, сезонность, выбросы, коридор
   const runDepth = async () => {
@@ -1547,8 +1571,12 @@ export default function Dashboard() {
                   {gptBusy ? '...' : '✅ Я вошёл'}
                 </button>
                 <button className="primary" onClick={askGpt} disabled={gptBusy}
-                        title="Задать платному GPT тот же вопрос: стоит ли покупать/продавать {ticker} сейчас. Его ответ имеет вес 60% против 40% у локальной модели, сохраняется в журнал и подмешивается в промпт локальной модели — она учится. Занимает до 2 минут.">
-                  {gptBusy ? '⏳ GPT думает (до 2 мин)...' : `💬 Спросить GPT про ${ticker}`}
+                        title="Задать платному GPT тот же вопрос: стоит ли покупать/продавать {ticker} сейчас. Его ответ имеет вес 60% против 40% у локальной модели, сохраняется в журнал и подмешивается в промпт локальной модели — она учится. Занимает до 4 минут.">
+                  {gptBusy ? '⏳ GPT думает (до 4 мин)...' : `💬 Спросить GPT про ${ticker}`}
+                </button>
+                <button className="secondary" onClick={fetchGpt} disabled={gptBusy}
+                        title="Прочитать последнюю реплику из окна GPT по {ticker}. Если авто-ловушка не дождалась (GPT думал дольше таймаута) — забери ответ этой кнопкой; он сохранится в журнал мнений.">
+                  {gptBusy ? '...' : '📥 Забрать ответ'}
                 </button>
               </div>
               {gptMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{gptMsg}</p>}

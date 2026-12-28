@@ -1447,3 +1447,19 @@ def test_position_share():
     assert _position_share(60, 2 * MIN_EV_PCT) == 0.90
     # EV чуть выше порога — не достаточно
     assert _position_share(60, MIN_EV_PCT + 0.001) == 0.40
+
+
+def test_parse_gpt_levels():
+    """СТОП/ТЕЙК из ответа GPT -> (стоп, тейк) для EV-гейта."""
+    from app.gpt_advisor import parse_levels, parse_verdict
+    ans = ("ВЕРДИКТ: ДЕРЖАТЬ\nУВЕРЕННОСТЬ: 75%\nСТОП: 264.80 ₽\n"
+           "ТЕЙК: 288.00–292.00 ₽\nОБОСНОВАНИЕ: ...")
+    v, c = parse_verdict(ans)
+    assert v == "HOLD" and c == 75
+    s, t = parse_levels(ans)
+    assert s == 264.80 and t == 288.00   # первое число диапазона тейка
+    # вариант со словами «стоп-лосс»/«тейк-профит» и запятой
+    s2, t2 = parse_levels("Рекомендуемый стоп-лосс: 0,0565 ₽, тейк-профит: 0,0680 ₽")
+    assert s2 == 0.0565 and t2 == 0.0680
+    # без уровней — None, EV-гейт останется на ATR-прикидке
+    assert parse_levels("ВЕРДИКТ: КУПИТЬ\nУВЕРЕННОСТЬ: 80%") == (None, None)

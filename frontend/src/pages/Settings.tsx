@@ -227,6 +227,27 @@ export default function SettingsPage() {
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   };
+  // «Забрать ответ»: авто-ловушка не дождалась (GPT думал дольше таймаута) —
+  // читаем последнюю реплику из окна руками; она всё равно падает в журнал
+  const gptFetch = async () => {
+    setBusy('gpt-fetch'); setError('');
+    try {
+      const r = await api.post<{ answer: string; verdict?: string | null;
+        confidence?: number | null; saved: boolean }>(
+        '/api/advisor/fetch-answer', {});
+      setGptAns({
+        ticker: 'ОБЩИЙ', action: 'HOLD', price: null,
+        local: { verdict: null, confidence: null },
+        gpt: { verdict: r.verdict ?? null, confidence: r.confidence ?? null },
+        final: { verdict: r.verdict ?? null, confidence: r.confidence ?? null, agreement: null },
+        question: '', answer: r.answer, source: 'fetch',
+      });
+      setMessage(r.saved
+        ? '📥 Ответ забран из окна GPT и сохранён в журнал мнений.'
+        : '📥 Ответ забран из окна GPT (вердикт не распознан — в журнал не записан).');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
 
   if (!settings) return <div className="panel">{error || 'Загрузка...'}</div>;
 
@@ -422,6 +443,10 @@ export default function SettingsPage() {
           <button className="primary" onClick={gptAsk} disabled={busy !== '' || !gptSt?.logged_in}
                   title="Задать свой вопрос платному GPT. Ответ анализируется (вердикт/уверенность) и падает в журнал advisor_qa — локальная модель учится на нём.">
             {busy === 'gpt-ask' ? '⏳ GPT думает (до 3 мин)...' : '💬 Задать вопрос'}
+          </button>
+          <button className="secondary" onClick={gptFetch} disabled={busy !== '' || !gptSt?.browser_open}
+                  title="Прочитать последнюю реплику из окна GPT. Если авто-ловушка не дождалась ответа (GPT думал дольше таймаута) — забери его этой кнопкой; ответ сохранится в журнал мнений.">
+            {busy === 'gpt-fetch' ? 'Читаю...' : '📥 Забрать ответ'}
           </button>
         </div>
         {gptAns && (
