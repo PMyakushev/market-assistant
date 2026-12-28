@@ -250,6 +250,27 @@ def _click_send(driver) -> bool:
     return False
 
 
+def _send_ready(driver) -> bool:
+    """Кнопка отправки снова на месте? НЕ кликает — только смотрит.
+
+    Пока GPT печатает ответ, на месте кнопки «отправить» висит кнопка «стоп»
+    генерации. Когда генерация закончилась, «отправить» возвращается — это
+    самый надёжный признак конца ответа (длинные ответы GPT идут с паузами,
+    на «тишине в 4 секунды» ловушка отхватывала кусок)."""
+    from selenium.webdriver.common.by import By
+    for s in ("button[type='submit']", "form button"):
+        try:
+            for b in driver.find_elements(By.CSS_SELECTOR, s):
+                try:
+                    if b.is_displayed() and b.is_enabled():
+                        return True
+                except Exception:  # noqa: BLE001
+                    continue
+        except Exception:  # noqa: BLE001
+            continue
+    return False
+
+
 def _try_login(driver) -> bool:
     """Автологин по .env. False — не вышло (окно остаётся, вход руками)."""
     from selenium.webdriver.common.by import By
@@ -441,21 +462,32 @@ def ask(question: str, timeout: int = 240) -> str:
         time.sleep(0.4)
         if not _click_send(drv):
             inp.send_keys(Keys.RETURN)   # фолбэк: кнопки не нашлось
-        # ждём НОВЫЙ ответ: это НЕ наш вопрос (и не его кусок), текст появился
-        # и стабилен два замера подряд
+        # ДИАЛОГ АВТОМАТОМ (правка владельца 28.12: «ты должен сам считывать,
+        # что он печатает»): следим за стримом — последний «чужой» текст растёт.
+        # Ответ готов, когда текст НЕ меняется несколько замеров подряд И
+        # кнопка отправки вернулась (признак конца генерации — см. _send_ready).
+        # Кнопка «📥 Забрать ответ» остаётся ручником на крайний случай
+        # (владелец задал свои вопросики в том же окне).
         end = time.time() + timeout
         stable = ""
+        stable_n = 0
         while time.time() < end:
             time.sleep(2)
             bubbles = _read_bubbles(drv)
             fresh = [b for b in bubbles
                      if b not in before and b not in question]
-            if fresh and fresh[-1] == stable and len(stable) > 20:
-                return stable
-            if fresh:
-                stable = fresh[-1]
-        if stable and len(stable) > 20:
-            return stable
+            cur = fresh[-1] if fresh else ""
+            if cur and cur == stable and len(stable) > 20:
+                stable_n += 1
+                if (stable_n >= 3 and _send_ready(drv)) or stable_n >= 6:
+                    return stable   # стрим закончился — текст не растёт
+            elif cur:
+                stable = cur
+                stable_n = 0
+        if len(stable) > 100:
+            return stable   # таймаут, но ответ уже содержательный — отдаём что есть
+        if stable:
+            return stable   # короткий, но осмысленный — тоже отдаём
         raise RuntimeError("GPT не ответил за отведённое время (окно занято или капча?)"
                            " — можно нажать «📥 Забрать ответ», когда он допечатает")
     except RuntimeError:
