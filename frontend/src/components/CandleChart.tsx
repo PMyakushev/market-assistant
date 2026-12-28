@@ -80,24 +80,25 @@ export default function CandleChart({ candles, why, calib, season }: {
   }
 
   // ===== Режим «сезонность»: годы наложены друг на друга =====
-  // X — день от начала года (0..365), Y — цена. Текущий год — жирная яркая
-  // линия, предыдущие — приглушённые. Видно: где сезонные подъёмы/провалы.
+  // X — день от начала года (0..365), Y — цена. Прошлые годы — бледные тонкие
+  // линии НА ЗАДНЕМ плане (не затирают), текущий год — ПОЛНОЦВЕТНЫЕ СВЕЧИ
+  // (просьба владельца 28.12: «текущий год оставь свечами») + флажок цены.
   if (season) {
-    const byYear = new Map<number, { d: number; close: number; ts: string }[]>();
+    const byYear = new Map<number, { d: number; o: number; h: number; l: number; c: number; ts: string; vol: number }[]>();
     for (const c of candles) {
       const dt = new Date(c.ts);
       if (isNaN(dt.getTime())) continue;
       const yr = dt.getFullYear();
       const d = Math.floor((dt.getTime() - new Date(yr, 0, 1).getTime()) / 86400000);
       if (!byYear.has(yr)) byYear.set(yr, []);
-      byYear.get(yr)!.push({ d, close: c.close, ts: c.ts });
+      byYear.get(yr)!.push({ d, o: c.open, h: c.high, l: c.low, c: c.close, ts: c.ts, vol: c.volume });
     }
     const years = [...byYear.keys()].sort((a, b) => a - b);
     if (years.length < 2) {
       return <p className="muted">Для сезонности нужно минимум 2 года истории — данные копятся.</p>;
     }
     const cur = years[years.length - 1];
-    const all = [...byYear.values()].flat().map((p) => p.close);
+    const all = [...byYear.values()].flat().flatMap((p) => [p.h, p.l]);
     const lo = Math.min(...all), hi = Math.max(...all);
     const span = hi - lo || hi * 0.01 || 1;
     const plotH = H - PAD_T - PAD_B;
@@ -107,6 +108,10 @@ export default function CandleChart({ candles, why, calib, season }: {
     const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     // накопленные дни до начала месяца (невисокосный год)
     const CUM = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    const step = (W - PAD_L - PAD_R) / 366;
+    const bw = Math.max(1.6, step * 0.62);   // ширина тела дневной свечи
+    const curPts = byYear.get(cur)!;
+    const lastPt = curPts[curPts.length - 1];
     return (
       <div>
         <svg viewBox={`0 0 ${W} ${H}`}
@@ -129,42 +134,51 @@ export default function CandleChart({ candles, why, calib, season }: {
               <text x={x(d) + 3} y={H - PAD_B + 16} fontSize={10} fill="var(--muted)">{MONTHS[i]}</text>
             </g>
           ))}
-          {/* предыдущие годы — приглушённые линии */}
+          {/* прошлые годы — бледные тонкие линии НА ЗАДНЕМ плане */}
           {years.slice(0, -1).map((yr, i) => {
-            const pts = byYear.get(yr)!.map((p) => `${x(p.d)},${y(p.close)}`).join(' ');
+            const pts = byYear.get(yr)!.map((p) => `${x(p.d)},${y(p.c)}`).join(' ');
+            const col = palette[i % palette.length];
             return (
-              <g key={yr}>
-                <polyline points={pts} fill="none" stroke={palette[i % palette.length]}
-                          strokeWidth={1.4} opacity={0.75} strokeLinejoin="round" />
-                <text x={W - PAD_R - 8} y={y(byYear.get(yr)![byYear.get(yr)!.length - 1].close) - 6}
-                      fontSize={11} fill={palette[i % palette.length]} textAnchor="end" fontWeight={600}>{yr}</text>
+              <g key={yr} opacity={0.38}>
+                <polyline points={pts} fill="none" stroke={col}
+                          strokeWidth={1.1} strokeLinejoin="round" />
+                <text x={W - PAD_R - 8} y={y(byYear.get(yr)![byYear.get(yr)!.length - 1].c) - 6}
+                      fontSize={10} fill={col} textAnchor="end" fontWeight={500}>{yr}</text>
               </g>
             );
           })}
-          {/* текущий год — жирная яркая линия с точками-подсказками */}
-          {(() => {
-            const pts = byYear.get(cur)!;
-            const path = pts.map((p) => `${x(p.d)},${y(p.close)}`).join(' ');
+          {/* текущий год — СВЕЧИ (полноразмерные OHLC, зелёные/красные) */}
+          {curPts.map((p, i) => {
+            const up = p.c >= p.o;
+            const col = up ? 'var(--green)' : 'var(--red)';
+            const cx = x(p.d);
+            const top = Math.min(y(p.o), y(p.c));
+            const h = Math.max(1, Math.abs(y(p.c) - y(p.o)));
             return (
-              <g>
-                <polyline points={path} fill="none" stroke="#f59e0b"
-                          strokeWidth={2.6} strokeLinejoin="round"
-                          style={{ filter: 'drop-shadow(0 0 3px rgba(245,158,11,.45))' }} />
-                {pts.map((p, i) => (
-                  <circle key={i} cx={x(p.d)} cy={y(p.close)} r={7} fill="transparent">
-                    <title>{`${p.ts.slice(0, 10)}: ${fmt(p.close)}`}</title>
-                  </circle>
-                ))}
-                <text x={x(pts[pts.length - 1].d) - 6} y={y(pts[pts.length - 1].close) - 8}
-                      fontSize={12} fill="#f59e0b" textAnchor="end" fontWeight={700}>{cur}</text>
+              <g key={i}>
+                <title>{`${p.ts.slice(0, 10)} (${cur})  O ${fmt(p.o)}  H ${fmt(p.h)}  L ${fmt(p.l)}  C ${fmt(p.c)}`}</title>
+                <line x1={cx} x2={cx} y1={y(p.h)} y2={y(p.l)}
+                      stroke={col} strokeWidth={1} opacity={0.9} />
+                <rect x={cx - bw / 2} y={top} width={bw} height={h} fill={col} />
               </g>
             );
-          })()}
+          })}
+          {/* флажок последней цены текущего года — сразу видно, где мы */}
+          <line x1={PAD_L} x2={W - PAD_R} y1={y(lastPt.c)} y2={y(lastPt.c)}
+                stroke="#f59e0b" strokeWidth={1} strokeDasharray="4 3" opacity={0.9} />
+          <rect x={W - PAD_R + 2} y={y(lastPt.c) - 9} width={PAD_R - 4} height={18}
+                fill="#f59e0b" rx={3} />
+          <text x={W - PAD_R + 6} y={y(lastPt.c) + 4} fontSize={11} fill="#111" fontWeight={600}>
+            {fmt(lastPt.c)}
+          </text>
+          {/* подпись года у последней свечи */}
+          <text x={x(lastPt.d) + 6} y={y(lastPt.h) - 6}
+                fontSize={11} fill="#f59e0b" fontWeight={700}>{cur}</text>
         </svg>
         <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-          🔁 Сезонность: годы наложены (X — день года). <b style={{ color: '#f59e0b' }}>{cur}</b> — сейчас,
-          приглушённые — {years.slice(0, -1).join(', ')}. Совпадают подъёмы/провалы в одни месяцы —
-          значит, сезонность живая.{' '}
+          🔁 Сезонность: годы наложены (X — день года). <b style={{ color: '#f59e0b' }}>{cur}</b> — свечи
+          (зелёные вверх, красные вниз) с флажком текущей цены; бледные линии — {years.slice(0, -1).join(', ')}.
+          Совпадают подъёмы/провалы в одни месяцы — значит, сезонность живая.{' '}
           {why ? <span title={why}>ℹ️</span> : null}
         </p>
       </div>
