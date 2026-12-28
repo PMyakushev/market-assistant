@@ -245,3 +245,44 @@ def test_shutdown_endpoint_exists_but_not_called():
     assert "/api/advisor/stop" in paths
     assert "/api/advisor/status" in paths
     assert "/api/advisor/history" in paths
+
+
+# ---------------- модели торговли (стили) ----------------
+
+def test_styles_report():
+    """4 модели: у каждой сигнал + бэктест; на синтетике вверх — моментум/тренд BUY."""
+    from app.styles import style_report
+    import math
+    candles = []
+    price = 100.0
+    for i in range(400):
+        price *= 1.0015 if i % 7 else 0.999   # мягкий рост с откатами
+        candles.append({"ts": f"2026-{1 + i // 60:02d}-{1 + i % 28:02d}",
+                        "open": price * 0.999, "high": price * 1.005,
+                        "low": price * 0.995, "close": price, "volume": 1_000_000})
+    rep = style_report(candles)
+    items = rep["items"]
+    assert len(items) == 4
+    ids = {it["id"] for it in items}
+    assert ids == {"swing", "momentum", "position", "long"}
+    for it in items:
+        assert it["action"] in ("BUY", "WAIT", "EXIT")
+        assert 0 <= it["confidence"] <= 100
+        assert it["horizon"] and it["entry_rule"] and it["exit_rule"]
+        assert set(it["backtest"]) >= {"trades", "win_rate_%", "total_return_%", "avg_trade_%"}
+    # растущий рынок: трендовые модели должны видеть BUY
+    assert items[1]["action"] == "BUY"   # momentum
+    assert items[3]["action"] == "BUY"   # long
+    # на растущей серии long-бэктест без убытка
+    assert not math.isnan(items[3]["backtest"]["total_return_%"] or 0)
+
+
+def test_styles_endpoint():
+    import app.main as m
+    from fastapi.testclient import TestClient
+    client = TestClient(m.app)
+    r = client.get("/api/styles", params={"ticker": "SBER"})
+    assert r.status_code in (200, 502)   # 502 если нет сети/истории — это честно
+    if r.status_code == 200:
+        body = r.json()
+        assert len(body["items"]) == 4

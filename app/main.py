@@ -57,6 +57,7 @@ from .score import instrument_score
 from .market_regime import market_regime as _market_regime
 from .evaluator import evaluate_pending, llm_winrate_summary
 from .strategies import SWING_STRATEGIES, ensemble, swing_vote
+from . import styles  # noqa: E402  — модели торговли (свинг/моментум/тренд)
 from .tinkoff_client import TinkoffError, TinkoffClient, demo_portfolio
 
 log = logging.getLogger("market-assistant.api")
@@ -1149,12 +1150,24 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         ctx["gpt_opinions"] = []
     try:
         question = gpt_advisor.build_question(ticker, action, ctx)
-        answer = gpt_advisor.ask(question, timeout=240)
-        verdict, conf = gpt_advisor.parse_verdict(answer)
-        stop_l, take_l = gpt_advisor.parse_levels(answer)
+        answer = None
+        # 2 попытки: Merlin бывает занят предыдущим ответом («element not
+        # interactable») — пауза и повтор почти всегда спасают
+        for attempt in range(2):
+            try:
+                answer = gpt_advisor.ask(question, timeout=240)
+                break
+            except RuntimeError as exc:
+                if attempt == 0:
+                    log.warning("GPT consult %s: %s — повтор через 20с", ticker, exc)
+                    _time.sleep(20)
+                else:
+                    raise
+        verdict, conf = gpt_advisor.parse_verdict(answer or "")
+        stop_l, take_l = gpt_advisor.parse_levels(answer or "")
         try:
             conn = create_connection(str(config.DB_PATH))
-            gpt_advisor.save_qa(conn, ticker, question, answer, verdict, conf)
+            gpt_advisor.save_qa(conn, ticker, question, answer or "", verdict, conf)
             conn.close()
         except Exception:  # noqa: BLE001 — журнал не критичен
             pass
@@ -2208,6 +2221,19 @@ def backtest(body: BacktestIn) -> dict:
                           stop_pct=body.stop_pct,
                           take_pct=body.take_pct)
     return {"ticker": ticker, "source": source, "bars": len(raw), **result}
+
+
+@app.get("/api/styles")
+def styles_summary(ticker: str, fee: float = 0.0005) -> dict:
+    """Модели торговли (стили) по бумаге: свинг/моментум/позиционная/
+    долгосрочная — сигнал каждой сейчас + бэктест именно её правил."""
+    tk = ticker.upper().strip()
+    if not tk:
+        raise HTTPException(400, "Пустой тикер")
+    candles, _src = _fetch_candles(tk, days=400)
+    if len(candles) < 60:
+        raise HTTPException(502, f"мало истории по {tk} ({len(candles)} свечей)")
+    return styles.style_report(candles, fee=fee)
 
 
 @app.get("/api/swing")

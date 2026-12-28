@@ -104,6 +104,15 @@ const SWING_LABELS: Record<string, string> = {
   swing_pullback: 'Отскок в растущем',
   swing_breakout: 'Пробой с объёмом',
 };
+// модели торговли (стили): свинг / моментум / позиционная / долгосрочная
+interface StyleBt { trades: number; open?: boolean; "win_rate_%": number | null;
+  "total_return_%": number | null; "avg_trade_%": number | null }
+interface StyleCard {
+  id: string; name: string; horizon: string; entry_rule: string; exit_rule: string;
+  action: 'BUY' | 'WAIT' | 'EXIT'; confidence: number; reasons: string[];
+  backtest: StyleBt;
+}
+interface StylesResp { items: StyleCard[]; error?: string }
 
 // Локальное время МСК для мини-новостей
 function hhmm(ts: string): string {
@@ -780,6 +789,18 @@ export default function Dashboard() {
       .catch(() => setSwingAcc(null));
   }, [ticker]);
   useEffect(() => { loadSwing(); }, [loadSwing]);   // пересчитать при смене бумаги
+
+  // ===== модели торговли (стили): свинг / моментум / позиционная / долгосрочная =====
+  const [styles, setStyles] = useState<StylesResp | null>(null);
+  const [stylesLoading, setStylesLoading] = useState(false);
+  const loadStyles = useCallback(() => {
+    setStylesLoading(true);
+    api.get<StylesResp>(`/api/styles?ticker=${encodeURIComponent(ticker)}`)
+      .then(setStyles)
+      .catch(() => setStyles(null))
+      .finally(() => setStylesLoading(false));
+  }, [ticker]);
+  useEffect(() => { loadStyles(); }, [loadStyles]);   // пересчитать при смене бумаги
 
   // человеческий вывод по свингу: сигнал + согласие + что говорит история
   const swingConclusion = useMemo(() => {
@@ -1766,6 +1787,55 @@ export default function Dashboard() {
                 </p>
               </div>
             </details>
+          </div>
+
+          {/* ===== Модели торговли: 4 стиля с разными горизонтами и своим анализом ===== */}
+          <div className="panel">
+            <h2>🎯 Модели торговли: <b>{ticker}</b>
+              <span className="muted"> — от качелей на 3 дня до большого тренда на год</span>
+              <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
+                      title="Пересчитать сигналы всех моделей и бэктест их правил по этой бумаге"
+                      onClick={loadStyles} disabled={stylesLoading}>{stylesLoading ? '…' : '↻'}</button>
+            </h2>
+            {!styles && !stylesLoading && <p className="muted">Сигналы моделей не считались — нажми «↻».</p>}
+            {styles?.error && <p className="muted">{styles.error}</p>}
+            {styles && !styles.error && (
+              <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'stretch' }}>
+                {styles.items.map((s) => (
+                  <div key={s.id} className="swing-sig-item" style={{ flex: '1 1 260px', minWidth: 250 }}
+                       title={`${s.name}. Вход: ${s.entry_rule}. Выход: ${s.exit_rule}`}>
+                    <div className="swing-sig-name" style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                      <b>{s.name}</b>
+                      <span className="muted" style={{ fontSize: 11 }}>⏱ {s.horizon}</span>
+                    </div>
+                    <div className="swing-sig-act" style={{ marginTop: 4 }}>
+                      <span className={`badge ${s.action === 'BUY' ? 'buy' : s.action === 'EXIT' ? 'sell' : 'hold'}`}>
+                        {s.action === 'BUY' ? 'ВХОД СЕЙЧАС' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}
+                      </span>
+                      <span className="muted" style={{ fontSize: 12 }}> уверенность {s.confidence}</span>
+                    </div>
+                    <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Вход: {s.entry_rule}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>Выход: {s.exit_rule}</div>
+                    {s.reasons.length > 0 && (
+                      <div style={{ fontSize: 12, marginTop: 4 }}>Сейчас: {s.reasons[0]}</div>
+                    )}
+                    <div className="muted" style={{ fontSize: 11, marginTop: 4, borderTop: '1px solid var(--border)', paddingTop: 4 }}>
+                      📊 История её правил: сделок {s.backtest.trades}{s.backtest.open && ' (последняя ещё открыта)'}
+                      {s.backtest['win_rate_%'] != null && <> · винрейт <b className={s.backtest['win_rate_%']! >= 50 ? 'tone-pos' : 'tone-neg'}>{s.backtest['win_rate_%']}%</b></>}
+                      {s.backtest['total_return_%'] != null && <> · итог <b className={s.backtest['total_return_%']! >= 0 ? 'tone-pos' : 'tone-neg'}>{s.backtest['total_return_%']! > 0 ? '+' : ''}{s.backtest['total_return_%']}%</b></>}
+                      {s.backtest['avg_trade_%'] != null && <> · средняя {s.backtest['avg_trade_%']! > 0 ? '+' : ''}{s.backtest['avg_trade_%']}%</>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
+              Четыре популярные модели: <b>Свинг</b> — качели 1–3 дня (аномальный провал → возврат к средней);
+              <b> Моментум</b> — покупка силы на 1–2 недели (тренд ускоряется с объёмом); <b>Позиционная</b> —
+              тренд-следование на 1–3 месяца (цена над SMA50&gt;SMA200 у годового максимума); <b>Долгосрочная</b> —
+              большой тренд над SMA200 на 6–12 месяцев. У каждой свой вход, свой выход (стоп/тейк/срок) и
+              бэктест ИМЕННО её правил на истории этой бумаги — сравнивай итоги и выбирай, чей стиль тебе ближе.
+            </p>
           </div>
 
           <div className="panel">
