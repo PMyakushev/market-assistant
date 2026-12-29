@@ -2175,7 +2175,7 @@ def _log_trade(ticker: str, action: str, lots: int, lot_size: int, price: float,
 
 
 @app.get("/api/agent/trades")
-def agent_trades(limit: int = 100) -> dict:
+def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = None) -> dict:
     """Полный расчёт сделок агента: что купили/продали, комиссия, PnL.
 
     realized_pnl — сумма PnL закрытых продаж (против средней цены покупки);
@@ -2183,20 +2183,41 @@ def agent_trades(limit: int = 100) -> dict:
     от оборота (оценка по тарифу); net_pnl — честный итог автоторговли
     (реализованный минус комиссии); total_result — весь счёт против затрат
     (net_pnl + плавающий PnL позиций).
+
+    Аргументы from_/to — даты «YYYY-MM-DD» (включительно): если заданы, в
+    summary добавляется периодная разбивка period_* — реализованный PnL,
+    комиссия и число сделок за выбранный календариком диапазон.
     """
     conn = create_connection(str(config.DB_PATH))
     try:
         items = agent_trades_list(conn, limit=limit)
         summary = agent_trades_summary(conn)
-        # Разбивка по дням (29.12, владелец): за сегодня и за 3 дня —
-        # реализованный PnL сделок и комиссии отдельно, из журнала agent_trades.
-        for key, days in (("day", 0), ("d3", 2)):
-            row = conn.execute(
-                "SELECT COALESCE(SUM(pnl),0), COALESCE(SUM(commission),0) "
-                "FROM agent_trades WHERE date(ts) >= date('now', ?)",
-                (f"-{days} day",)).fetchone()
-            summary[f"{key}_pnl"] = round(float(row[0] or 0), 2)
-            summary[f"{key}_commission"] = round(float(row[1] or 0), 2)
+        # За день (29.12, владелец): реализованный PnL и комиссия отдельно,
+        # из журнала agent_trades.
+        row = conn.execute(
+            "SELECT COALESCE(SUM(pnl),0), COALESCE(SUM(commission),0) "
+            "FROM agent_trades WHERE date(ts) >= date('now', '-0 day')").fetchone()
+        summary["day_pnl"] = round(float(row[0] or 0), 2)
+        summary["day_commission"] = round(float(row[1] or 0), 2)
+        # Произвольный период (владелец: «выбираю подряд дни и смотрю
+        # выручку/комиссию») — календарик на фронте задаёт from/to.
+        if from_ or to:
+            params: list = []
+            conds = []
+            if from_:
+                conds.append("date(ts) >= ?")
+                params.append(from_)
+            if to:
+                conds.append("date(ts) <= ?")
+                params.append(to)
+            prow = conn.execute(
+                "SELECT COALESCE(SUM(pnl),0), COALESCE(SUM(commission),0), COUNT(*) "
+                f"FROM agent_trades WHERE {' AND '.join(conds)}", params).fetchone()
+            summary["period_pnl"] = round(float(prow[0] or 0), 2)
+            summary["period_commission"] = round(float(prow[1] or 0), 2)
+            summary["period_trades"] = int(prow[2] or 0)
+            summary["period_from"] = from_
+            summary["period_to"] = to
     finally:
         conn.close()
     # Честный итог: реализованный PnL МИНУС комиссии. Урок 28.12: владелец

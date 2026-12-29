@@ -589,16 +589,25 @@ export default function Dashboard() {
                net_pnl?: number | null; total_result?: number | null;
                portfolio_value?: number | null; available_cash?: number | null;
                day_pnl?: number; day_commission?: number;
-               d3_pnl?: number; d3_commission?: number };
+               period_pnl?: number; period_commission?: number; period_trades?: number };
   }
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [trLoading, setTrLoading] = useState(false);
+  // Период для плитки «Выбранные дни» (владелец: «выбираю подряд дни и
+  // смотрю выручку/комиссию») — календарик: от и до, по умолчанию 3 дня.
+  const [pfRange, setPfRange] = useState<{ from: string; to: string }>(() => {
+    const d = (n: number) => { const t = new Date(Date.now() - n * 86400000); return t.toISOString().slice(0, 10); };
+    return { from: d(2), to: d(0) };
+  });
 
-  const loadTrades = useCallback(() => {
+  const loadTrades = useCallback((range?: { from: string; to: string }) => {
     setTrLoading(true);
-    api.get<TradesResp>('/api/agent/trades?limit=50')
+    const r = range ?? pfRange;
+    const qs = new URLSearchParams({ limit: '50', from_: r.from, to: r.to });
+    api.get<TradesResp>(`/api/agent/trades?${qs}`)
       .then(setTrades).catch(() => setTrades(null)).finally(() => setTrLoading(false));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pfRange]);
 
   useEffect(() => { loadTrades(); }, [loadTrades]);
 
@@ -1120,18 +1129,31 @@ export default function Dashboard() {
               })()}
             </div>
             <div className="stat-tile"
-                 title={`Прибыль или убыток ЗА 3 ДНЯ по журналу сделок: реализованный PnL (закрытые сделки) и уплаченная комиссия отдельно.`}>
+                 title={`СВОБОДНЫЙ ПЕРИОД: выбери календариком дни подряд (от и до) — покажу выручку (реализованный PnL закрытых сделок) и комиссию за этот диапазон. Период перечитывается сразу.`}>
               {(() => {
-                const p = trades?.summary.d3_pnl ?? 0;
-                const c = trades?.summary.d3_commission ?? 0;
+                const p = trades?.summary.period_pnl ?? 0;
+                const c = trades?.summary.period_commission ?? 0;
+                const n = trades?.summary.period_trades ?? 0;
                 return (
                   <>
                     <div className={`stat-value ${p >= 0 ? 'buy' : 'sell'}`}>
                       {p >= 0 ? '+' : ''}{money(p, true)}
                     </div>
-                    <div className="stat-label">{p >= 0 ? 'Прибыль' : 'Убыток'} за 3 дня</div>
+                    <div className="stat-label">
+                      {p >= 0 ? 'Выручка' : 'Убыток'} за выбранные дни
+                      <span className="muted"> · {n} сдел.</span>
+                    </div>
                     <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
                       − комиссия: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c)} ₽
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 7, alignItems: 'center' }}>
+                      <input type="date" value={pfRange.from} className="form-input"
+                             style={{ padding: '2px 4px', fontSize: 11 }}
+                             onChange={(e) => setPfRange({ ...pfRange, from: e.target.value })} />
+                      <span className="muted" style={{ fontSize: 11 }}>→</span>
+                      <input type="date" value={pfRange.to} className="form-input"
+                             style={{ padding: '2px 4px', fontSize: 11 }}
+                             onChange={(e) => setPfRange({ ...pfRange, to: e.target.value })} />
                     </div>
                   </>
                 );
@@ -1159,26 +1181,26 @@ export default function Dashboard() {
               {trades && trades.summary.trades > 0 ? (
                 <div className="wide-flex">
                   <div className="wide-cell">
+                    <div className={`stat-value ${(trades.summary.realized_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                      {money(trades.summary.realized_pnl, true)}
+                    </div>
+                    <div className="stat-label">заработано на закрытых сделках (продал — купил дороже / продал дороже)</div>
+                  </div>
+                  <div className="wide-cell">
+                    <div className="stat-value" style={{ color: 'var(--red, #d6395e)' }}>
+                      −{new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(trades.summary.commissions ?? 0))} ₽
+                    </div>
+                    <div className="stat-label">уплачено комиссий за всё время (0.3% с оборота)</div>
+                  </div>
+                  <div className="wide-cell">
                     <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
                       {money(trades.summary.net_pnl, true)}
                     </div>
-                    <div className="stat-label">Итого сделок · чистыми (рынок − комиссия)</div>
-                  </div>
-                  <div className="wide-cell">
-                    <div className="stat-value muted" style={{ color: 'var(--red, #d6395e)' }}>
-                      −{new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(trades.summary.commissions ?? 0)} ₽
-                    </div>
-                    <div className="stat-label">комиссия за всё время</div>
+                    <div className="stat-label">итого чистыми = заработано минус комиссии</div>
                   </div>
                   <div className="wide-cell">
                     <div className="stat-value">{trades.summary.trades}</div>
-                    <div className="stat-label">сделок всего ({trades.summary.buys} покупок / {trades.summary.sells} продаж)</div>
-                  </div>
-                  <div className="wide-cell">
-                    <div className={`stat-value ${(trades.summary.total_result ?? 0) >= 0 ? 'buy' : 'sell'}`}>
-                      {money(trades.summary.total_result, true)}
-                    </div>
-                    <div className="stat-label">весь итог по счёту (чистыми + плавающий)</div>
+                    <div className="stat-label">сделок всего · {trades.summary.buys} покупок / {trades.summary.sells} продаж</div>
                   </div>
                 </div>
               ) : (
@@ -1498,7 +1520,7 @@ export default function Dashboard() {
           <span className="muted"> — что агент купил/продал, комиссия и результат</span>
           <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
                   title="Обновить журнал сделок: покупки/продажи, комиссии 0,3%, реализованный PnL и PnL открытых позиций"
-                  onClick={loadTrades} disabled={trLoading}>{trLoading ? '…' : '↻'}</button>
+                  onClick={() => loadTrades()} disabled={trLoading}>{trLoading ? '…' : '↻'}</button>
         </h2>
         {trades && (
           <div className="pf-line">
