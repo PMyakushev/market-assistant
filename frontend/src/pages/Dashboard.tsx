@@ -1076,17 +1076,25 @@ export default function Dashboard() {
               <div className="stat-label">Свободно · можно купить</div>
             </div>
             <div className="stat-tile"
-                 title={`ТЕКУЩАЯ выручка или убыток от купленных акций прямо сейчас: разница между текущей оценкой позиций и ценой покупки (плавающий PnL, ещё не зафиксирован продажей).${pnlBreakdown ? `\n\n${pnlBreakdown}` : ''}`}>
+                 title={`ТЕКУЩАЯ выручка или убыток от купленных акций, разделённый честно на 2 части:
+1) РЫНОК — разница между текущей ценой и чистой ценой покупки (FIFO, без комиссий). Ровно это изменение счёта от движения цен.
+2) КОМИССИЯ — 0.3% с покупки, уже уплаченная и зашитая брокером в среднюю цену позиции. Она уже вышла из счёта.
+Рынок + комиссия = убыток по позициям «как его показывает средняя цена».${pnlBreakdown ? `\n\n${pnlBreakdown}` : ''}`}>
               {(() => {
                 const curPnl = portfolio.positions
                   .reduce((s, p) => s + (Number(p.unrealized_pnl_rub) || 0), 0);
+                const curComm = portfolio.positions
+                  .reduce((s, p) => s + (Number((p as any).commission_rub) || 0), 0);
                 return (
                   <>
                     <div className={`stat-value ${curPnl >= 0 ? 'buy' : 'sell'}`}>
                       {curPnl >= 0 ? '+' : ''}
                       {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(curPnl)} ₽
                     </div>
-                    <div className="stat-label">Сейчас по купленным акциям {curPnl >= 0 ? '· выручка' : '· убыток'}</div>
+                    <div className="stat-label">Сейчас по купленным акциям {curPnl >= 0 ? '· выручка (рынок)' : '· убыток (рынок)'}</div>
+                    <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
+                      − комиссия покупок: {curComm >= 0 ? '' : '−'}{new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(curComm))} ₽ (уже уплачена)
+                    </div>
                   </>
                 );
               })()}
@@ -1115,7 +1123,10 @@ export default function Dashboard() {
                   <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
                     {money(trades.summary.net_pnl, true)}
                   </div>
-                  <div className="stat-label">Итог сделок · чистыми (− комиссия)</div>
+                  <div className="stat-label">Итог сделок · чистыми (рынок − комиссия)</div>
+                  <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
+                    − комиссия всего: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(trades.summary.commissions ?? 0)} ₽
+                  </div>
                 </>
               ) : (
                 <>
