@@ -25,8 +25,10 @@ data/universe_cache.json
 
 # профиль Chrome GPT-советника: содержит сессию Merlin (куки) — НИКОГДА не коммитим
 data/gpt_chrome_profile/
-data/gpt_events.jsonl
 
-# лента действий агента и слова GPT — runtime-данные (локальные)
-data/agent_activity.jsonl
-data/gpt_keywords.json
+# журналы автоторговли едут через GitHub между ПК (Git-синк, волна 24):
+# ответы GPT, лента действий агента, слова GPT — это данные для разбора
+# model/agent'ом на другом ПК, а не runtime-мусор
+!data/gpt_events.jsonl
+!data/agent_activity.jsonl
+!data/gpt_keywords.json

@@ -1814,3 +1814,215 @@ def test_advice_tech_swing_buy(tmp_path, monkeypatch):
     assert adv["advice_source"] == "tech" and "свинг BUY" in adv["reason"]
     # стоп/тейк АВТОставятся от ATR — EV-гейт считаем
     assert adv.get("stop_loss_price") and adv.get("take_profit_price")
+
+
+# ============================ Волна 24 ============================
+
+def test_tax_ndfl_progressive():
+    """Прогрессивная шкала НДФЛ: 13% до 2.4 млн, 15% на следующем сегменте."""
+    from app.tax import ndfl_rate, ndfl_on_gain, net_after_tax, tax_summary
+    assert ndfl_rate(0) == 0.13
+    assert ndfl_rate(2_400_000) == 0.13
+    assert ndfl_rate(2_400_001) == 0.15
+    assert ndfl_rate(5_000_001) == 0.18
+    assert ndfl_rate(50_000_001) == 0.22
+    assert ndfl_on_gain(1000) == 130.0
+    assert ndfl_on_gain(-500) == 0.0          # убыток налога не порождает
+    assert net_after_tax(1000) == 870.0
+
+
+def test_tax_summary_by_year(tmp_path, monkeypatch):
+    """Сводка НДФЛ: прибыль SELL по годам, налог = 13% с плюса."""
+    import app.main as m
+    from app.tax import tax_summary
+    _sandbox_db(tmp_path, monkeypatch)
+    conn = m.create_connection(str(m.config.DB_PATH))
+    try:
+        m.add_agent_trade(conn, "2026-01-15 10:00:00", "SBER", "SELL", 10, 1,
+                          100.0, 3.0, 500.0, "auto", "s1", "")
+        m.add_agent_trade(conn, "2026-02-15 10:00:00", "HYDR", "SELL", 10, 1,
+                          50.0, 1.5, -200.0, "auto", "s2", "")
+        m.add_agent_trade(conn, "2025-12-01 10:00:00", "LKOH", "SELL", 1, 1,
+                          7000.0, 21.0, 1000.0, "auto", "s3", "")
+    finally:
+        conn.close()
+    out = tax_summary([{"ts": "2026-01-15 10:00:00", "action": "SELL", "pnl": 500.0},
+                       {"ts": "2026-02-15 10:00:00", "action": "SELL", "pnl": -200.0},
+                       {"ts": "2025-12-01 10:00:00", "action": "SELL", "pnl": 1000.0}])
+    years = {y["year"]: y for y in out["years"]}
+    assert years["2026"]["realized_pnl"] == 300.0
+    assert years["2026"]["tax"] == 39.0           # 13% от 300
+    assert years["2025"]["realized_pnl"] == 1000.0
+    assert out["total"]["tax"] == 169.0
+
+
+def test_tax_endpoints(tmp_path, monkeypatch):
+    """GET /api/tax и POST /api/tax/estimate читают журналы и считают налог."""
+    import app.main as m
+    _sandbox_db(tmp_path, monkeypatch)
+    conn = m.create_connection(str(m.config.DB_PATH))
+    try:
+        m.add_agent_trade(conn, "2026-03-01 10:00:00", "SBER", "SELL", 10, 1,
+                          100.0, 3.0, 1000.0, "auto", "s1", "")
+    finally:
+        conn.close()
+    out = m.tax_overview()
+    assert out["years"][0]["tax"] == 130.0 and out["current_rate"] == 0.13
+    est = m.tax_estimate({"gain_rub": 500})
+    assert est["tax"] == 65.0 and est["net_after_tax"] == 435.0
+    # annual_base из журналов текущего года: 1000 + 500 = 1500 — ставка всё ещё 13%
+    est2 = m.tax_estimate({"gain_rub": 100})
+    assert est2["annual_base"] == 1000.0 and est2["tax"] == 13.0
+
+
+def test_git_endpoints(tmp_path, monkeypatch):
+    """Git-синк: статус/пул/пуш идут через _git (подменяем fake-исполнителем)."""
+    import app.main as m
+    repo = tmp_path / "repo"
+    (repo / "data").mkdir(parents=True)
+    (repo / "data" / "agent_log.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(m, "REPO_DIR", repo)
+
+    calls: list[list[str]] = []
+
+    def fake_git(args, timeout=120.0):
+        calls.append(list(args))
+        if args[:2] == ["rev-parse", "--abbrev-ref"]:
+            return 0, "main"
+        if args[:1] == ["rev-list"]:
+            return 0, "1 2"
+        if args[:1] == ["log"]:
+            return 0, "abc1234 29.12 12:00 тест"
+        if args[:1] == ["status"]:
+            return 0, " M data/agent_log.json"
+        if args[:1] == ["pull"]:
+            return 0, "Fast-forward"
+        if args[:1] == ["diff"]:
+            return 0, "data/agent_log.json"
+        if args[:1] == ["commit"]:
+            return 0, "[main abc] Журналы"
+        if args[:1] == ["push"]:
+            return 0, "main -> main"
+        if args[:1] == ["add"]:
+            return 0, ""
+        return 0, ""
+
+    monkeypatch.setattr(m, "_git", fake_git)
+    st = m.git_status()
+    assert st["ok"] is True and st["branch"] == "main"
+    assert st["ahead"] == 1 and st["behind"] == 2
+    assert st["dirty"] == ["data/agent_log.json"]
+    pl = m.git_pull()
+    assert pl["ok"] and "Fast-forward" in pl["log"]
+    assert ["pull", "--no-rebase", "-X", "theirs"] in calls
+    ph = m.git_push()
+    assert ph["ok"]
+    assert any(a[:1] == ["add"] for a in calls)
+    assert any(a[:1] == ["commit"] for a in calls)
+    assert any(a[:1] == ["push"] for a in calls)
+
+
+def test_late_session_block_friday(monkeypatch):
+    """Урок HYDR: поздняя пятница и конец сессии — новые BUY закрыты."""
+    import app.main as m
+    from datetime import datetime, timezone, timedelta
+    msk = timezone(timedelta(hours=3))
+
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 25, 17, 30, tzinfo=msk)   # пятница 17:30
+
+    real_dt = m.datetime
+    monkeypatch.setattr(m, "datetime", FakeDT)
+    try:
+        block = m._late_session_block()
+        assert block and "пятниц" in block
+        FakeDT.now = classmethod(
+            lambda cls, tz=None: cls(2026, 12, 25, 18, 30, tzinfo=msk))
+        assert m._late_session_block()   # конец любой сессии тоже блок
+        FakeDT.now = classmethod(
+            lambda cls, tz=None: cls(2026, 12, 28, 12, 00, tzinfo=msk))
+        assert m._late_session_block() is None or "закрытия" in (m._late_session_block() or "")
+    finally:
+        m.datetime = real_dt
+
+
+def test_gpt_question_mentions_position_and_news():
+    """Вопрос GPT: мнение о позиции + связанные с позицией новости — новый
+    формат «НОВОСТИ ПОЗИЦИИ» в ожидаемом ответе."""
+    from app.gpt_advisor import build_question
+    q = build_question("HYDR", "BUY", {
+        "price": 0.55, "position": "2 лот(ов), плавающий PnL -20 ₽",
+        "news_items": ["РусГидро отчиталось"], "local_verdict": "BUY",
+    })
+    assert "мнение о позиции" in q.lower()
+    assert "НОВОСТИ ПОЗИЦИИ" in q
+    assert "дивиденды" in q.lower()
+
+
+def test_history_verdict_plain_words(tmp_path, monkeypatch):
+    """«Итого простыми словами»: связный абзац с годами, выбросами и ценой."""
+    from app.depth import history_verdict
+    stats = {
+        "range_3y": {"low": 40.0, "high": 100.0, "position_%": 25.0},
+        "total_return_%": 12.5, "vol_annual_%": 40.0, "max_dd_%": -35.0,
+        "kalman_trend": "up",
+        "current_month_stat": {"month": 12, "avg_%": 1.2, "years": 3,
+                               "win_rate_%": 66.7},
+        "years": [{"year": 2024, "return_%": -15.0, "vol_annual_%": 30.0,
+                   "max_dd_%": -20.0},
+                  {"year": 2025, "return_%": -5.0, "vol_annual_%": 35.0,
+                   "max_dd_%": -25.0},
+                  {"year": 2026, "return_%": 30.0, "vol_annual_%": 45.0,
+                   "max_dd_%": -18.0}],
+        "outliers": [{"date": "2026-03-10", "move_%": -8.5, "z": -4.1},
+                     {"date": "2026-06-02", "move_%": 6.2, "z": 3.4}],
+    }
+    txt = history_verdict(stats)
+    assert "Путь за годы" in txt and "2024 -15%" in txt
+    assert "восстанавливаются" in txt      # падали → теперь рост
+    assert "худший 2026-03-10" in txt
+    assert "нижней трети" in txt
+    assert "выбросы" in txt.lower()
+
+
+def test_gpt_corridor_for_extraction(tmp_path, monkeypatch):
+    """НОВОСТНОЙ КОРИДОР из advisor_qa доезжает до локальной модели."""
+    import app.main as m
+    _sandbox_db(tmp_path, monkeypatch)
+    conn = m.create_connection(str(m.config.DB_PATH))
+    try:
+        m.gpt_advisor.save_qa(
+            conn, "HYDR", "вопрос",
+            "ВЕРДИКТ: ДЕРЖАТЬ\nУВЕРЕННОСТЬ: 70%\n"
+            "НОВОСТНОЙ КОРИДОР: 10.03 — санкции по ГЭС, упала 8%; "
+            "потом отскок на праймериз.\nЧТО ПРОВЕРИТЬ: дивиденды.",
+            "ДЕРЖАТЬ", 70)
+    finally:
+        conn.close()
+    corridor = m._gpt_corridor_for("HYDR")
+    assert corridor and "санкции" in corridor and "\n" not in corridor
+    assert m._gpt_task_for("HYDR") == "дивиденды."
+    assert m._gpt_corridor_for("NOPE") is None
+
+
+def test_gpt_history_question_format():
+    """Вопрос по истории: итог модели + выбросы + новостной коридор в ответе."""
+    from app.gpt_advisor import build_history_question
+    q = build_history_question("OZON", {
+        "price": 4100, "range_3y": {"low": 1500, "high": 4800, "position_%": 72},
+        "total_return_%": 55.0, "vol_annual_%": 60.0, "max_dd_%": -40.0,
+        "kalman_trend": "up",
+        "seasonality": [{"month": 12, "avg_%": 2.1, "years": 3, "win_rate_%": 100}],
+        "outliers": [{"date": "2026-11-07", "move_%": -6.0, "z": -3.8}],
+        "years": [{"year": 2026, "return_%": 30.0, "vol_annual_%": 50.0,
+                   "max_dd_%": -20.0}],
+        "history_verdict": "Путь за годы: падали, теперь восстанавливаются.",
+        "what_if": [], "forecast": {"points": [{"center": 4200, "lower": 3900,
+                                                "upper": 4500}]},
+    }, ["Ozon отчитался"], ["ЦБ сохранил ставку"])
+    assert "ИТОГ МОДЕЛИ ПРОСТЫМИ СЛОВАМИ" in q
+    assert "ВЫБРОСЫ |z|>3" in q and "2026-11-07" in q
+    assert "НОВОСТНОЙ КОРИДОР" in q
+    assert "ВЕРДИКТ: КУПИТЬ или ПРОДАТЬ или ДЕРЖАТЬ" in q

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Market Assistant — паспорт проекта, воронка решений и связка через Git</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background:#12151c; color:#dde3ee; margin:0; padding:24px; line-height:1.55; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { color:#7ab8ff; font-size:26px; } h2 { color:#7ab8ff; margin-top:34px; border-bottom:1px solid #2a3040; padding-bottom:6px; }
+  h3 { color:#a8c7ea; margin-top:22px; }
+  code, pre { background:#1a1f2b; border:1px solid #2a3040; border-radius:6px; }
+  code { padding:1px 6px; } pre { padding:12px; overflow-x:auto; font-size:13px; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; }
+  th, td { border:1px solid #2a3040; padding:6px 10px; text-align:left; font-size:14px; }
+  th { background:#1a2030; color:#a8c7ea; }
+  .card { background:#181d28; border:1px solid #2a3040; border-radius:10px; padding:14px 18px; margin:12px 0; }
+  .ok { color:#66d17a; } .warn { color:#ffcf6b; } .bad { color:#ff7a7a; }
+  .mute { color:#8b94a8; }
+  ul { margin:6px 0; } .small { font-size:13px; }
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>🤖 Market Assistant — паспорт проекта, фактическая воронка решений, связка через Git</h1>
+<p class="mute">Обновлено 29.12.2026 · волна 24 (налоги, Git-синк, часы биржи, GPT по истории) · тесты 142 passed</p>
+
+<h2>1. Паспорт проекта</h2>
+<table>
+<tr><th>Параметр</th><th>Значение</th></tr>
+<tr><td>Назначение</td><td>Личный торговый помощник: анализ МосБиржи, советы LLM+GPT, полуавтоматическая торговля T-Invest, журналы и самообучение</td></tr>
+<tr><td>Бэкенд</td><td>FastAPI, порт <code>8920</code>, запуск <code>run.py</code> (Windows: py -3)</td></tr>
+<tr><td>Фронтенд</td><td>React + Vite, порт <code>5174</code> (<code>frontend/</code>), сборка при запуске</td></tr>
+<tr><td>БД</td><td>SQLite WAL <code>data/market.db</code> (свечи, сделки, новости, advisor_qa, журналы прогнозов/свингов)</td></tr>
+<tr><td>Локальная LLM</td><td>Ollama <code>localhost:11434</code> (qwen-coder-32k, num_ctx 32768) — движок по умолчанию</td></tr>
+<tr><td>Платный советник</td><td>GPT через Merlin (getmerlin.in), окно Chrome, профиль <code>data/gpt_chrome_profile</code> (куки — в git НЕ попадают)</td></tr>
+<tr><td>Брокер</td><td>T-Invest API v2 (invest-public-api.tbank.ru), токен в <code>.env</code></td></tr>
+<tr><td>Вкладки</td><td>Анализ · 🤖 Автотрейдер (/autotreader) · 🧠 GPT (/gpt) · Новости (/news) · 🧾 Налоги (/taxes) · Настройки (/settings)</td></tr>
+<tr><td>Запуск</td><td><code>ЗАПУСК.bat</code> (всё под ключ) или <code>ОЛЛАМА.bat</code> (только бэкенд)</td></tr>
+<tr><td>Тесты</td><td><code>pytest tests/ -q</code> — 142 passed (29.12)</td></tr>
+</table>
+
+<h3>Ключевые файлы</h3>
+<table>
+<tr><th>Файл</th><th>Что там</th></tr>
+<tr><td><code>app/main.py</code></td><td>Вся API: анализ, автопилот (<code>_agent_auto_execute</code>), часы биржи, НДФЛ в profit_score, Git-синк, GPT-гейт и разбор истории</td></tr>
+<tr><td><code>app/tax.py</code></td><td>НДФЛ: прогрессивная шкала 13/15/18/20/22%, сводка по годам, калькулятор</td></tr>
+<tr><td><code>app/gpt_advisor.py</code></td><td>Merlin-браузер, вопросы GPT (<code>build_question</code>, <code>build_history_question</code>), парсер вердиктов</td></tr>
+<tr><td><code>app/depth.py</code></td><td>История 3 года: сезонность, выбросы |z|&gt;3, «Итого простыми словами» (<code>history_verdict</code>), выводы</td></tr>
+<tr><td><code>app/agent.py</code></td><td>Поток автопилота, таймер, журнал прогонов</td></tr>
+<tr><td><code>data/agent_log.json</code>, <code>agent_state.json</code>, <code>agent_activity.jsonl</code>, <code>gpt_events.jsonl</code>, <code>gpt_keywords.json</code></td><td>Журналы автоторговли — едут через GitHub (см. раздел 3)</td></tr>
+</table>
+
+<h2>2. Фактическая воронка принятия решений (как это работает в коде)</h2>
+<div class="card">
+<p><b>Шаг 0. Данные.</b> Свечи (T-Invest/MOEX), новости (RSS + экономика), портфель, режим рынка (IMOEX-поводырь), история 3 года (сезонность, выбросы, конус).</p>
+<p><b>Шаг 1. Совет.</b> Локальная LLM получает тех-карту + новости + прошлые вердикты GPT + «ЧТО ПРОВЕРИТЬ» + «НОВОСТНОЙ КОРИДОР» от GPT → вердикт BUY/SELL/HOLD, уверенность 0–100, стоп/тейк. Свинг-ветка: conf 60 при свинг-BUY.</p>
+<p><b>Шаг 2. Фильтры BUY</b> (каждый фильтр пишет причину скипа в журнал — «почему не купил» всегда объясним):</p>
+<ul>
+<li>Часы биржи: будни 09:50–18:50 и 19:05–23:50 МСК — вне сессии сделок нет (<code>_market_session_now</code>);</li>
+<li><span class="bad">Поздняя сессия</span>: пятница с 17:00 или любой день с 18:00 — новые BUY закрыты (урок РусГидро: купили в пятницу вечером, +8 не продали, к понедельнику −24);</li>
+<li>Уверенность ≥ 60, открытых позиций ≤ 5;</li>
+<li><code>NO_AUTOBUY_TICKERS</code> (касса/валюта), чёрный список ошибок брокера (7 дней), кулдаун сделки;</li>
+<li>EV-гейт: ожидаемый ход ≥ издержек (~1.1% = 2 комиссии + налог с прибыли);</li>
+<li><b>profit_score = (апсайд − 2×комиссия − НДФЛ) × уверенность</b> — аллокация ВСЕГО свободного кэша двумя проходами по этому индексу.</li>
+</ul>
+<p><b>Шаг 3. GPT-гейт.</b> Уверенность 60–75 → платный GPT согласовывает сделку (верто против — скип); ≥75 — вопрос уходит фоном на самообучение; <75 и GPT против — не торгуем.</p>
+<p><b>Шаг 4. SELL раньше BUY.</b> Проход 1: продажи (conf ≥ 50, veto GPT, выручка пополняет бюджет). Проход 2: покупки с аллокацией. Проход 2б: добивка остатка.</p>
+<p><b>Шаг 5. Обучение после сделки.</b> Фоновые потоки: мнение GPT по сделке (advisor_qa) + разбор «история 3 года → GPT» с новостным коридором. Всё это попадает в контекст следующих советов — модель учится.</p>
+</div>
+
+<h3>Налоги в математике (волна 24)</h3>
+<p>Автопилот вычитает из ожидаемой прибыли не только 2 комиссии (0.3%×2), но и НДФЛ по прогрессивной шкале (13% до 2.4 млн ₽ прибыли в год и т.д.). Вкладка <b>🧾 Налоги</b>: реализованная прибыль по годам, налог, «чистыми», калькулятор сделки. Удерживает сам брокер — это оценка «сколько на руки».</p>
+
+<h3>GPT по истории (волна 24)</h3>
+<p>Кнопка <b>«🧠 Мнение GPT по истории за 3 года»</b> на «Аналитике»: коридор, сезонность, выбросы |z|&gt;3 (с объяснением простыми словами), года, what-if + свежие новости + макро → GPT отвечает строго фиксированной формой (ВЕРДИКТ / УВЕРЕННОСТЬ / КАРТИНА ИСТОРИИ / ВЫБРОСЫ / <b>НОВОСТНОЙ КОРИДОР</b> — какая новость могла вызвать каждое движение / СЕЗОННОСТЬ / РИСКИ / ЧТО ПРОВЕРИТЬ / ОБОСНОВАНИЕ). Ответ падает в advisor_qa, «НОВОСТНОЙ КОРИДОР» и «ЧТО ПРОВЕРИТЬ» оттуда подмешиваются в контекст локальной модели.</p>
+
+<h2>3. Связка через Git: локал → GitHub → агент → GitHub → локал</h2>
+<div class="card">
+<p><b>Рабочий цикл (работаем в связке):</b></p>
+<ol>
+<li><b>Локал</b> крутится и пишет журналы: <code>data/agent_log.json</code>, <code>agent_state.json</code>, <code>agent_activity.jsonl</code>, <code>gpt_events.jsonl</code>, <code>gpt_keywords.json</code>.</li>
+<li><b>Локал отправляет:</b> Настройки → раздел «🔄 Git-синк» → кнопка <b>«⬆ Пуш на гит»</b> (коммитит журналы + push; если удалённый убежал вперёд — сам подтянет «своё держим» и повторит).</li>
+<li><b>Агент</b> (на рабочем ПК): <code>git pull</code>, читает журналы, анализирует (винрейт, ошибки, качество советов), дописывает разбор в репозиторий, <code>git push</code>.</li>
+<li><b>Локал забирает:</b> кнопка <b>«⬇ Пул с гита»</b> (при конфликте берётся версия с гита — там всегда самый свежий разбор владельца/агента). Журналы обновились — работа продолжается.</li>
+</ol>
+<p class="small mute">Статус всегда виден в Настройках: ветка, «отстаём на N», «не отправлено N», последний коммит. Кнопка «↻ Статус» обновляет.</p>
+</div>
+
+<h3>Ручные команды (если кнопки недоступны)</h3>
+<pre># Windows (гит приложения):
+"C:\Users\pmyakishev\AppData\Local\Programs\Git\cmd\git.exe" -C "C:\...\market-assistant" add data/
+"C:\Users\pmyakishev\AppData\Local\Programs\Git\cmd\git.exe" -C "C:\...\market-assistant" commit -m "Журналы автоторговли"
+"C:\Users\pmyakishev\AppData\Local\Programs\Git\cmd\git.exe" -C "C:\...\market-assistant" push
+
+# С другого ПК: забрать разборы
+git pull --no-rebase -X theirs</pre>
+<p class="small warn">⚠ Никогда не коммитится: <code>.env</code> (токены), <code>data/*.db</code>, <code>data/gpt_chrome_profile/</code> (куки Merlin).</p>
+
+<h2>4. Что давать агенту с журналов</h2>
+<p>Волна 24 сделала журналы первым классом гражданства: пуш с локала отправляет ВСЕ журналы автоторговли. Агент на другом ПК по ним восстанавливает: почему не купил (причины скипов), что купил и по чём, что ответил GPT, где модель промахнулась. Разбор уезжает назад в репозиторий — на локале кнопка «Пул с гита» подхватывает.</p>
+
+</div></body>
+</html>

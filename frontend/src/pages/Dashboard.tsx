@@ -138,6 +138,10 @@ export default function Dashboard() {
   const [wlLoading, setWlLoading] = useState(false);
   const [depth, setDepth] = useState<any | null>(null);
   const [depthLoading, setDepthLoading] = useState(false);
+  // GPT-мнение по 3-летней истории (кнопка на «Аналитике»)
+  const [gptHist, setGptHist] = useState<{ answer: string; verdict?: string | null;
+    confidence?: number | null; saved?: boolean } | null>(null);
+  const [gptHistBusy, setGptHistBusy] = useState(false);
   const [llmStats, setLlmStats] = useState<LlmStats | null>(null);
   const [news, setNews] = useState<NewsItem[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
@@ -743,7 +747,7 @@ export default function Dashboard() {
 
   // Глубокий анализ: история ~3 года, сезонность, выбросы, коридор
   const runDepth = async () => {
-    setDepthLoading(true); setError(''); setDepth(null);
+    setDepthLoading(true); setError(''); setDepth(null); setGptHist(null);
     try {
       const resp = await api.get<any>(
         `/api/depth/${encodeURIComponent(ticker)}?days=1095&narrative=true`);
@@ -756,7 +760,20 @@ export default function Dashboard() {
     }
   };
 
-  const action = decision?.decision?.action?.toUpperCase() ?? '';
+  // Мнение GPT по 3-летней истории: история+выбросы+новости → структура
+  const askGptHistory = async () => {
+    if (!depth) return;
+    setGptHistBusy(true); setError(''); setGptHist(null);
+    try {
+      const r = await api.post<any>(
+        `/api/depth/${encodeURIComponent(ticker)}/gpt-history`, {});
+      setGptHist(r);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setGptHistBusy(false);
+    }
+  };
   // «Почему» для подсказки на графике: вердикт модели + риск-фильтр + техскоринг + новости
   const chartWhy = useMemo(() => {
     const parts: string[] = [];
@@ -2164,6 +2181,14 @@ export default function Dashboard() {
           </h2>
           {depth.error ? <p className="error">{depth.error}</p> : (
             <>
+              {depth.history_verdict && (
+                <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                              background: 'var(--panel2, transparent)',
+                              padding: '10px 14px', marginBottom: 12 }}>
+                  <b>🧭 Итого простыми словами — история за 3 года:</b>
+                  <p style={{ margin: '6px 0 0', lineHeight: 1.55 }}>{depth.history_verdict}</p>
+                </div>
+              )}
               <p>{depth.narrative}</p>
               {!!depth.series?.length && (
                 <DepthCharts series={depth.series}
@@ -2282,10 +2307,39 @@ export default function Dashboard() {
               </div>
               {depth.outliers?.length > 0 && (
                 <>
-                  <h3 style={{ margin: '14px 0 6px' }}>Крупные дневные выбросы (|z|&gt;3)</h3>
+                  <h3 style={{ margin: '14px 0 6px' }}>Крупные дневные выбросы (|z|&gt;3) — сверка резких дней</h3>
+                  <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>
+                    <b>Простыми словами:</b> выброс — день, когда бумага сдвинулась
+                    настолько резко, что такое случается реже чем в 1 случае из
+                    ~700 торговых дней (z&gt;3 — отклонение дальше трёх сигм от
+                    обычного хода). Почти всегда причина внешняя и видна в новостях:
+                    отчёт, санкции, решение ЦБ, паника рынка. Проверь даты выбросов
+                    против новостной ленты — так видно, чего боится (или радуется)
+                    именно эта бумага.
+                  </p>
                   <ul>{depth.outliers.map((o: any, i: number) =>
-                    <li key={i}>{o.date}: {o["move_%"] > 0 ? '+' : ''}{o["move_%"]}% (z={o.z})</li>)}</ul>
+                    <li key={i}>{o.date}: {o["move_%"] > 0 ? '+' : ''}{o["move_%"]}% (z={o.z}) — {o["move_%"] > 0 ? 'резкий рост' : 'резкое падение'}</li>)}</ul>
                 </>
+              )}
+              <div className="row" style={{ marginTop: 14, alignItems: 'flex-start' }}>
+                <button className="primary" onClick={askGptHistory}
+                        disabled={gptHistBusy || !depth}
+                        title="Отдать GPT всю историю за 3 года (коридор, сезонность, выбросы, года, конус) + свежие новости и макро. GPT ответит структурированно в форме, которую локальная модель умеет читать (падает в обучалку advisor_qa). До 3 минут.">
+                  {gptHistBusy ? '⏳ GPT думает (до 3 мин)...' : '🧠 Мнение GPT по истории за 3 года'}
+                </button>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  история + выбросы + новости → GPT отвечает структурированно, ответ учит локальную модель
+                </span>
+              </div>
+              {gptHist && (
+                <div style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px' }}>
+                  <p style={{ margin: 0 }}>
+                    <b>GPT по истории {depth?.ticker}: {gptHist.verdict || '—'}</b>
+                    {gptHist.confidence != null && <> · уверенность {gptHist.confidence}%</>}
+                    {gptHist.saved && <span className="muted"> · записан в обучалку</span>}
+                  </p>
+                  <pre className="reason" style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}>{gptHist.answer}</pre>
+                </div>
               )}
               {depth.years?.length > 0 && (
                 <p className="muted" style={{ marginTop: 8 }}>

@@ -20,10 +20,24 @@ interface Stats {
   avg_pnl_percent: number | null;
 }
 
+interface GitStatus {
+  ok: boolean;
+  repo_dir?: string;
+  branch?: string;
+  ahead?: number | null;
+  behind?: number | null;
+  last_commit?: string;
+  dirty?: string[];
+  error?: string;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [collect, setCollect] = useState<CollectStatus | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  // Git-синк: журналы автоторговли едут через GitHub между ПК
+  const [gitSt, setGitSt] = useState<GitStatus | null>(null);
+  const [gitLog, setGitLog] = useState('');
   const [token, setToken] = useState('');
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [llmModel, setLlmModel] = useState('');
@@ -67,7 +81,31 @@ export default function SettingsPage() {
     api.get<Stats>('/api/stats').then(setStats).catch(() => {});
     loadModels();
     loadGpt();
+    loadGit();
   }, []);
+
+  // ===== Git-синк: статус / пул / пуш =====
+  const loadGit = () => {
+    api.get<GitStatus>('/api/git/status').then(setGitSt).catch(() => {});
+  };
+  const gitPull = async () => {
+    setBusy('git-pull'); setMessage(''); setError(''); setGitLog('');
+    try {
+      const r = await api.post<{ ok: boolean; log: string }>('/api/git/pull', {});
+      setGitLog(r.log || 'готово');
+      setMessage('Пул с гита выполнен — журналы и разборы обновлены.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); loadGit(); }
+  };
+  const gitPush = async () => {
+    setBusy('git-push'); setMessage(''); setError(''); setGitLog('');
+    try {
+      const r = await api.post<{ ok: boolean; log: string }>('/api/git/push', {});
+      setGitLog(r.log || 'готово');
+      setMessage('Пуш на гит выполнен — журналы автоторговли отправлены.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); loadGit(); }
+  };
 
   const loadModels = () => {
     api.get<{ ok: boolean; models: string[]; error?: string }>('/api/settings/llm-models')
@@ -566,6 +604,45 @@ export default function SettingsPage() {
         {message && <span className="badge ok">{message}</span>}
       </div>
       {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+
+      <div className="panel">
+        <h2>🔄 Git-синк журналов
+          {gitSt?.ok && (
+            <span className="badge ok" style={{ marginLeft: 10 }}>
+              {gitSt.branch}
+              {gitSt.behind ? ` · отстаём на ${gitSt.behind}` : ''}
+              {gitSt.ahead ? ` · не отправлено ${gitSt.ahead}` : ''}
+            </span>
+          )}
+          {!gitSt?.ok && <span className="badge demo" style={{ marginLeft: 10 }}>гит недоступен</span>}
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Как это работает: журналы автоторговли (agent_log, agent_state,
+          agent_activity, ответы GPT) едут через GitHub. Ты отправляешь их на
+          гит с одного ПК, здесь жмёшь «Пул с гита» — приложение забирает
+          свежие журналы, их смотрит модель/агент, разбор отправляется обратно
+          кнопкой «Пуш на гит», а ты забираешь его на своём ПК и обновляешь
+          сервер. При конфликте пул берёт версию с гита, пуш — свою.
+          {gitSt?.last_commit && <> Последний коммит: {gitSt.last_commit}</>}
+        </p>
+        <div className="row">
+          <button className="secondary" onClick={gitPull} disabled={busy !== ''}
+                  title="Забрать с GitHub свежие журналы и разборы. При конфликте берётся версия с гита (там всегда самый свежий разбор владельца).">
+            {busy === 'git-pull' ? 'Тяну с гита...' : '⬇ Пул с гита'}
+          </button>
+          <button className="primary" onClick={gitPush} disabled={busy !== ''}
+                  title="Отправить на GitHub журналы автоторговли и разборы: коммит файлов из data/ и push. Если удалённый убежал вперёд — сначала подтянет чужие коммиты (своё держим), потом отправит.">
+            {busy === 'git-push' ? 'Отправляю на гит...' : '⬆ Пуш на гит'}
+          </button>
+          <button className="secondary" onClick={loadGit} disabled={busy !== ''}
+                  title="Обновить статус: ветка, сколько коммитов не отправлено / не забрано, последний коммит.">
+            ↻ Статус
+          </button>
+        </div>
+        {gitLog && (
+          <pre className="reason" style={{ whiteSpace: 'pre-wrap', fontSize: 12, marginTop: 10 }}>{gitLog}</pre>
+        )}
+      </div>
     </>
   );
 }

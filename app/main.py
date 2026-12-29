@@ -18,9 +18,12 @@ import json
 import logging
 import os
 import re
+import shutil
+import subprocess
 import threading
 import time as _time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 import pandas as pd
@@ -61,6 +64,8 @@ from .market_regime import market_regime as _market_regime
 from .evaluator import evaluate_pending, llm_winrate_summary
 from .strategies import SWING_STRATEGIES, ensemble, swing_vote
 from . import styles  # noqa: E402  — модели торговли (свинг/моментум/тренд)
+from .tax import (ndfl_on_gain, ndfl_pct_on_gain, ndfl_rate,   # noqa: F401
+                  net_after_tax, tax_summary)
 from .tinkoff_client import TinkoffError, TinkoffClient, demo_portfolio
 
 log = logging.getLogger("market-assistant.api")
@@ -986,6 +991,12 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     task = _gpt_task_for(ticker)
     if task:
         lines.append(f"Задание от платного GPT (проверь и учти в решении): {task}")
+    # НОВОСТНОЙ КОРИДОР от GPT: связь резких движений истории с новостями —
+    # модель понимает, ПОЧЕМУ бумага качается, а не только насколько
+    corridor = _gpt_corridor_for(ticker)
+    if corridor:
+        lines.append(f"Новостной коридор от GPT (какие новости двигали бумагу "
+                     f"и почему): {corridor}")
     try:
         answer = chat(AGENT_SYSTEM_PROMPT, "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
         decision = extract_json(answer)
@@ -1223,6 +1234,33 @@ def _gpt_task_for(ticker: str) -> str | None:
     return None
 
 
+def _gpt_corridor_for(ticker: str) -> str | None:
+    """Свежий «НОВОСТНОЙ КОРИДОР» из ответов GPT (за 24 ч) — связь выбросов
+    с новостями (запрос владельца 29.12: «новости+математика+оценка GPT —
+    почему так могло сыграть, для журнала и анализа»). Локальная модель
+    получает его как контекст: новости объясняют резкие движения истории."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        rows = conn.execute(
+            "SELECT ts, answer FROM advisor_qa WHERE ticker = ? "
+            "ORDER BY ts DESC LIMIT 5", (str(ticker).upper(),)).fetchall()
+        conn.close()
+    except Exception:  # noqa: BLE001
+        return None
+    now = datetime.now(timezone.utc)
+    for ts, ans in rows:
+        try:
+            if now - datetime.fromisoformat(str(ts)) > timedelta(hours=24):
+                break
+        except ValueError:
+            continue
+        m = re.search(r"НОВОСТНОЙ КОРИДОР:\s*(.+?)(?:\n[A-ZА-ЯЁ]{2,}|\Z)",
+                      ans or "", re.IGNORECASE | re.DOTALL)
+        if m and m.group(1).strip():
+            return re.sub(r"\s+", " ", m.group(1)).strip()[:300]
+    return None
+
+
 def _gpt_consult(ticker: str, action: str, adv: dict,
                  regime: str | None, background: bool = False) -> dict | None:
     """Симбиоз перед сделкой автопилота: локальная модель задаёт платному GPT
@@ -1407,6 +1445,26 @@ def _market_session_now() -> tuple[bool, str]:
     return False, ("рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК")
 
 
+def _late_session_block() -> str | None:
+    """Урок HYDR (жалоба владельца 29.12): «купили в пятницу вечером, не смогли
+    продать, когда было +8, к понедельнику докатилось до −24». В конце недели
+    и конце сессии новые покупки не имеет смысла открывать: тейк может не
+    успеть исполниться до закрытия, а через выходные бумага приедет с гэпом.
+    Возвращает текст причины для скипа BUY или None — покупать можно.
+    SELL не блокирует: продавать в позднюю сессию как раз НУЖНО.
+    """
+    msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    hm = msk.hour * 100 + msk.minute
+    if msk.weekday() == 4 and hm >= 1700:
+        return ("поздняя пятница: до выходных тейк не успеет исполниться — "
+                "новые покупки не открываем (урок РусГидро: купили в пятницу "
+                "вечером, продать рост не успели, к понедельнику −24%)")
+    if hm >= 1800:
+        return ("меньше часа до закрытия сессии: тейк может не исполниться "
+                "сегодня — новые покупки не открываем (урок РусГидро)")
+    return None
+
+
 def _safe_lot(ticker: str) -> int:
     """Размер лота бумаги (для бюджета покупки); сбой справочника = 1."""
     try:
@@ -1555,12 +1613,19 @@ def _agent_auto_execute(entry: dict) -> list:
 
     # --- ПРОХОД 2: BUY — распределяем ВЕСЬ remaining_cash по profit_score ---
     approved: list[dict] = []
+    late_txt = _late_session_block()   # урок HYDR: поздняя пятница/сессия
     for adv in entry.get("advice", []):
         if len(executions) >= 6:
             break
         act = str(adv.get("action", "")).upper()
         ticker = adv.get("ticker", "")
         if not ticker or act != "BUY" or adv.get("kind") != "buy":
+            continue
+        if late_txt:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": f"{late_txt} — сигнал перенесём в понедельник",
+                "confidence": int(adv.get("confidence") or 0)})
             continue
         conf = int(adv.get("confidence") or 0)
         if conf < 60:
@@ -1650,8 +1715,11 @@ def _agent_auto_execute(entry: dict) -> list:
             except (TypeError, ValueError):
                 upside = 2.0
         adv["expected_upside_pct"] = round(upside, 2)
+        # Чистая прибыль: ход минус две комиссии минус НДФЛ с прибыли (урок
+        # владельца: «учти не только комиссию, но и налог на прибыль»).
+        gain_pct = upside - 2 * FEE_PCT * 100
         adv["profit_score"] = round(
-            max(upside - 2 * FEE_PCT * 100, 0.5) * conf / 100.0, 2)
+            max(gain_pct - ndfl_pct_on_gain(gain_pct), 0.5) * conf / 100.0, 2)
         approved.append(adv)
 
     executed_tickers: set[str] = set()
@@ -1745,7 +1813,62 @@ def _agent_auto_execute(entry: dict) -> list:
             target=_gpt_background_consult,
             args=(l_ticker, l_act, l_adv, entry.get("market_trend")),
             daemon=True, name=f"gpt-learn-{l_ticker}").start()
+    # РАЗБОР ИСТОРИИ ПО СДЕЛКЕ (урок владельца 29.12: «нужно понимать
+    # новостной коридор — почему так могло сыграть»): по первой исполненной
+    # сделке фоном отдаём 3-летнюю историю в GPT — вывод падает в advisor_qa
+    executed = [e for e in executions
+                if not e.get("skipped") and e.get("action") in ("BUY", "SELL")]
+    if executed:
+        threading.Thread(
+            target=_gpt_history_review,
+            args=(executed[0]["ticker"],), daemon=True,
+            name=f"gpt-history-{executed[0]['ticker']}").start()
     return executions
+
+
+def _gpt_history_review(ticker: str) -> None:
+    """Фоновый разбор «история 3 года → GPT» для журнала автоторговли.
+    Тот же вопрос, что и кнопка на «Аналитике»: коридор, выбросы, сезонность
+    + новости → структурированное мнение GPT с «новостным коридором»."""
+    try:
+        candles, _src = _fetch_candles(ticker, 1095)
+        stats = depth_analysis(candles)
+        if stats.get("error"):
+            return
+        stats["ticker"] = ticker
+        stats["price"] = stats.get("price")
+        news_items: list[str] = []
+        try:
+            items = fetch_news(feeds=_parse_feeds())
+            news_items, _tone = digest_for_ticker(items, ticker, hours=24)
+        except Exception:  # noqa: BLE001
+            pass
+        world_news: list[str] = []
+        try:
+            econ = econ_digest(hours=24, max_items=40)
+            world_news = [f"{it.get('theme', '')}: {it.get('title', '')[:160]}"
+                          for it in (econ.get("items") or [])[:5]]
+        except Exception:  # noqa: BLE001
+            pass
+        if not (gpt_advisor.available()
+                and gpt_advisor.status().get("logged_in")):
+            return
+        question = gpt_advisor.build_history_question(ticker, stats,
+                                                      news_items, world_news)
+        answer = gpt_advisor.ask(question, timeout=240)
+        verdict, conf = gpt_advisor.parse_verdict(answer or "")
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            gpt_advisor.save_qa(conn, ticker, question, answer or "",
+                                verdict, conf)
+        finally:
+            conn.close()
+        log.info("фон-разбор истории %s: вердикт %s (%s)", ticker, verdict, conf)
+    except Exception as exc:  # noqa: BLE001 — обучалка не роняет поток
+        try:
+            log.warning("фон-разбор истории %s: %s", ticker, exc)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _gpt_background_consult(ticker: str, action: str, adv: dict,
@@ -2607,6 +2730,66 @@ def news_by_ticker(ticker: str, hours: int = 24) -> dict:
 # Фишка «зашёл — хочу купить доллар — смотрю историю пары за 3 года»: сезонность,
 # выбросы, коридор. Ответ даёт код (числа) + опционально LLM (проговаривание).
 
+@app.post("/api/depth/{ticker}/gpt-history")
+def depth_gpt_history(ticker: str) -> dict:
+    """Мнение платного GPT по 3-летней истории бумаги (кнопка на «Аналитике»).
+
+    Собирает: карточку depth_analysis (коридор, сезонность, выбросы, годы,
+    what-if, конус) + новости по бумаге + макро-ленту. Вопрос структурирован
+    (build_history_question), ответ GPT строго фиксированной формы — падает
+    в advisor_qa, локальная модель учится на полях КАРТИНА/ВЫБРОСЫ/ЗАДАНИЕ.
+    """
+    ticker = ticker.upper().strip()
+    candles, src = _fetch_candles(ticker, 1095)
+    stats = depth_analysis(candles)
+    if stats.get("error"):
+        raise HTTPException(400, f"История коротка для разбора: {stats['error']}")
+    stats["ticker"] = ticker
+    stats["price"] = stats.get("price")
+    news_items: list[str] = []
+    try:
+        items = fetch_news(feeds=_parse_feeds())
+        news_items, _tone = digest_for_ticker(items, ticker, hours=24)
+    except Exception:  # noqa: BLE001 — новости не блокируют вопрос
+        pass
+    world_news: list[str] = []
+    try:
+        econ = econ_digest(hours=24, max_items=40)
+        world_news = [f"{it.get('theme', '')}: {it.get('title', '')[:160]}"
+                      for it in (econ.get("items") or [])[:5]]
+    except Exception:  # noqa: BLE001
+        pass
+    if not (gpt_advisor.available() and gpt_advisor.status().get("logged_in")):
+        raise HTTPException(400, "GPT не подключён: открой вкладку «Настройки» "
+                                 "→ «Подключить GPT» и войди в Merlin.")
+    question = gpt_advisor.build_history_question(ticker, stats,
+                                                  news_items, world_news)
+    answer = None
+    for attempt in range(2):   # как в _gpt_consult: Merlin бывает занят
+        try:
+            answer = gpt_advisor.ask(question, timeout=240)
+            break
+        except RuntimeError as exc:
+            if "занят" in str(exc) or attempt:
+                raise HTTPException(504, f"GPT занят другим вопросом: {exc}")
+            _time.sleep(20)
+    if not answer:
+        raise HTTPException(504, "GPT не ответил (Merlin занят или таймаут) — "
+                                 "попробуй ещё раз через пару минут.")
+    verdict, conf = gpt_advisor.parse_verdict(answer)
+    saved = False
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        gpt_advisor.save_qa(conn, ticker, question, answer, verdict, conf)
+        conn.close()
+        saved = True
+    except Exception as exc:  # noqa: BLE001 — журнал не роняет кнопку
+        log.warning("advisor_qa (gpt-history): %s", exc)
+    return {"answer": answer, "verdict": verdict, "confidence": conf,
+            "saved": saved, "stats": {k: stats.get(k) for k in
+                                      ("range_3y", "total_return_%", "outliers")}}
+
+
 @app.get("/api/depth/{ticker}")
 def depth(ticker: str, days: int = 1095, narrative: bool = True) -> dict:
     """Глубокий анализ истории: сезонность по месяцам, выбросы, коридор 3 лет.
@@ -3444,6 +3627,164 @@ def advisor_fetch_answer(body: AdvisorFetchIn | None = None) -> dict:
             log.warning("advisor_qa journal (fetch): %s", exc)
     return {"answer": answer, "verdict": verdict, "confidence": conf,
             "question": question, "saved": saved}
+
+
+@app.get("/api/tax")
+def tax_overview() -> dict:
+    """Вкладка «Налоги»: НДФЛ с реализованной прибыли по журналам сделок.
+
+    Разбивка по годам + итог. Прибыль берётся из закрытых продаж
+    (agent_trades, поле pnl против средней цены покупки). Налог — оценка
+    по прогрессивной шкале; удерживает сам брокер.
+    """
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        trades = agent_trades_list(conn, limit=100000)
+    finally:
+        conn.close()
+    out = tax_summary(trades)
+    out["current_rate"] = ndfl_rate(0.0)
+    return out
+
+
+@app.post("/api/tax/estimate")
+def tax_estimate(body: dict | None = None) -> dict:
+    """Калькулятор: сколько останется с прибыли gain_rub после НДФЛ.
+
+    annual_base — уже заработанное в этом году (для прогрессии), по умолчанию
+    берётся реализованная прибыль текущего года из журналов.
+    """
+    body = body or {}
+    try:
+        gain = float(body.get("gain_rub") or 0.0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "gain_rub должен быть числом (руб)")
+    annual_base = body.get("annual_base")
+    if annual_base is None:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            trades = agent_trades_list(conn, limit=100000)
+        finally:
+            conn.close()
+        cur_year = datetime.now(_MSK).strftime("%Y")
+        annual_base = sum(
+            float(t.get("pnl") or 0.0) for t in trades
+            if str(t.get("action")).upper() == "SELL"
+            and str(t.get("ts") or "").startswith(cur_year))
+    base = float(annual_base or 0.0)
+    tax = ndfl_on_gain(gain, base)
+    return {"gain_rub": round(gain, 2), "annual_base": round(base, 2),
+            "rate": ndfl_rate(base + max(gain, 0.0)),
+            "tax": tax, "net_after_tax": net_after_tax(gain, base)}
+
+
+# ============================== Git-синк ==============================
+# Сценарий владельца: журналы автоторговли едут через GitHub — он пушит их
+# с одного ПК, агент/приложение на другом ПК делает пул, анализирует и
+# отправляет разбор назад. Журналы: data/agent_log.json, agent_state.json,
+# agent_activity.jsonl, gpt_events.jsonl, gpt_keywords.json.
+
+REPO_DIR = Path(__file__).resolve().parents[1]
+# Файлы-журналы для синка (gpt_chrome_profile — куки Merlin — НИКОГДА).
+SYNC_FILES = ["data/agent_log.json", "data/agent_state.json",
+              "data/agent_activity.jsonl", "data/gpt_events.jsonl",
+              "data/gpt_keywords.json"]
+
+
+def _git_exe() -> str:
+    """git.exe: env GIT_EXE → PATH → типовые пути установки Git for Windows."""
+    cand = os.environ.get("GIT_EXE") or shutil.which("git")
+    if cand:
+        return cand
+    for p in (r"C:\Users\pmyakishev\AppData\Local\Programs\Git\cmd\git.exe",
+              r"C:\Program Files\Git\cmd\git.exe",
+              "/usr/bin/git", "/bin/git"):
+        if os.path.exists(p):
+            return p
+    raise RuntimeError("git не найден: установите Git for Windows или "
+                       "пропишите путь в переменной GIT_EXE (.env)")
+
+
+def _git(args: list[str], timeout: float = 120.0) -> tuple[int, str]:
+    """Запуск git в папке репозитория; возвращает (код, вывод+ошибки)."""
+    try:
+        r = subprocess.run([_git_exe(), "-C", str(REPO_DIR), *args],
+                           capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace")
+        return r.returncode, ((r.stdout or "") + (r.stderr or "")).strip()
+    except FileNotFoundError:
+        return -1, "git не найден"
+    except subprocess.TimeoutExpired:
+        return -1, f"git timeout: {args}"
+
+
+def _git_or_400(args: list[str]) -> str:
+    code, out = _git(args)
+    if code != 0:
+        raise HTTPException(400, f"git {' '.join(args)}: {out}")
+    return out
+
+
+def _git_journals_add() -> None:
+    """Стейджит только журналы-файлы, которые реально есть на диске."""
+    existing = [f for f in SYNC_FILES if (REPO_DIR / f).exists()]
+    if existing:
+        _git(["add", "--", *existing])
+
+
+@app.get("/api/git/status")
+def git_status() -> dict:
+    """Статус синка: ветка, отставание/опережение от GitHub, грязные файлы."""
+    out: dict = {"repo_dir": str(REPO_DIR), "ok": False}
+    try:
+        branch = _git_or_400(["rev-parse", "--abbrev-ref", "HEAD"]).strip()
+        code_ab, ab = _git(["rev-list", "--left-right", "--count",
+                            "HEAD...@{upstream}"])
+        ahead = behind = None
+        if code_ab == 0:
+            parts = ab.split()
+            if len(parts) == 2:
+                ahead, behind = int(parts[0]), int(parts[1])
+        _, last_commit = _git(["log", "-1", "--format=%h %ad %s",
+                               "--date=format:%d.%m %H:%M"])
+        _, dirty = _git(["status", "--porcelain"])
+        out.update(ok=True, branch=branch, ahead=ahead, behind=behind,
+                   last_commit=last_commit,
+                   dirty=[d[3:] for d in dirty.splitlines() if d.strip()],
+                   git=_git_exe())
+    except HTTPException as exc:
+        out["error"] = str(exc.detail)
+    except Exception as exc:  # noqa: BLE001 — статус не должен ронять UI
+        out["error"] = str(exc)
+    return out
+
+
+@app.post("/api/git/pull")
+def git_pull() -> dict:
+    """Пул с GitHub: забрать журналы/разборы. При конфликте берём удалённую
+    версию (theirs) — на гите всегда самый свежий разбор владельца."""
+    log_txt = _git_or_400(["pull", "--no-rebase", "-X", "theirs"])
+    return {"ok": True, "log": log_txt}
+
+
+@app.post("/api/git/push")
+def git_push() -> dict:
+    """Пуш на GitHub: коммит журналов + push. Если гит просит сначала
+    затянуть чужие коммиты — делает pull (своё держим: ours) и повторяет."""
+    _git_journals_add()
+    _, staged = _git(["diff", "--cached", "--name-only"])
+    if not staged.strip():
+        _, log_txt = _git(["push"])
+        return {"ok": True, "log": "Журналы без изменений. Push: "
+                                   + (log_txt or "нечего отправлять")}
+    msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
+    commit_out = _git_or_400(["commit", "-m", msg])
+    code, push_out = _git(["push"])
+    if code != 0:
+        # Удалённый убежал вперёд — затягиваем (своё держим), повторяем пуш
+        pull_out = _git_or_400(["pull", "--no-rebase", "-X", "ours"])
+        push_out = _git_or_400(["push"]) + "\n" + pull_out
+    return {"ok": True, "log": f"{commit_out}\n{push_out}"}
 
 
 @app.post("/api/shutdown")

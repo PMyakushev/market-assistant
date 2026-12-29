@@ -299,9 +299,54 @@ def depth_analysis(candles: list[dict]) -> dict[str, Any]:
         "what_if": wi,
         "forecast": fc,
         "conclusions": conclusions(stats),
+        "history_verdict": history_verdict(stats),
         "note": ("Сезонность — среднее за годы наблюдений, НЕ прогноз. "
                  "Решение — за человеком и риск-фильтром."),
     }
+
+
+def history_verdict(stats: dict[str, Any]) -> str:
+    """«ИТОГО простыми словами» — связный рассказ про 3 года одним абзацем
+    (запрос владельца 29.12: «акции падали, но теперь поднимаются; были
+    атаки — упала, но успела защититься — была просадка и потом рост»).
+    Показывается в шапке блока «История за 3 года» и уезжает в вопрос GPT."""
+    if stats.get("error"):
+        return ""
+    yrs = stats.get("years") or []
+    outs = stats.get("outliers") or []
+    parts: list[str] = []
+    if yrs:
+        if len(yrs) >= 2:
+            up_after_down = (yrs[-1]["return_%"] or 0) > 0 and \
+                any((y["return_%"] or 0) < 0 for y in yrs[:-1])
+            path = " → ".join(
+                f"{y['year']} {y['return_%']:+.0f}%" for y in yrs)
+            parts.append(f"Путь за годы: {path} "
+                         f"({'сначала падали, теперь восстанавливаются — форма «горки»: падение уже отыграно частично' if up_after_down else 'характер бумаги виден по ходу лет'}).")
+        else:
+            parts.append(f"За {yrs[0]['year']} год движение "
+                         f"{yrs[0]['return_%']:+.0f}%.")
+    if outs:
+        worst = min(outs, key=lambda o: o["move_%"])
+        best = max(outs, key=lambda o: o["move_%"])
+        parts.append(
+            f"Резкие дни (выбросы) — обычно это новости, а не математика: "
+            f"худший {worst['date']} ({worst['move_%']:+.1f}%)"
+            + (f", лучший {best['date']} ({best['move_%']:+.1f}%)" if best is not worst else "")
+            + ". Сверь эти даты с новостной лентой — увидишь, на что бумага реагирует.")
+    r = stats["range_3y"]
+    pos = r["position_%"]
+    where = ("в нижней трети своих цен — рынок оценивает её пессимистично"
+             if pos <= 30 else
+             "в верхней трети — до прошлых максимумов уже близко"
+             if pos >= 70 else "в середине своего коридора")
+    parts.append(f"Сейчас цена {where} ({pos:.0f}% коридора "
+                 f"{r['low']}…{r['high']}), тренд — {stats.get('kalman_trend')}.")
+    cur = stats.get("current_month_stat")
+    if cur and cur.get("avg_%") is not None:
+        parts.append(f"Текущий месяц исторически в среднем {cur['avg_%']:+.2f}% "
+                     f"({cur['win_rate_%']}% лет был с плюсом).")
+    return " ".join(parts)
 
 
 def conclusions(stats: dict[str, Any]) -> list[str]:
@@ -359,10 +404,15 @@ def conclusions(stats: dict[str, Any]) -> list[str]:
     outs = stats.get("outliers") or []
     if outs:
         worst = min(outs, key=lambda o: o["move_%"])
-        out.append(f"За период было {len(outs)} резких дневных движений (|z|>3), "
-                   f"худший день {worst['date']} ({worst['move_%']:+.1f}%). "
-                   f"Такие дни случаются внезапно — нельзя держать позицию "
-                   f"без стопа в надежде «отскочит».")
+        out.append(f"Крупные дневные выбросы (|z|>3) — простыми словами: "
+                   f"это дни, когда бумага сдвинулась настолько резко, что "
+                   f"такое случается реже чем в 1 случае из ~700 торговых "
+                   f"дней. Почти всегда причина внешняя и видна в новостях: "
+                   f"отчёт, санкции, решение ЦБ, паника рынка. За период было "
+                   f"{len(outs)} таких дней, худший — {worst['date']} "
+                   f"({worst['move_%']:+.1f}%). Нельзя держать позицию без "
+                   f"стопа в надежде «отскочит»: выброс вниз может съесть "
+                   f"месяцы прибыли за один день.")
     ret = stats.get("total_return_%")
     yrs_all = stats.get("years") or []
     if len(yrs_all) >= 2:
