@@ -879,11 +879,17 @@ AGENT_SYSTEM_PROMPT = (
 
 def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                 all_news: list, cash: float = 0.0,
-                position: dict | None = None) -> dict:
+                position: dict | None = None,
+                mode: str | None = None) -> dict:
     """Совет по одной бумаге: LLM, при недоступности — техника (fallback).
 
     kind: 'buy' (кандидат на покупку) или 'have' (позиция: держать/продать).
+    mode: торговый режим (day/week/month) — меняет горизонт, ширину
+    стоп/тейков и линию задания в промпте (волна 25).
     """
+    mode = mode or agent.current_mode()
+    mp = agent.MODES.get(mode, agent.MODES["day"])
+    conf_min = int(mp["conf_min"])
     raw, source = _fetch_candles(ticker, days=90)
     card = instrument_score(raw, market_trend=regime_trend)
     ens = ensemble(raw)
@@ -958,6 +964,11 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         f"Микро-тренд внутридня (5-мин свечи): {micro_txt}.",
         f"ATR(14): {atr14.get('atr', '—')}; "
         f"технический стоп для лонга (1.5 ATR): {atr14.get('stop_long_1_5x', '—')}.",
+        # РЕЖИМ ТОРГОВЛИ (волна 25): горизонт и ширина целей — от режима
+        f"Режим торговли: {mp['title']} — {mp['desc']} Горизонт удержания "
+        f"позиции не больше {mp['max_holding_hours']} ч, порог уверенности "
+        f"для сделки {mp['conf_min']}. Ориентир стоп/тейк для этого режима: "
+        f"{mp['stop_atr']}×ATR / {mp['take_atr']}×ATR.",
     ]
     if hw:
         lines.append(f"Горячие слова в свежих новостях: {hot_words_text(hw)}. "
@@ -969,6 +980,15 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     if position:
         lines.append(f"В портфеле: {position.get('lots')} лот(ов), "
                      f"PnL {round(float(position.get('unrealized_pnl_rub') or 0), 2)} руб.")
+        pos_age = _position_age_hours(ticker)
+        if pos_age is not None:
+            age_h = round(pos_age)
+            left = mp["max_holding_hours"] - pos_age
+            lines.append(
+                f"Позиция открыта {age_h} ч назад; лимит удержания режима — "
+                f"{mp['max_holding_hours']} ч "
+                + (f"(до принудительной продажи осталось {round(left)} ч)."
+                   if left > 0 else "(ЛИМИТ УДЕРЖАНИЯ ИСЧЕРПАН — режим продаст её принудительно)."))
         lines.append("Вопрос: держать или продавать сейчас?")
     else:
         lines.append("Вопрос: стоит ли покупать на свободные деньги?")
@@ -1038,7 +1058,7 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                          and (base.get("micro_chg") is None
                               or base["micro_chg"] > -1.5))
             base["action"] = "BUY" if (buy or swing_buy) else "HOLD"
-            base["confidence"] = 60 if (buy or swing_buy) else 50
+            base["confidence"] = conf_min if (buy or swing_buy) else 50
             if buy or swing_buy:
                 base["reason"] += (f" техскор {card.get('score')}, стратегии "
                                    f"{ens.get('vote')}, свинг {sw.get('vote') or '—'}, "
@@ -1060,7 +1080,7 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
             if consult and not consult.get("error") and consult.get("verdict"):
                 verdict = consult["verdict"]
                 gconf = consult.get("confidence") or 0
-                if kind == "buy" and verdict == "BUY" and gconf >= 60:
+                if kind == "buy" and verdict == "BUY" and gconf >= conf_min:
                     base["action"] = "BUY"
                     base["confidence"] = gconf
                     base["advice_source"] = "gpt"
@@ -1098,15 +1118,16 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
             atr_val = 0.0
         if atr_val > 0:
             if not base.get("stop_loss_price"):
-                base["stop_loss_price"] = round(price - 1.5 * atr_val, 4)
+                base["stop_loss_price"] = round(price - mp["stop_atr"] * atr_val, 4)
             if not base.get("take_profit_price"):
-                base["take_profit_price"] = round(price + 2.0 * atr_val, 4)
+                base["take_profit_price"] = round(price + mp["take_atr"] * atr_val, 4)
     return base
 
 
 def _agent_cycle() -> dict:
     """Один прогон автопилота: портфель + подборка + совет по каждой бумаге."""
-    entry: dict = {"cash": None, "market_trend": None, "advice": []}
+    entry: dict = {"cash": None, "market_trend": None, "advice": [],
+                   "mode": agent.current_mode()}   # режим (волна 25)
     try:
         pf = _client().get_portfolio()
         entry["cash"] = round(pf.get("available_cash_rub", 0.0), 2)
@@ -1154,7 +1175,8 @@ def _agent_cycle() -> dict:
         for p in candidates:   # топ-3 кандидата на покупку
             try:
                 entry["advice"].append(
-                    _advice_for(p["ticker"], "buy", regime_trend, all_news, cash=cash))
+                    _advice_for(p["ticker"], "buy", regime_trend, all_news,
+                                cash=cash, mode=entry["mode"]))
             except Exception as exc:  # noqa: BLE001
                 entry["advice"].append({"ticker": p["ticker"], "kind": "buy",
                                         "error": str(exc)})
@@ -1166,7 +1188,7 @@ def _agent_cycle() -> dict:
         try:
             entry["advice"].append(
                 _advice_for(pos["ticker"], "have", regime_trend, all_news,
-                            cash=cash, position=pos))
+                            cash=cash, position=pos, mode=entry["mode"]))
         except Exception as exc:  # noqa: BLE001
             entry["advice"].append({"ticker": pos.get("ticker"), "kind": "have",
                                     "error": str(exc)})
@@ -1315,6 +1337,9 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         "volume": adv.get("volume"),
         "ma10": adv.get("ma10"),
         "regime": regime or "не определён",
+        # РЕЖИМ ТОРГОВЛИ (волна 25): GPT должен знать горизонт сделки
+        "mode": agent.mode_params()["title"],
+        "mode_desc": agent.mode_params()["desc"],
         "news_tone": ("нейтральный" if tone_n == 0 else
                       ("позитивный" if tone_n > 0 else "негативный")),
         "position": (f"{pos.get('lots')} лот(ов), плавающий PnL {pos.get('pnl')} ₽"
@@ -1445,17 +1470,24 @@ def _market_session_now() -> tuple[bool, str]:
     return False, ("рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК")
 
 
-def _late_session_block() -> str | None:
-    """Урок HYDR (жалоба владельца 29.12): «купили в пятницу вечером, не смогли
-    продать, когда было +8, к понедельнику докатилось до −24». В конце недели
-    и конце сессии новые покупки не имеет смысла открывать: тейк может не
-    успеть исполниться до закрытия, а через выходные бумага приедет с гэпом.
+def _late_session_block_for_mode(mode: str, wd: int, hm: int) -> str | None:
+    """Правила «когда не покупать» для конкретного режима (волна 25).
+
+    day  — урок HYDR целиком: поздняя пятница и вечер сессии закрыты;
+    week — пятница закрыта ВЕСЬ день (купленное в пятницу приедет через
+           выходные с гэпом, а горизонт позиции и так 5 дней);
+    month — время недели не важно: тейку не надо успевать «сегодня»,
+           горизонт месяц, гэп понедельника — шум.
     Возвращает текст причины для скипа BUY или None — покупать можно.
     SELL не блокирует: продавать в позднюю сессию как раз НУЖНО.
     """
-    msk = datetime.now(timezone.utc) + timedelta(hours=3)
-    hm = msk.hour * 100 + msk.minute
-    if msk.weekday() == 4 and hm >= 1700:
+    mp = agent.MODES.get(mode, agent.MODES["day"])
+    if mp.get("no_friday_buy") and wd == 4:
+        return ("режим «недельный свинг»: пятница — день фиксации прибыли, "
+                "покупок нет (купленное в пятницу едет через выходные)")
+    if not mp.get("late_session_block"):
+        return None
+    if wd == 4 and hm >= 1700:
         return ("поздняя пятница: до выходных тейк не успеет исполниться — "
                 "новые покупки не открываем (урок РусГидро: купили в пятницу "
                 "вечером, продать рост не успели, к понедельнику −24%)")
@@ -1463,6 +1495,40 @@ def _late_session_block() -> str | None:
         return ("меньше часа до закрытия сессии: тейк может не исполниться "
                 "сегодня — новые покупки не открываем (урок РусГидро)")
     return None
+
+
+def _late_session_block() -> str | None:
+    """Урок HYDR (жалоба владельца 29.12): «купили в пятницу вечером, не смогли
+    продать, когда было +8, к понедельнику докатилось до −24». В конце недели
+    и конце сессии новые покупки не имеет смысла открывать — правила зависят
+    от торгового режима (волна 25, см. _late_session_block_for_mode).
+    """
+    msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    return _late_session_block_for_mode(
+        agent.current_mode(), msk.weekday(), msk.hour * 100 + msk.minute)
+
+
+def _position_age_hours(ticker: str) -> float | None:
+    """Сколько часов назад открыта позиция — по последней BUY-сделке в deals.
+
+    Для режимного лимита удержания (day ≤ 24 ч, week ≤ 5 дней, month ≤ 31).
+    Наивное время в deals считаем московским (так его пишет исполнитель).
+    """
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        row = conn.execute(
+            "SELECT datetime FROM deals WHERE ticker=? AND action='BUY' "
+            "ORDER BY id DESC LIMIT 1", (str(ticker),)).fetchone()
+        conn.close()
+        if not row or not row[0]:
+            return None
+        dt = str(row[0]).strip().replace("Z", "+00:00")
+        ts = datetime.fromisoformat(dt)
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone(timedelta(hours=3)))
+        return max(0.0, (datetime.now(timezone.utc) - ts).total_seconds() / 3600.0)
+    except Exception:  # noqa: BLE001 — возраст позиции не роняет торговлю
+        return None
 
 
 def _safe_lot(ticker: str) -> int:
@@ -1489,7 +1555,9 @@ def _gpt_gate(ticker: str, act: str, adv: dict, entry: dict,
     Уверенность в adv может быть пересчитана (голоса 1:1:1).
     """
     conf = int(adv.get("confidence") or 0)
-    actionable = ((act == "BUY" and adv.get("kind") == "buy" and conf >= 60)
+    # порог BUY берётся из активного режима (волна 25): day=60, week=65, month=70
+    conf_min = int(agent.mode_params()["conf_min"])
+    actionable = ((act == "BUY" and adv.get("kind") == "buy" and conf >= conf_min)
                   or (act == "SELL" and adv.get("kind") == "have"
                       and conf >= 50))
     if not actionable or adv.get("advice_source") == "gpt":
@@ -1554,6 +1622,11 @@ def _agent_auto_execute(entry: dict) -> list:
     executions: list = []
     learning: list[tuple[str, str, dict]] = []
     open_positions = len([p for p in entry.get("positions", []) if p.get("ticker")])
+    # ТОРГОВЫЙ РЕЖИМ (волна 25): пороги уверенности и правила времени — свои
+    # у каждого режима (day/week/month), переключается в UI автоторговля
+    mode = agent.current_mode()
+    mp = agent.mode_params()
+    conf_min = int(mp["conf_min"])
 
     # --- ЧАСЫ БИРЖИ: вне сессии не торгуем ---
     session_open, session_txt = _market_session_now()
@@ -1611,9 +1684,51 @@ def _agent_auto_execute(entry: dict) -> list:
             _maybe_block_from_error(ticker, err)
             executions.append({"ticker": ticker, "action": "SELL", "error": err})
 
+    # --- ПРОХОД 1б: ЛИМИТ УДЕРЖАНИЯ ПО РЕЖИМУ (волна 25) — позиция, живущая
+    # дольше, чем положено режиму, продаётся принудительно, что бы ни говорила
+    # модель: day — сделка дня не превращается в «купил и забыл» (урок HYDR:
+    # просидели +8 до −24), week — 5 торговых дней, month — месяц.
+    hold_limit = float(mp.get("max_holding_hours") or 0)
+    if hold_limit > 0 and session_open:
+        done_tickers = {str(e.get("ticker") or "") for e in executions}
+        for adv in entry.get("advice", []):
+            if len(executions) >= 3:
+                break
+            act1 = str(adv.get("action", "")).upper()
+            hold_t = str(adv.get("ticker") or "")
+            if (not hold_t or adv.get("kind") != "have"
+                    or act1 in ("SELL", "") or hold_t in done_tickers):
+                continue
+            age = _position_age_hours(hold_t)
+            if age is None or age < hold_limit:
+                continue
+            try:
+                res = _execute_advice(hold_t, "SELL", advice=adv)
+                if isinstance(res, dict):
+                    res["forced_exit"] = (f"лимит удержания режима «{mp['title']}»: "
+                                          f"позиция открыта {round(age)} ч назад "
+                                          f"(лимит {int(hold_limit)} ч)")
+                executions.append(res)
+                sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
+                if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
+                    _mark_sold(hold_t)
+                    for o in sold_orders:
+                        if o.get("type") == "market_sell" and o.get("price"):
+                            remaining_cash += (float(o["price"])
+                                               * float(o.get("lots") or 0)
+                                               * (1.0 - FEE_PCT))
+            except (TinkoffError, HTTPException) as exc:
+                err = str(getattr(exc, "detail", exc))
+                _maybe_block_from_error(hold_t, err)
+                executions.append({"ticker": hold_t, "action": "SELL",
+                                   "error": err,
+                                   "forced_exit": f"возраст {round(age)} ч > лимита"})
+
     # --- ПРОХОД 2: BUY — распределяем ВЕСЬ remaining_cash по profit_score ---
     approved: list[dict] = []
-    late_txt = _late_session_block()   # урок HYDR: поздняя пятница/сессия
+    msk_now = datetime.now(timezone.utc) + timedelta(hours=3)
+    late_txt = _late_session_block_for_mode(mode, msk_now.weekday(),
+                                            msk_now.hour * 100 + msk_now.minute)
     for adv in entry.get("advice", []):
         if len(executions) >= 6:
             break
@@ -1624,15 +1739,16 @@ def _agent_auto_execute(entry: dict) -> list:
         if late_txt:
             executions.append({
                 "ticker": ticker, "action": "BUY",
-                "skipped": f"{late_txt} — сигнал перенесём в понедельник",
+                "skipped": f"{late_txt} — сигнал перенесём на следующий рабочий день",
                 "confidence": int(adv.get("confidence") or 0)})
             continue
         conf = int(adv.get("confidence") or 0)
-        if conf < 60:
+        if conf < conf_min:
             # причина скипа — В ЖУРНАЛ: «не покупает» должно быть объяснимо
             executions.append({
                 "ticker": ticker, "action": "BUY",
-                "skipped": f"уверенность {conf} < 60 — сигнал слабый",
+                "skipped": (f"уверенность {conf} < {conf_min} "
+                            f"(режим «{mp['title']}») — сигнал слабый"),
                 "confidence": conf})
             continue
         if open_positions >= 5:
@@ -1943,6 +2059,24 @@ def agent_auto(body: AgentAutoIn) -> dict:
     """
     agent.set_auto(bool(body.enabled))
     return agent.status()
+
+
+class AgentModeIn(BaseModel):
+    mode: str   # day | week | month
+
+
+@app.post("/api/agent/mode")
+def agent_mode(body: AgentModeIn) -> dict:
+    """Переключить торговый режим автопилота (волна 25).
+
+    day — микроколебания дня (как раньше), week — недельный свинг,
+    month — месячный строй. Меняет частоту прогонов, порог уверенности,
+    лимит удержания позиции и ширину стоп/тейков. Переживает рестарт.
+    """
+    try:
+        return agent.set_mode(str(body.mode).lower().strip())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 class AgentExecuteIn(BaseModel):

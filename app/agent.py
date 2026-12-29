@@ -32,6 +32,72 @@ _running = False
 _last_run: str | None = None
 _last_error: str | None = None
 _was_alive = False                                  # для журнала: логируем только переходы
+_mode = "day"                                       # торговый режим (волна 25)
+
+# --- ТРИ ТОРГОВЫХ РЕЖИМА (волна 25, просьба владельца 29.12: «1 — быстрый
+# на микро-колебаниях дня, 2 — недельный, 3 — месячный строй»; переключаю
+# сам в зависимости от задачи). Весь функционал один, меняются ПОРЯДКИ:
+# как часто сканируем счёт, порог уверенности, сколько держим позицию и
+# какие покупки блокируем по времени недели. ---
+MODES: dict[str, dict] = {
+    "day": {
+        "title": "⚡ Микроколебания дня",
+        "desc": "много сделок в день на микро-движениях (как работал агент "
+                "с самого начала — весь функционал без изменений)",
+        "interval": {"session": 5, "around": 15, "off": 60},   # мин между прогонами
+        "conf_min": 60,          # порог уверенности для BUY
+        "max_holding_hours": 24, # дневная сделка не должна жить сутками
+        "no_friday_buy": False,  # пятница ок до поздней сессии
+        "late_session_block": True,   # вечерние покупки закрыты (урок HYDR)
+        "stop_atr": 1.5, "take_atr": 2.0,   # тесные стоп/тейк для колебаний
+    },
+    "week": {
+        "title": "📆 Недельный свинг",
+        "desc": "купили в понедельник — ждём роста к среде-четвергу-пятнице; "
+                "пятничных покупок нет, чтобы не держать через выходные",
+        "interval": {"session": 30, "around": 60, "off": 120},
+        "conf_min": 65,          # неделя — больше терпения, строже порог
+        "max_holding_hours": 24 * 5,   # неделя: до 5 торговых дней
+        "no_friday_buy": True,   # пятница — день продаж, не покупок
+        "late_session_block": True,
+        "stop_atr": 2.5, "take_atr": 4.0,   # широкие цели под размах недели
+    },
+    "month": {
+        "title": "🏗 Месячный строй",
+        "desc": "долгая позиция на месяц: смотрим на тренд и фундамент, "
+                "шумом дня не реагируем, сканируем счёт редко",
+        "interval": {"session": 120, "around": 240, "off": 360},
+        "conf_min": 70,          # месячная позиция — решение самое серьёзное
+        "max_holding_hours": 24 * 31,  # месяц
+        "no_friday_buy": False,  # день недели не важен, важен месяц
+        "late_session_block": False,   # тейку не надо успеть «сегодня»
+        "stop_atr": 3.5, "take_atr": 6.0,   # трендовые цели, не колебания
+    },
+}
+
+
+def current_mode() -> str:
+    return _mode
+
+
+def mode_params() -> dict:
+    """Параметры активного режима (для main.py: пороги, интервалы, лимиты)."""
+    return MODES.get(_mode, MODES["day"])
+
+
+def set_mode(mode: str) -> dict:
+    """Переключить торговый режим (переживает рестарт, пишем в журнал)."""
+    global _mode
+    if mode not in MODES:
+        raise ValueError(f"неизвестный режим: {mode}")
+    _mode = mode
+    _save_state()
+    m = MODES[mode]
+    _log_act("switch", f"🎚 режим торговли: {m['title']} — {m['desc']}; "
+                       f"порог уверенности {m['conf_min']}, прогон раз в "
+                       f"{m['interval']['session']} мин на сессии")
+    _enable.set()   # разбудить цикл — новый интервал и параметры сразу
+    return status()
 
 _stop = threading.Event()
 _wake = threading.Event()
@@ -118,14 +184,15 @@ def _save_state() -> None:
         _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
         _STATE_PATH.write_text(json.dumps({
             "enabled": _enabled, "interval_min": _interval_min, "auto": _auto,
+            "mode": _mode,
         }, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass  # журнал/состояние не должны ронять агент
 
 
 def _restore_state() -> None:
-    """При старте поднять сохранённые тумблеры (если файл есть)."""
-    global _enabled, _interval_min, _auto
+    """При старте поднять сохранённые тумблеры и режим (если файл есть)."""
+    global _enabled, _interval_min, _auto, _mode
     try:
         if not _STATE_PATH.exists():
             return
@@ -133,6 +200,8 @@ def _restore_state() -> None:
         _enabled = bool(st.get("enabled"))
         _interval_min = max(0, int(st.get("interval_min") or 0))
         _auto = bool(st.get("auto"))
+        m = str(st.get("mode") or "day")
+        _mode = m if m in MODES else "day"
     except (json.JSONDecodeError, OSError, ValueError):
         pass  # битое состояние — стартуем выключенными, это безопасно
 
@@ -206,30 +275,35 @@ def _run_once(trigger: str) -> dict | None:
 
 
 def _adaptive_interval() -> int:
-    """Интервал (мин), который агент выбирает сам — по часам МСК.
+    """Интервал (мин), который агент выбирает сам — по часам МСК и режиму.
 
-    Открытый рынок (будни 10:00–18:40 МСК)  — 5 мин: свечи и новости живые.
-    Вокруг открытия/закрытия (09:00–10:00 и 18:40–19:30) — 15 мин.
-    Вечер/ночь/выходные — 60 мин: рынок закрыт, экономим прогон.
+    База (режим day): открытый рынок (будни 10:00–18:40 МСК) — 5 мин,
+    вокруг открытия/закрытия — 15 мин, вечер/ночь/выходные — 60 мин.
+    Режимы week/month сканируют счёт реже (см. MODES[..]['interval']):
+    недельному свингу и месячному строю шум 5-минутных прогонов не нужен.
     """
     msk = datetime.now(timezone.utc) + timedelta(hours=3)
     wd, hm = msk.weekday(), msk.hour * 100 + msk.minute
+    iv = mode_params()["interval"]
     if wd >= 5:                       # сб/вс
-        return 60
+        return iv["off"]
     if 1000 <= hm < 1840:             # торговая сессия
-        return 5
+        return iv["session"]
     if 900 <= hm < 1930:              # утро перед открытием / вечер после
-        return 15
-    return 60
+        return iv["around"]
+    return iv["off"]
 
 
 def _effective_interval() -> int:
-    """Сколько минут реально ждать до следующего прогона."""
-    if _auto:
-        return 5
-    if _interval_min == 0:            # 0 = «сам определяет»
-        return _adaptive_interval()
-    return max(1, _interval_min)
+    """Сколько минут реально ждать до следующего прогона.
+
+    Ручной интервал (interval_min>0) сильнее режима; по умолчанию —
+    адаптивный по режиму. В автоторговле раньше был жёсткий 5 мин —
+    теперь интервал диктует режим (day=5, week=30, month=120 на сессии).
+    """
+    if _interval_min > 0:
+        return max(1, _interval_min)
+    return _adaptive_interval()
 
 
 def _loop() -> None:
@@ -306,6 +380,7 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
 
 
 def status() -> dict:
+    mp = MODES.get(_mode, MODES["day"])
     return {
         "enabled": _enabled,
         "interval_min": _interval_min,
@@ -315,6 +390,16 @@ def status() -> dict:
         "auto": _auto,
         "last_run": _last_run,
         "last_error": _last_error,
+        "mode": _mode,
+        "mode_title": mp["title"],
+        "mode_desc": mp["desc"],
+        "mode_conf_min": mp["conf_min"],
+        "mode_max_holding_hours": mp["max_holding_hours"],
+        "modes": {k: {"title": v["title"], "desc": v["desc"],
+                      "conf_min": v["conf_min"],
+                      "session_interval": v["interval"]["session"],
+                      "max_holding_hours": v["max_holding_hours"]}
+                  for k, v in MODES.items()},
     }
 
 

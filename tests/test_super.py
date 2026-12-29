@@ -1571,6 +1571,10 @@ def test_auto_execute_spawns_background_learning(monkeypatch):
     вопросом GPT, но самообучение не отключается — консультация уходит
     ФОНОМ после исполнения (в advisor_qa, с заданием «ЧТО ПРОВЕРИТЬ»)."""
     import app.main as m
+    # волна 25: блок поздней сессии зависит от РЕАЛЬНОГО времени — в тесте
+    # выключаем, иначе вечером (>18:00 МСК) тест сам себя скипает
+    monkeypatch.setattr(m, "_late_session_block_for_mode",
+                        lambda *a, **k: None)
     spawned = []
 
     class _FakeThread:
@@ -1625,6 +1629,8 @@ def test_auto_execute_asks_gpt_only_for_real_trades(monkeypatch):
     import app.main as m
     m._GPT_ERR_TS.clear()
     monkeypatch.setattr(m, "_market_session_now", lambda: (True, "тест"))
+    monkeypatch.setattr(m, "_late_session_block_for_mode",
+                        lambda *a, **k: None)   # волна 25: время в тест не пускаем
     monkeypatch.setattr(m, "_safe_lot", lambda t: 1)
     monkeypatch.setattr(m.config, "MAX_RISK_PER_TRADE_RUB", 10**9)
     asked = []
@@ -1679,6 +1685,8 @@ def test_wave23_full_cash_allocation_max_profit(monkeypatch):
 
     monkeypatch.setattr(m.threading, "Thread", _FakeThread)
     monkeypatch.setattr(m, "_market_session_now", lambda: (True, "тест"))
+    monkeypatch.setattr(m, "_late_session_block_for_mode",
+                        lambda *a, **k: None)   # волна 25: время в тест не пускаем
     monkeypatch.setattr(m, "_safe_lot", lambda t: 1)
     monkeypatch.setattr(m.config, "MAX_RISK_PER_TRADE_RUB", 10**9)
     calls = []

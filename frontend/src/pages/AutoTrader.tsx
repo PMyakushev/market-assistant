@@ -8,6 +8,11 @@ interface AgentStatus {
   enabled: boolean; interval_min: number; adaptive: boolean;
   effective_interval_min: number; running: boolean; auto: boolean;
   last_run: string | null; last_error: string | null;
+  // торговые режимы (волна 25)
+  mode: string; mode_title: string; mode_desc: string;
+  mode_conf_min: number; mode_max_holding_hours: number;
+  modes: Record<string, { title: string; desc: string; conf_min: number;
+    session_interval: number; max_holding_hours: number }>;
 }
 interface Advice { ticker?: string; kind?: string; action?: string; confidence?: number;
   stop_loss_price?: number | null; take_profit_price?: number | null;
@@ -15,7 +20,7 @@ interface Advice { ticker?: string; kind?: string; action?: string; confidence?:
 interface Exec { [k: string]: unknown; }
 interface HistoryEntry {
   ts: string; trigger: string; cash?: number | null; market_trend?: string | null;
-  error?: string; advice?: Advice[]; executions?: Exec[];
+  mode?: string; error?: string; advice?: Advice[]; executions?: Exec[];
 }
 interface Trade { ts: string; ticker: string; action: string; lots: number;
   lot_size: number | null; price: number; commission: number | null;
@@ -105,6 +110,11 @@ export default function AutoTrader() {
     finally { setBusy(''); }
   };
 
+  // Переключение торгового режима (волна 25)
+  const switchMode = (m: string) =>
+    act('mode', () => api.post('/api/agent/mode', { mode: m }),
+      st?.modes[m] ? `Режим «${st.modes[m].title}» включён.` : 'Режим переключён.');
+
   return (
     <div>
       {/* ===== ЖИВОЙ ПУЛЬС: работает она или умерла — видно сразу ===== */}
@@ -121,6 +131,32 @@ export default function AutoTrader() {
           {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент только советует, сделки не идут. </>}
           {st?.enabled ? <>⏱ Таймер <b>вкл</b>.</> : <>⏸ Таймер выкл.</>}
         </p>
+        {/* ===== РЕЖИМЫ ТОРГОВЛИ (волна 25): один функционал, три порядка ===== */}
+        {st?.modes && (
+          <div style={{ margin: '10px 0 4px' }}>
+            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>
+              🎚 Торговый режим — <b>{st.mode_title}</b> · порог уверенности для покупки{' '}
+              <b>{st.mode_conf_min}</b> · держим позицию не больше{' '}
+              <b>{Math.round(st.mode_max_holding_hours / 24)} сут</b> · прогон на сессии
+              раз в <b>{st.modes[st.mode]?.session_interval ?? '—'} мин</b>:
+            </div>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {Object.entries(st.modes).map(([key, m]) => (
+                <button key={key}
+                        className={st.mode === key ? 'primary' : 'secondary'}
+                        disabled={busy !== '' || st.mode === key}
+                        style={{ flex: '1 1 200px', textAlign: 'left' }}
+                        title={m.desc}
+                        onClick={() => switchMode(key)}>
+                  {busy === 'mode' ? '…' : m.title}
+                  <span className="muted" style={{ display: 'block', fontSize: 11, whiteSpace: 'normal' }}>
+                    порог {m.conf_min} · до {Math.round(m.max_holding_hours / 24)} сут · прогон {m.session_interval} мин
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {/* ПОЧЕМУ НЕТ СДЕЛОК: разбор последнего прогона человеческим языком */}
         {(() => {
           const last = history[0];
@@ -245,6 +281,9 @@ export default function AutoTrader() {
               <span className="badge hold">{e.trigger === 'auto' ? '🤖 авто' : e.trigger === 'manual' ? '✋ вручную' : '⏱ таймер'}</span>
               {e.cash != null && <span className="muted">касса {e.cash} ₽</span>}
               {e.market_trend && <span className="muted">рынок: {e.market_trend}</span>}
+              {e.mode && st?.modes[e.mode] && (
+                <span className="badge hold">{st.modes[e.mode].title}</span>
+              )}
               {e.error && <span className="badge block">ошибка: {e.error}</span>}
             </div>
             {(e.advice || []).map((a, j) => (

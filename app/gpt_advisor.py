@@ -752,6 +752,9 @@ def build_question(ticker: str, action: str, local_ctx: dict) -> str:
         f"{'(перекуплен)' if _rsi_zone(g('rsi')) == 'over' else ''}"
         f"{'(перепродан)' if _rsi_zone(g('rsi')) == 'under' else ''}",
         f"• Тренд рынка (IMOEX-поводырь): {g('regime')}",
+        f"• Режим торговли (владелец переключает сам): {g('mode')} — "
+        f"{g('mode_desc')}. Горизонт сделки и ширина целей должны "
+        f"соответствовать этому режиму.",
     ]
     if local_ctx.get("season"):
         lines += [f"• Сезонность (3 года): {local_ctx['season']}"]
