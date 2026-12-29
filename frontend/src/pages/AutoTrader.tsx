@@ -20,6 +20,7 @@ interface HistoryEntry {
 interface Trade { ts: string; ticker: string; action: string; lots: number;
   lot_size: number | null; price: number; commission: number | null;
   pnl: number | null; source: string | null; reason: string | null; }
+interface ActEvent { ts: string; kind: string; text: string; }
 interface TradesResp {
   trades: Trade[];
   summary: { trades: number; buys: number; sells: number; commissions: number;
@@ -52,6 +53,7 @@ export default function AutoTrader() {
   const [st, setSt] = useState<AgentStatus | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [trades, setTrades] = useState<TradesResp | null>(null);
+  const [acts, setActs] = useState<ActEvent[]>([]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -76,6 +78,15 @@ export default function AutoTrader() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => { clearInterval(id); clearInterval(tick); };
   }, [reload]);
+  // ЛЕНТА ДЕЙСТВИЙ: чаще остальных (5 с) — видно каждый шаг агента в моменте
+  useEffect(() => {
+    const pull = () => api.get<{ items: ActEvent[] }>('/api/agent/activity?limit=40')
+      .then((r) => setActs(r.items || []))
+      .catch(() => { /* лента не критична — молча ждём следующего тика */ });
+    pull();
+    const id = setInterval(pull, 5000);
+    return () => clearInterval(id);
+  }, []);
 
   // минуты до следующего прогона (по последнему прогону и интервалу)
   const nextIn = (() => {
@@ -110,6 +121,40 @@ export default function AutoTrader() {
           {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент только советует, сделки не идут. </>}
           {st?.enabled ? <>⏱ Таймер <b>вкл</b>.</> : <>⏸ Таймер выкл.</>}
         </p>
+        {/* ПОЧЕМУ НЕТ СДЕЛОК: разбор последнего прогона человеческим языком */}
+        {(() => {
+          const last = history[0];
+          const lines: string[] = [];
+          if (!last) {
+            lines.push('Прогонов ещё не было — нажми «⟳ Прогон сейчас», и через пару минут здесь появится разбор.');
+          } else {
+            const adv = last.advice || [];
+            const up = (s?: string) => (s || '').toUpperCase();
+            const holds = adv.filter((a) => up(a.action) === 'HOLD').length;
+            const buys = adv.filter((a) => up(a.action) === 'BUY').length;
+            const sells = adv.filter((a) => up(a.action) === 'SELL').length;
+            const llmDown = adv.some((a) => (a.reason || '').includes('LLM недоступна'));
+            const execs = last.executions || [];
+            const skipped = execs.filter((x) => x.skipped).length;
+            const errors = execs.filter((x) => x.error).length;
+            const done = execs.filter((x) => x.orders).length;
+            if (adv.length === 0) lines.push('Прогон не посчитал ни одной бумаги (нет данных по счёту/пулу) — смотри журнал ниже.');
+            if (llmDown) lines.push('🧠 Локальная модель (Ollama) не запущена на этом ПК — решения принимает только техника (Ollama можно не запускать: есть платный GPT, но технику он не заменяет полностью).');
+            if (adv.length > 0 && holds === adv.length) lines.push(`⚖️ Все ${adv.length} бумаг — ДЕРЖАТЬ: модель не видит повода ни покупать, ни продавать. Отсутствие сделок — это её решение, а не поломка.`);
+            if (buys) lines.push(`📈 Сигналов «покупать»: ${buys} — по ним видно ниже, что их отсеяло (слабая уверенность, лимиты, GPT против).`);
+            if (sells) lines.push(`📉 Сигналов «продавать»: ${sells} — их судьба в журнале ниже.`);
+            if (skipped) lines.push(`🛡 Предохранители отсеяли ${skipped} попытк(и) — причины рядом с каждой в журнале прогона.`);
+            if (errors) lines.push(`⚠️ Заявок с ошибкой: ${errors} (рынок закрыт, бумага не торгуется API и т.п.) — текст ошибки в журнале.`);
+            if (done) lines.push(`✅ Исполненных заявок в последнем прогоне: ${done} — сделки в журнале сделок ниже.`);
+          }
+          return (
+            <div style={{ background: 'var(--bg, rgba(127,127,127,.08))', borderRadius: 8,
+                          padding: '8px 12px', margin: '8px 0', fontSize: 13 }}>
+              <b>{last ? `Что произошло в прогоне ${last.ts}:` : 'Статус:'}</b>
+              {lines.map((l, i) => <div key={i} style={{ marginTop: 2 }}>{l}</div>)}
+            </div>
+          );
+        })()}
         {st?.last_error && (
           <p className="badge block">ошибка последнего прогона: {st.last_error}</p>
         )}
@@ -139,6 +184,34 @@ export default function AutoTrader() {
         </div>
         {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
         {err && <p className="badge block" style={{ marginTop: 8 }}>{err}</p>}
+      </div>
+
+      {/* ===== ЖУРНАЛ ДЕЙСТВИЙ: что агент делает прямо сейчас, шаг за шагом ===== */}
+      <div className="panel">
+        <h2>📜 Журнал действий <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(обновляется сам, каждые 5 с)</span></h2>
+        {!acts.length && (
+          <p className="muted">Пока пусто. Включи таймер или автоторговлю (или нажми «⟳ Прогон сейчас») — и здесь построчно появится, что агент делает и чего ждёт.</p>
+        )}
+        {acts.map((e, i) => (
+          <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline',
+                                padding: '3px 0', fontSize: 13,
+                                borderTop: i ? '1px solid var(--border)' : 'none' }}>
+            <span className="muted" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{e.ts.slice(11)}</span>
+            <span style={{ flex: 1 }}>
+              {e.kind === 'run' && '🔍 '}
+              {e.kind === 'done' && '📊 '}
+              {e.kind === 'wait' && '⏳ '}
+              {e.kind === 'wake' && '👆 '}
+              {e.kind === 'exec' && '✅ '}
+              {e.kind === 'skip' && '🛡 '}
+              {e.kind === 'error' && '⛔ '}
+              {e.kind === 'switch' && '🔌 '}
+              {e.kind === 'start' && '▶ '}
+              {e.kind === 'stop' && '😴 '}
+              {e.text}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* ===== Итог счёта ===== */}

@@ -1057,6 +1057,22 @@ export default function Dashboard() {
               <div className="stat-label">Свободно · можно купить</div>
             </div>
             <div className="stat-tile"
+                 title={`ТЕКУЩАЯ выручка или убыток от купленных акций прямо сейчас: разница между текущей оценкой позиций и ценой покупки (плавающий PnL, ещё не зафиксирован продажей).${pnlBreakdown ? `\n\n${pnlBreakdown}` : ''}`}>
+              {(() => {
+                const curPnl = portfolio.positions
+                  .reduce((s, p) => s + (Number(p.unrealized_pnl_rub) || 0), 0);
+                return (
+                  <>
+                    <div className={`stat-value ${curPnl >= 0 ? 'buy' : 'sell'}`}>
+                      {curPnl >= 0 ? '+' : ''}
+                      {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(curPnl)} ₽
+                    </div>
+                    <div className="stat-label">Сейчас по купленным акциям {curPnl >= 0 ? '· выручка' : '· убыток'}</div>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="stat-tile"
                  title={`Ориентировочная выручка от роста: сколько ₽ добавит счёту, если каждая бумага дойдёт до центра своего прогноза на 3 дня (прогнозный конус, ±1σ). Оценка по инерции рынка, НЕ гарантия. Записывается в журнал прогнозов и сверяется с фактом.${growthBreakdown ? `\n\n${growthBreakdown}` : ''}`}>
               {growth ? (
                 <>

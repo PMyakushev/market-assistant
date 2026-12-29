@@ -37,6 +37,10 @@ interface DirectionSummary {
   summary: string; count: number; tone?: number;
   direction?: string; themes?: Record<string, number>;
 }
+interface GptNewsResp {
+  answer: string; count: number; tone: number; direction: string;
+  keywords_added: string[]; keywords_all: string[];
+}
 
 function toneClass(tone: number) {
   return tone > 0 ? 'tone-pos' : tone < 0 ? 'tone-neg' : 'tone-neutral';
@@ -88,6 +92,26 @@ export default function News() {
   // Влияние новостей на открытые позиции портфеля
   const [impact, setImpact] = useState<ImpactItem[] | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
+
+  // GPT-разбор новостей: форма запроса → полный промпт → ответ + самообучение поиска
+  const [gptQ, setGptQ] = useState('');
+  const [gptResp, setGptResp] = useState<GptNewsResp | null>(null);
+  const [gptLoading, setGptLoading] = useState(false);
+  const [gptKw, setGptKw] = useState<string[]>([]);
+  const loadGptKw = (d: string) => {
+    api.get<{ keywords: Record<string, string[]> }>('/api/news/gpt-keywords')
+      .then((r) => setGptKw(r.keywords?.[d] || []))
+      .catch(() => setGptKw([]));
+  };
+  useEffect(() => { loadGptKw(direction); }, [direction]);
+  const askGpt = () => {
+    setGptLoading(true); setGptResp(null); setError('');
+    api.post<GptNewsResp>('/api/news/gpt-analyze',
+                          { direction, question: gptQ.trim() })
+      .then((r) => { setGptResp(r); setGptKw(r.keywords_all || []); })
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setGptLoading(false));
+  };
 
   const loadImpact = () => {
     setImpactLoading(true);
@@ -264,6 +288,52 @@ export default function News() {
                   title="Плоский обзор: модель сделает короткую выжимку по выбранному направлению (макро, нефтегаз, банки…) — главные события и как они влияют на рынок. Занимает ~1 минуту.">
             {summaryLoading ? 'Модель думает (~1 мин)...' : 'Сухой обзор от LLM'}
           </button>
+        </div>
+
+        {/* ===== GPT-разбор новостей: форма запроса → ответ → самообучение поиска ===== */}
+        <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                      padding: '10px 12px', margin: '12px 0 4px' }}>
+          <b>🧠 GPT-разбор новостей</b>
+          <p className="muted" style={{ fontSize: 12, margin: '4px 0 8px' }}>
+            Соберём полный промпт (направление «{DIRECTION_LABELS[direction] ?? direction}»,
+            фон, механика влияния, свежие заголовки + твой вопрос) и отправим платному GPT.
+            Ответ запишется в обучающий журнал — локальная модель учится на разборах GPT.
+            Ключевые слова, которые GPT подсветит, автоматически добавятся в поиск новостей.
+          </p>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <input
+              style={{ flex: 1, minWidth: 260 }}
+              placeholder="свой вопрос, напр. «что ждёт рубль на неделе?» (можно пусто)"
+              value={gptQ}
+              onChange={(e) => setGptQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !gptLoading) askGpt(); }}
+            />
+            <button className="primary" onClick={askGpt} disabled={gptLoading}
+                    title="Полный промпт уйдёт платному GPT (через вкладку «🧠 GPT»); ответ появится здесь и в журнале обучения. До ~2 минут.">
+              {gptLoading ? '🧠 GPT анализирует (до 2 мин)…' : '🧠 Анализ через GPT'}
+            </button>
+          </div>
+          {!!gptKw.length && (
+            <div style={{ marginTop: 6, fontSize: 12 }}>
+              <span className="muted">Ключевые слова в поиске (добавил GPT): </span>
+              {gptKw.map((w, i) => <span key={i} className="badge" style={{ marginRight: 4, fontSize: 11 }}>🏷 {w}</span>)}
+            </div>
+          )}
+          {gptResp && (
+            <div style={{ marginTop: 8, whiteSpace: 'pre-wrap', fontSize: 13,
+                          background: 'var(--bg, rgba(127,127,127,.08))',
+                          borderRadius: 8, padding: '8px 12px' }}>
+              {gptResp.answer}
+              {!!gptResp.keywords_added?.length && (
+                <div style={{ marginTop: 8 }}>
+                  <b style={{ fontSize: 12 }}>🆕 Новые слова в поиске: </b>
+                  {gptResp.keywords_added.map((w, i) => (
+                    <span key={i} className="badge ok" style={{ marginRight: 4, fontSize: 11 }}>{w}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         {error && <div className="error">{error}</div>}
         {dirResp && (

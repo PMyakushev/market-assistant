@@ -130,3 +130,59 @@ Defs: _decision, test_ok_case, test_hold_always_ok, test_low_confidence, test_lo
 ## ./tests/test_super.py (1228 lines)
 Doc: Тесты супер-проекта: Калман/анализ, стратегии/ансамбль, бэктест, скоринг, клиент v2.
 Defs: _trend_candles, test_kalman_smooth_removes_noise, test_kalman_adaptive_detects_trend, test_analysis_summary_safe_on_short_data, test_bollinger_drawdown_momentum_volume, test_strategies_registry_complete, test_rsi_extremes_oversold_buys, test_ensemble_vote_shape, test_ensemble_up_trend_tends_buy, test_backtest_metrics_and_errors, test_backtest_strategies_all_run, test_instrument_score_cards, test_quotation_to_float, test_intervals_mapping, test_client_demo_mode_and_order_guard, test_real_account_order_guard, test_demo_figi_deterministic, test_math_sanity, test_rsi_flat_series_is_neutral, test_kalman_adaptive_on_tiny_series, test_backtest_pnl_net_of_fee, Signal_dummy, test_stop_order_type_stop_loss_not_take_profit, test_portfolio_currencies_dict_and_list, _rm_ok_decision, _rm_portfolio, test_risk_manager_quantity_lots_required, test_risk_manager_take_profit_side, test_risk_manager_sell_without_position_blocked, test_prompt_builder_braces_in_template, test_database_init_db_none_conn_raises, test_econ_filter_and_themes, test_econ_digest_rule_based, test_depth_analysis_synthetic, test_depth_forecast_and_what_if
+---
+
+## Дополнение 28.12 (волны 5–18) — новые модули поверх карты выше
+
+## ./app/gpt_advisor.py (742 lines)
+Doc: Платный GPT-советник (getmerlin.in через Selenium/Chrome, профиль data/gpt_chrome_profile).
+Многогранный вопрос (build_question), ловушка стрима ответа (ask), парсинг вердикта/стопа/тейка,
+журнал advisor_qa (save_qa + эхо-фильтр), ПОСТОЯННАЯ лента событий data/gpt_events.jsonl.
+Defs: ask, fetch_answer, build_question, parse_verdict, parse_levels, save_qa, recent_opinions,
+events, status, login, confirm_login, stop, available
+
+## ./app/styles.py (231 lines)
+Doc: 4 модели торговли (свинг/моментум/позиционная/долгосрочная) — сигнал + бэктест правил.
+Defs: style_report, STYLES
+
+## ./app/agent.py (255 lines)
+Doc: Автопилот: фоновый цикл, тумблеры в data/agent_state.json (переживают рестарт),
+авто-исполнение советов с предохранителями (EV-гейт, чёрный список, cooldown).
+Defs: см. блок выше + _STATE_PATH, schedule, set_auto
+
+## ./frontend/src/pages/GptAdvisor.tsx (~250 lines)
+Doc: Вкладка «🧠 GPT» (/gpt): статус, живая лента событий (poll 3s), журнал QA (limit=200&full=1),
+кнопки Подключить/Я вошёл/Закрыть окно/Проверка связи.
+
+## ./frontend/src/pages/AutoTrader.tsx (~230 lines)
+Doc: Вкладка «🤖 Автотрейдер» (/autotreader): пульс, отсчёт до прогона, тумблеры,
+журнал прогонов со скип-причинами, журнал сделок. API: /api/agent/history → {items},
+/api/agent/trades → {items, summary}.
+
+## ./tests/test_gpt_advisor.py (~300 lines)
+Doc: Тесты GPT-советника: build_question, парсинг, бленд 1:1:1, _market_situation_score,
+styles_report, стилевая панель (mock Selenium — браузер в тестах не открывается).
+
+Ключевые эндпоинты поверх ранее описанных: /api/advisor/{status,login,confirm,stop,ask,
+history,events,fetch-answer}, /api/styles, /api/swing, /api/swing/accuracy,
+/api/forecast/{record,history,verify,stats}, /api/model-portfolio{,/gpt-check},
+/api/instruments/all, /api/agent/{run,execute,schedule,history,trades}, /api/depth/{ticker}.
+
+
+## Дополнение 28.12 (волны 19–21)
+
+- `frontend/src/MarketClock.tsx` — часы биржи в шапке: время МСК (Intl, timeZone
+  Europe/Moscow), статус сессии (основная 10:00–18:40, вечерняя 19:05–23:50,
+  аукцион 09:50, перерыв), выпадающий календарь месяца с расписанием по дням.
+  Праздники не учтены (пометка в UI).
+- `app/agent.py` — журнал действий: `_log_act/_load_act/activity`,
+  `data/agent_activity.jsonl` (300 событий: прогон, резюме счёта, предохранители,
+  ожидание, тумблеры). Эндпоинт `GET /api/agent/activity`; панель «📜 Журнал
+  действий» в AutoTrader.tsx (опрос 5 с).
+- `app/news.py` — самообучение поиска: `load_gpt_keywords` (кэш путь+mtime),
+  `add_gpt_keywords` (data/gpt_keywords.json, без дублей), `extract_gpt_keywords`
+  (блок «КЛЮЧЕВЫЕ СЛОВА» из ответа GPT), `news_gpt_prompt` (форма промпта).
+  Слова GPT участвуют в `match_direction` наравне со словарями.
+- Эндпоинты: `POST /api/news/gpt-analyze` (промпт→GPT→advisor_qa→новые слова),
+  `GET /api/news/gpt-keywords`, `GET /api/agent/activity`.
+- `tests/test_news_gpt.py` — журнал агента и GPT-слова (пути в tmp_path).

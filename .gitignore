@@ -21,10 +21,12 @@ data/*.db
 
 data/universe_cache.json
 
-data/universe_cache.json
 
-data/universe_cache.json
 
 # профиль Chrome GPT-советника: содержит сессию Merlin (куки) — НИКОГДА не коммитим
 data/gpt_chrome_profile/
-data/gpt_events.jsonl 
+data/gpt_events.jsonl
+
+# лента действий агента и слова GPT — runtime-данные (локальные)
+data/agent_activity.jsonl
+data/gpt_keywords.json

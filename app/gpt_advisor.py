@@ -486,8 +486,38 @@ def stop() -> dict:
     return status()
 
 
-def ask(question: str, timeout: int = 240) -> str:
+def refresh_page() -> bool:
+    """Перезагрузить страницу чата в открытом окне («чат отхлебнул»).
+
+    Merlin иногда подвисает: поле ввода пропадает, стрим не растёт, ответы
+    не появляются. Перезагрузка страницы (F5) чинит — сессия живёт в профиле
+    Chrome, логин не слетает. False — окна нет."""
+    st = _get_state()
+    drv = st.get("driver")
+    if drv is None:
+        return False
+    try:
+        drv.get(MERLIN_URL)
+        time.sleep(3)
+        _log_event("ask", text="страница чата перезагружена (чат подвис)")
+        return True
+    except Exception as exc:  # noqa: BLE001 — не роняем вызывающий код
+        _log_event("error", text=f"перезагрузка чата не удалась: {exc}")
+        return False
+
+
+# ОДИН ВОПРОС В ОКНО ЗА РАЗ: Selenium-драйвер не потокобезопасен, а с волны
+# «фоновое самообучение» в окно могут тянуться и боевой консульт автопилота,
+# и обучалка по уже исполненной сделке. Боевой (wait_lock=True) ждёт очереди;
+# фоновый (wait_lock=False) вежливо уходит — повторится в следующем прогоне.
+_ask_lock = threading.Lock()
+
+
+def ask(question: str, timeout: int = 240, wait_lock: bool = True) -> str:
     """Задать вопрос платному GPT в открытом окне и дождаться ответа.
+
+    wait_lock=False (фоновое обучение): если окно занято боевым вопросом,
+    сразу бросает RuntimeError(«GPT занят...») вместо ожидания в очереди.
 
     Баги 28.12 (исправлены): 1) send_keys посылал промпт по строкам — GPT
     отвечал на первую строку; 2) «свежим» считалось эхо нашего же вопроса —
@@ -496,6 +526,19 @@ def ask(question: str, timeout: int = 240) -> str:
     целиком одним действием + кнопка «отправить»; из «свежих» реплик
     исключается всё, что является частью вопроса.
     """
+    if wait_lock:
+        with _ask_lock:
+            return _ask_impl(question, timeout=timeout)
+    if not _ask_lock.acquire(blocking=False):
+        raise RuntimeError("GPT занят другим вопросом — обучалка уйдёт в следующий прогон")
+    try:
+        return _ask_impl(question, timeout=timeout)
+    finally:
+        _ask_lock.release()
+
+
+def _ask_impl(question: str, timeout: int = 240) -> str:
+    """Тело ask() — вызывать ТОЛЬКО держа _ask_lock (окно Merlin одно)."""
     global _last_question
     st = _get_state()
     drv = st.get("driver")
@@ -507,7 +550,15 @@ def ask(question: str, timeout: int = 240) -> str:
 
     _log_event("ask", text=question[:160])
     try:
-        inp = _find_input(drv)
+        try:
+            inp = _find_input(drv)
+        except Exception:
+            # «Чат отхлебнул»: поле ввода пропало — перезагружаем страницу
+            # (сессия в профиле Chrome, логин не слетает) и пробуем снова
+            _log_event("error", text="поле ввода чата не найдено — перезагружаю страницу")
+            if not refresh_page():
+                raise RuntimeError("Браузер закрыт — нажми «Подключить GPT»")
+            inp = _find_input(drv)
         before = set(_read_bubbles(drv))
         _set_text(drv, inp, question)
         _last_question = question
@@ -523,12 +574,30 @@ def ask(question: str, timeout: int = 240) -> str:
         end = time.time() + timeout
         stable = ""
         stable_n = 0
+        quiet_since = time.time()   # сторожевой таймер тишины чата
+        refreshed = False           # одна авто-перезагрузка за вопрос
         while time.time() < end:
             time.sleep(2)
             bubbles = _read_bubbles(drv)
             fresh = [b for b in bubbles
                      if b not in before and b not in question]
             cur = fresh[-1] if fresh else ""
+            if not cur and time.time() - quiet_since > 60 and not refreshed:
+                # 60 секунд ни символа — Merlin подвис: перезагружаем страницу
+                # и повторяем вопрос (журнал видно на вкладке «🧠 GPT»)
+                _log_event("error", text="60 c ответа нет — чат подвис, "
+                                         "перезагружаю страницу и повторяю вопрос")
+                if refresh_page():
+                    refreshed = True
+                    inp2 = _find_input(drv)
+                    before = set(_read_bubbles(drv))
+                    _set_text(drv, inp2, question)
+                    if not _click_send(drv):
+                        inp2.send_keys(Keys.RETURN)
+                    quiet_since = time.time()
+                    continue
+            if cur:
+                quiet_since = time.time()
             if cur and cur == stable:
                 stable_n += 1
                 ready = _send_ready(drv)
@@ -697,24 +766,46 @@ def build_question(ticker: str, action: str, local_ctx: dict) -> str:
     ]
     news = local_ctx.get("news_items") or ["(новостей за сутки по бумаге нет)"]
     lines += [f"• {n[:200]}" for n in news[:4]]
+    world = local_ctx.get("world_news") or []
+    if world:
+        # КАРТИНА МИРА (владелец 29.12: «GPT должен сам подумать —
+        # проанализировать новости в мире»): макро/мировая лента, GPT сам
+        # взвешивает, что из этого двигает бумагу
+        lines += [
+            "",
+            "КАРТИНА МИРА ЗА СУТКИ (макро и мировые события — оцени сам, "
+            "что из этого двигает эту бумагу и когда отыграется):",
+        ]
+        lines += [f"• {w[:200]}" for w in world[:5]]
     lines += [
         "",
         "МНЕНИЕ ЛОКАЛЬНОЙ МОДЕЛИ:",
         f"• Вердикт: {g('local_verdict')} (уверенность {g('local_conf')}/100)",
     ]
+    if local_ctx.get("local_reason"):
+        lines += [f"• Её логика: {str(local_ctx['local_reason'])[:300]}"]
     if local_ctx.get("gpt_opinions"):
         lines += ["ТВОИ ПРОШЛЫЕ ВЕРДИКТЫ ПО ЭТОЙ БУМАГЕ (помни их, не противоречь "
                   "без причины — если поменял мнение, объясни что изменилось):"]
         lines += [f"• {o}" for o in local_ctx["gpt_opinions"][:3]]
+    # Вопрос про ПОЗИЦИЮ (владелец 29.12: «проанализировать ситуацию с этой
+    # позицией»): если бумага в портфеле — спрос решения по позиции, а не
+    # абстрактное «покупать ли»
+    has_pos = "позиции в портфеле нет" not in str(g("position"))
     lines += [
         "",
         "Вопрос (ответь как эксперт человеку, который держит эти деньги):",
-        f"1. {act.capitalize()} {ticker} сейчас — да/нет и почему?",
+        ("1. Что делать с позицией: держать, продать или усреднить — и почему?"
+         if has_pos else
+         f"1. {act.capitalize()} {ticker} сейчас — да/нет и почему?"),
         "2. Что говорят новости: как компания/отрасль справляется, есть ли "
         "катализатор или угроза в ближайшие дни?",
         "3. Куда поставить стоп и тейк, сколько дней держать?",
-        "4. Главный риск, который может убить сделку.",
-        "5. Что ещё стоит проверить (твоё задание локальной модели — что "
+        "4. Что в мировой и макро-повестке (ставки, нефть, геополитика, "
+        "курс рубля) может двинуть эту бумагу в ближайшие дни — и в какую "
+        "сторону?",
+        "5. Главный риск, который может убить сделку.",
+        "6. Что ещё стоит проверить (твоё задание локальной модели — что "
         "мы упустили, где цифры могут врать)?",
         "",
         "Ответь СТРОГО в этом формате (все строки, цены в рублях):",

@@ -18,7 +18,9 @@ from typing import Callable
 
 _LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_log.json"
 _STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_state.json"
+_ACT_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_activity.jsonl"
 _MAX_ENTRIES = 100
+_MAX_ACT = 300
 
 _lock = threading.Lock()
 _runner: Callable[[], dict] | None = None
@@ -29,11 +31,56 @@ _interval_min = 60
 _running = False
 _last_run: str | None = None
 _last_error: str | None = None
+_was_alive = False                                  # для журнала: логируем только переходы
 
 _stop = threading.Event()
 _wake = threading.Event()
 _enable = threading.Event()
 _thread: threading.Thread | None = None
+
+# --- Журнал действий «что агент делает прямо сейчас» (просьба владельца
+# 28.12: «чтобы я понимал, что она работает — нашла позицию, жду покупки,
+# ожидаю что-то»). Постоянный: data/agent_activity.jsonl, последние 300. ---
+_activity: list[dict] = []
+_act_lock = threading.Lock()
+
+
+def _log_act(kind: str, text: str) -> None:
+    ev = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "kind": kind,
+          "text": text}
+    with _act_lock:
+        _activity.insert(0, ev)
+        del _activity[_MAX_ACT:]
+    try:
+        with open(_ACT_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    except OSError:
+        pass  # журнал не роняет агент
+
+
+def _load_act() -> None:
+    try:
+        lines = _ACT_PATH.read_text(encoding="utf-8").splitlines()
+        evs = []
+        for line in lines[-_MAX_ACT:]:
+            try:
+                evs.append(json.loads(line))
+            except (json.JSONDecodeError, ValueError):
+                continue
+        evs.reverse()
+        with _act_lock:
+            _activity.extend(evs)
+    except OSError:
+        pass
+
+
+def activity(limit: int = 50) -> list:
+    """Последние действия агента — для панели «Журнал действий»."""
+    with _act_lock:
+        return list(_activity[:max(1, limit)])
+
+
+_load_act()  # поднять прошлую ленту при старте бэкенда
 
 
 def set_runner(fn: Callable[[], dict]) -> None:
@@ -55,6 +102,8 @@ def set_auto(enabled: bool) -> None:
     global _auto
     _auto = bool(enabled)
     _save_state()
+    _log_act("switch", "⚡ автоторговля ВКЛЮЧЕНА — советы сами станут ордерами"
+             if _auto else "🛑 автоторговля выключена — агент только советует")
     if _auto:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
 
@@ -114,6 +163,7 @@ def _run_once(trigger: str) -> dict | None:
         _running = True
     entry: dict = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
                    "trigger": trigger, "advice": []}
+    _log_act("run", f"прогон начался ({'автоторговля' if trigger == 'auto' else 'таймер' if trigger == 'timer' else 'вручную'}) — сканирую счёт, стратегии и новости")
     try:
         result = _runner()
         if isinstance(result, dict):
@@ -124,10 +174,29 @@ def _run_once(trigger: str) -> dict | None:
                     entry["executions"] = _auto_exec(result)
                 except Exception as exc:  # noqa: BLE001
                     entry["executions"] = [{"error": str(exc)}]
+            # человеческое резюме прогона — в журнал действий
+            advs = result.get("advice") or []
+            n_buy = sum(1 for a in advs if str(a.get("action", "")).upper() == "BUY")
+            n_sell = sum(1 for a in advs if str(a.get("action", "")).upper() == "SELL")
+            n_hold = sum(1 for a in advs if str(a.get("action", "")).upper() == "HOLD")
+            _log_act("done", f"счёт просмотрен: {len(advs)} бумаг — "
+                             f"КУПИТЬ {n_buy}, ПРОДАТЬ {n_sell}, ДЕРЖАТЬ {n_hold}")
+            # каждая попытка исполнения — отдельной строкой журнала
+            for ex in (entry.get("executions") or []):
+                t = str(ex.get("ticker") or "")
+                a = str(ex.get("action") or "")
+                if ex.get("skipped"):
+                    _log_act("skip", f"⏭ {t} {a}: предохранитель — {ex['skipped']}")
+                elif ex.get("error"):
+                    _log_act("error", f"⛔ {t} {a}: ошибка — {ex['error']}")
+                elif ex.get("orders"):
+                    orders = ex["orders"]
+                    _log_act("exec", f"✅ {t} {a}: заявка отправлена ({len(orders)} шт.)")
         _last_error = None
     except Exception as exc:  # noqa: BLE001 — ошибка прогона не убивает цикл
         entry["error"] = str(exc)
         _last_error = str(exc)
+        _log_act("error", f"⛔ прогон упал: {exc}")
     finally:
         with _lock:
             _running = False
@@ -164,16 +233,25 @@ def _effective_interval() -> int:
 
 
 def _loop() -> None:
+    global _was_alive
     while not _stop.is_set():
         # пока выключен (ни таймер, ни автоторговля) — спим на коротком таймауте
         if not _enabled and not _auto:
+            if _was_alive:
+                _was_alive = False
+                _log_act("stop", "😴 тумблеры выключены — агент спит (сделок не будет)")
             if _enable.wait(timeout=1.0):
                 _enable.clear()
             continue
+        if not _was_alive:
+            _was_alive = True
+            _log_act("start", "▶ агент проснулся — тумблеры включены, начинаю работу")
         _run_once("auto" if _auto else "timer")
         # в автоторговле смотрим рынок чаще: каждые 5 минут;
         # interval_min=0 — агент сам выбирает интервал по активности рынка
         interval = _effective_interval()
+        nxt = (datetime.now() + timedelta(minutes=interval)).strftime("%H:%M")
+        _log_act("wait", f"⏳ всё посчитано, жду {interval} мин — следующий прогон ~{nxt} МСК")
         deadline = time.time() + interval * 60
         while not _stop.is_set() and time.time() < deadline and not _wake.is_set():
             time.sleep(1.0)
@@ -202,7 +280,9 @@ def run_now() -> dict:
         return {"started": False, "reason": "прогон уже идёт"}
     if _thread is not None and _thread.is_alive() and (_enabled or _auto):
         _wake.set()
+        _log_act("wake", "👆 разовый прогон по кнопке — не жду таймера")
         return {"started": True, "reason": "таймер"}
+    _log_act("wake", "👆 разовый прогон по кнопке (цикл спит)")
     threading.Thread(target=_run_once, args=("manual",),
                      name="agent-once", daemon=True).start()
     return {"started": True, "reason": "manual"}
@@ -218,6 +298,8 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
     _interval_min = max(0, int(interval_min)) if interval_min > 0 else 0
     _enabled = bool(enabled)
     _save_state()
+    _log_act("switch", "⏱ таймер включён (адаптивный интервал: сессия 5 мин, ночь 60 мин)"
+             if _enabled else "⏸ таймер выключен")
     if _enabled:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
     return status()

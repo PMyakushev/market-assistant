@@ -5,6 +5,7 @@ import News from './pages/News';
 import Settings from './pages/Settings';
 import AutoTrader from './pages/AutoTrader';
 import GptAdvisorPage from './pages/GptAdvisor';
+import MarketClock from './MarketClock';
 
 type Tab = 'dashboard' | 'autotreader' | 'gpt' | 'news' | 'settings';
 type Theme = 'dark' | 'dim' | 'ozon';
@@ -88,6 +89,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <MarketClock />
         <div className="theme-switch">
           {THEMES.map((t) => (
             <button key={t.id}
