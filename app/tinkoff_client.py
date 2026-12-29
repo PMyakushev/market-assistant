@@ -553,6 +553,7 @@ class TinkoffClient:
         data = self._request("OperationsService/GetPortfolio", body)
         positions = []
         total = 0.0
+        total_comm_in_price = 0.0
         for p in data.get("positions", []):
             qty = _quotation_to_float(p.get("quantity"))
             if qty == 0:
@@ -566,6 +567,13 @@ class TinkoffClient:
                 total += cur * qty
                 continue
             avg = _quotation_to_float(p.get("averagePositionPrice"))
+            # averagePositionPrice от T-Invest УЖЕ ВКЛЮЧАЕТ комиссии покупки,
+            # averagePositionPriceFifo — чистая средняя по FIFO без комиссий.
+            # Разница (avg − fifo) × штук = комиссии, зашитые в среднюю цену:
+            # без неё «убыток по позициям» больше реального падения счёта
+            # ровно на уплаченные комиссии (урок 29.12: 1323.12 → 1274.70 = −48.42,
+            # а приложение показывало −50.47, из них 2.05 — комиссия).
+            avg_fifo = _quotation_to_float(p.get("averagePositionPriceFifo"))
             # Имя/тикер добираем из кэша инструментов (по возможности);
             # после рестарта кэш пуст — резолвим figi через FindInstrument
             info = next((v for v in self._instruments.values() if v.get("figi") == figi), {})
@@ -582,12 +590,15 @@ class TinkoffClient:
             value = cur * qty
             cost = avg * qty
             total += value
+            comm_in_price = round((avg - avg_fifo) * qty, 2)
+            total_comm_in_price += comm_in_price
             positions.append({
                 "ticker": info.get("ticker", figi), "figi": figi,
                 "name": info.get("name", ""),
                 "lots": lots, "average_price": round(avg, 6),
                 "current_price": cur,
                 "value_rub": round(value, 2), "unrealized_pnl_rub": round(value - cost, 2),
+                "commission_rub": comm_in_price,
             })
         # По контракту v2 availableCurrencies — ПЛОСКИЙ список MoneyValue
         # [{currency: "rub", units: "...", nano: N}]. Некоторые клиенты кладут
@@ -599,7 +610,9 @@ class TinkoffClient:
                 cash = _quotation_to_float(m)
                 break
         return {"demo": False, "total_rub": round(total, 2),
-                "available_cash_rub": round(cash, 2), "positions": positions}
+                "available_cash_rub": round(cash, 2),
+                "commissions_in_price_rub": round(total_comm_in_price, 2),
+                "positions": positions}
 
     # ---------------- ордера (только DEMO/sandbox!) ----------------
 
