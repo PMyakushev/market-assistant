@@ -1,5 +1,214 @@
 [
  {
+  "ts": "2026-12-30 00:12",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 57,
+    "reason": "Бумага находится у нижней границы колебания с согласием стратегий на покупку. Нет значительных негативных новостей.",
+    "stop_loss_price": 0.056,
+    "take_profit_price": 0.067,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.04,
+    "score": 61.5,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 14.9,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 6.6109,
+    "atr_pct": 4.03,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Отсутствие реальных драйверов роста и высокая долговая нагрузка эмитента.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 857.0,
+    "score": 67.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 33.3,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 840.8214,
+    "atr_pct": 1.26,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Технический анализ и стратегии указывают на покупку. Новости нейтральные, бумага у нижней границы колебания.",
+    "stop_loss_price": 840.8214,
+    "take_profit_price": 878.5714,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.46,
+    "score": 54.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 5.0,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "position": {
+     "lots": 1,
+     "pnl": -2.3
+    },
+    "atr_stop_recommended": 268.7546,
+    "atr_pct": 1.39,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 60,
+    "reason": "Позиция удерживается более 24 часов, что превышает лимит удержания. Нужно выйти из позиции.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1001.06,
+  "market_trend": "flat",
+  "mode": "day",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -2.3
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "SBER",
+    "action": "SELL",
+    "orders": [
+     {
+      "type": "market_sell",
+      "lots": 1,
+      "price": 274.46,
+      "status": "EXECUTION_REPORT_STATUS_FILL",
+      "demo": false,
+      "orderId": "88583803043",
+      "requestedLots": 1,
+      "operation": "Sell"
+     }
+    ]
+   },
+   {
+    "ticker": "FEES",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 57
+   },
+   {
+    "ticker": "CNRU",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 75
+   }
+  ]
+ },
+ {
   "ts": "2026-12-29 23:01",
   "trigger": "auto",
   "advice": [
@@ -9265,65 +9474,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.15
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:05",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 5.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.40%, последний час: +0.42%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.41
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 220 мин: +0.12%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 5.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.41
    }
   ],
   "executions": []
