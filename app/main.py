@@ -17,6 +17,7 @@
 import json
 import logging
 import os
+import re
 import threading
 import time as _time
 from datetime import datetime, timedelta, timezone
@@ -777,12 +778,26 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                 inst = client.get_instrument_by_ticker(t)
                 lot = int(inst.get("lot") or 1)
                 price = float(raw[-1]["close"])
+                # волатильность и свинг-голос: без них подборка ставит наверх
+                # «твёрдые» бумаги с техскор-баллами, но мёртвым размахом —
+                # на микроколебаниях на них не заработаешь (жалоба владельца
+                # 29.12: «3 часа самостоятельной работы — ничего»)
+                try:
+                    sm = analysis_summary(raw)
+                    atr_pct = float((sm.get("atr_14") or {}).get("atr_%") or 0.0)
+                except Exception:  # noqa: BLE001
+                    atr_pct = 0.0
+                try:
+                    sw = swing_vote(raw)
+                except Exception:  # noqa: BLE001
+                    sw = {}
                 rows.append({
                     "ticker": t, "source": source,
                     "score": card.get("score"), "verdict": card.get("verdict"),
                     "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
                     "news_tone": tone,
                     "instrument_type": inst.get("instrument_type", "share"),
+                    "atr_pct": atr_pct, "swing_vote": sw.get("vote"),
                     "price": round(price, 2), "lot": lot,
                     "lot_cost": round(price * lot, 2),
                 })
@@ -791,12 +806,37 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         for r in rows:
             if "error" in r:
                 continue
+            # РАНГ ДЛЯ МИКРОКОЛЕБАНИЙ: бумага с размахом (ATR% до 5) и живым
+            # свинг-сигналом поднимается наверх — торговать имеет смысл только
+            # то, что реально ходит (EV-гейт всё равно требует размах ≥ ~1.9%)
+            swing_bonus = 3.0 if r.get("swing_vote") == "BUY" else (
+                -3.0 if r.get("swing_vote") == "SELL" else 0.0)
             r["rank"] = round((r.get("score") or 50)
                               + (r.get("ensemble_score") or 0) / 12.0
-                              + _TONE_BONUS.get(r.get("news_tone") or 0, 0), 1)
+                              + _TONE_BONUS.get(r.get("news_tone") or 0, 0)
+                              + min(r.get("atr_pct") or 0.0, 5.0) * 2.0
+                              + swing_bonus, 1)
         _REC_CACHE[key] = (_time.time(), rows, regime_trend)
-    fit = [dict(r) for r in rows if "error" not in r and r["lot_cost"] <= cash]
-    skipped = [dict(r) for r in rows if "error" not in r and r["lot_cost"] > cash]
+    # НЕЛИКВИД ДЛЯ МИКРОКОЛЕБАНИЙ (волна 23): бумага с размахом меньше 0.8%
+    # за день не перекроет комиссию туда-обратно — в кандидаты на покупку её
+    # не берём (только для скана всей биржи; ватчлист не трогаем).
+    def _is_dead(r: dict) -> bool:
+        return (universe == "all" and r.get("atr_pct") is not None
+                and float(r["atr_pct"]) < 0.8)
+
+    fit = []
+    skipped = []
+    for r in rows:
+        if "error" in r:
+            continue
+        if _is_dead(r):
+            rr = dict(r)
+            rr["skip"] = "неликвид для микроколебаний (ATR% < 0.8) — ход меньше комиссии"
+            skipped.append(rr)
+        elif r["lot_cost"] <= cash:
+            fit.append(dict(r))
+        else:
+            skipped.append(dict(r))
     for r in fit:
         r["lots_fit"] = max(1, int(cash // r["lot_cost"]))
     fit.sort(key=lambda r: -r["rank"])
@@ -842,12 +882,21 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     raw, source = _fetch_candles(ticker, days=90)
     card = instrument_score(raw, market_trend=regime_trend)
     ens = ensemble(raw)
+    # свинг-голос (режим микроколебаний 1–3 дня — ставка владельца): zscore/
+    # pullback/breakout. В ensemble сознательно не входит, для торговли на
+    # колебаниях — основной аргумент (владелец 29.12: «играем на
+    # микроколебаниях, есть акции которые падают и взлетают»)
+    try:
+        sw = swing_vote(raw)
+    except Exception:  # noqa: BLE001 — свинг не роняет совет
+        sw = {}
     _, tone = digest_for_ticker(all_news, ticker)
     price = float(raw[-1]["close"])
     base: dict = {
         "ticker": ticker, "kind": kind, "price": round(price, 2),
         "score": card.get("score"), "ensemble_vote": ens.get("vote"),
         "ensemble_score": ens.get("score"), "news_tone": tone, "source": source,
+        "swing_vote": sw.get("vote"), "swing_agree": sw.get("agree"),
     }
     if position:
         base["position"] = {"lots": position.get("lots"),
@@ -856,6 +905,8 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         summary = analysis_summary(raw)
         atr14 = (summary.get("atr_14") or {})
         base["atr_stop_recommended"] = atr14.get("stop_long_1_5x")
+        # размах в % — для profit_score (ожидаемый ход вверх, волна 23)
+        base["atr_pct"] = atr14.get("atr_%")
     except Exception:  # noqa: BLE001
         atr14 = {}
     # микро-тренд: 5-минутные свечи за последние 6 часов (отыгрыш на колебаниях)
@@ -872,6 +923,9 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                 chg_1h = (px[-1] / px[-13] - 1) * 100 if len(px) >= 13 else None
                 micro_txt = (f"за {len(px) * 5} мин: {chg_all:+.2f}%"
                              + (f", последний час: {chg_1h:+.2f}%" if chg_1h is not None else ""))
+                base["micro_chg"] = round(chg_all, 2)   # число — для свинг-решений
+                if chg_1h is not None:
+                    base["micro_chg_1h"] = round(chg_1h, 2)
     except Exception:  # noqa: BLE001
         pass
     base["micro_trend"] = micro_txt
@@ -892,6 +946,9 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         f"рынок в целом: {regime_trend or 'не определён'}.",
         f"Стратегии: {ens.get('vote')} (баланс {ens.get('score')}, "
         f"согласие {ens.get('agree')}).",
+        f"Свинг-сигналы 1–3 дня (zscore/pullback/breakout): {sw.get('vote') or '—'} "
+        f"(согласие {sw.get('agree', 0)}): BUY = бумага у нижней границы колебания "
+        f"или начала пробой, SELL = колебание отработало.",
         f"Новости за 24 ч: тон {tone_word} ({tone}).",
         f"Микро-тренд внутридня (5-мин свечи): {micro_txt}.",
         f"ATR(14): {atr14.get('atr', '—')}; "
@@ -923,6 +980,12 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                              f"{(o['answer'] or '').strip()[:180]}")
     except Exception:  # noqa: BLE001 — обучалка не должна ломать совет
         pass
+    # ЗАДАНИЕ ОТ GPT (самообучение, владелец 29.12: «её вопрос рождает
+    # возможно новый вопрос»): прошлый ответ GPT содержал «ЧТО ПРОВЕРИТЬ» —
+    # модель проверяет это, её анализ и следующий вопрос уже другие
+    task = _gpt_task_for(ticker)
+    if task:
+        lines.append(f"Задание от платного GPT (проверь и учти в решении): {task}")
     try:
         answer = chat(AGENT_SYSTEM_PROMPT, "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
         decision = extract_json(answer)
@@ -938,23 +1001,37 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         base["advice_source"] = "tech"
         if kind == "have":
             hw_score = base.get("hot_score", 0)
+            # МИКРОКОЛЕБАНИЯ (владелец 29.12): свинг-сигнал «колебание
+            # отработало» (SELL) плюс внутридневной рост прекратился —
+            # фиксируем прибыль, не ждём разворота
             sell = ((card.get("score") or 50) <= 35
                     or ens.get("vote") == "SELL" or tone <= -2
-                    or hw_score <= -3)
+                    or hw_score <= -3
+                    or (sw.get("vote") == "SELL"
+                        and (base.get("micro_chg", 0) or 0) <= 0.0))
             base["action"] = "SELL" if sell else "HOLD"
             base["confidence"] = 60 if sell else 55
             if sell:
                 base["reason"] += (f" техскор {card.get('score')}, стратегии "
-                                   f"{ens.get('vote')}, тон новостей {tone}"
+                                   f"{ens.get('vote')}, свинг {sw.get('vote') or '—'}, "
+                                   f"тон новостей {tone}"
                                    + (f", горячие слова {hw_score:+d}" if hw_score else "") + ".")
         else:
             buy = ((card.get("score") or 50) >= 65 and ens.get("vote") != "SELL"
                    and tone >= 0 and base.get("hot_score", 0) > -2)
-            base["action"] = "BUY" if buy else "HOLD"
-            base["confidence"] = 60 if buy else 50
-            if buy:
+            # Свинг-ветка: бумага у нижней границы колебания (zscore/pullback)
+            # или честный пробой с объёмом — этого достаточно для покупки на
+            # микроколебаниях, даже если общий техскор скромный. Дельту гасим:
+            # тон новостей не хуже -1 и внутри дня бумага не падает рекой.
+            swing_buy = (sw.get("vote") == "BUY" and tone >= -1
+                         and (base.get("micro_chg") is None
+                              or base["micro_chg"] > -1.5))
+            base["action"] = "BUY" if (buy or swing_buy) else "HOLD"
+            base["confidence"] = 60 if (buy or swing_buy) else 50
+            if buy or swing_buy:
                 base["reason"] += (f" техскор {card.get('score')}, стратегии "
-                                   f"{ens.get('vote')}, тон новостей {tone}.")
+                                   f"{ens.get('vote')}, свинг {sw.get('vote') or '—'}, "
+                                   f"тон новостей {tone}.")
         if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
             base["stop_loss_price"] = atr14.get("stop_long_1_5x")
         # GPT-МОЗГ (просьба владельца 28.12 «деньги для теста — пусть работают»):
@@ -1040,7 +1117,11 @@ def _agent_cycle() -> dict:
     cash = entry.get("cash") or 0.0
     owned = {p.get("ticker") for p in pf.get("positions", []) if p.get("ticker")}
     try:
-        rec = _build_recommendation(cash, days=90)
+        # ВСЯ БИРЖА, а не ватчлист (владелец 29.12: «неужели мало акций?»):
+        # ликвидный срез справочника InstrumentsService (кэш 15 мин) + ватчлист.
+        # Дешёвая касса — не приговор: наверх всплывают дешёвые волатильные
+        # бумаги за счёт бонуса размаха в ранге.
+        rec = _build_recommendation(cash, days=90, universe="all")
         # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
         # каждый прогон пытался докупить бумагу, которая уже в портфеле
         # (30042 «Not enough assets» — деньги-то на неё уже потрачены).
@@ -1086,11 +1167,75 @@ from . import agent  # noqa: E402  — после определения _agent_
 agent.set_runner(_agent_cycle)
 
 
+# КУЛДАУН ВОПРОСОВ GPT (жалоба владельца 29.12: «одни и те же вопросы по кругу
+# каждые 5 минут»). ХРАНИМ В БД, не в оперативке (разбор Gemini 29.12):
+# время последнего вопроса = ts последней строки advisor_qa по тикеру —
+# переживает рестарт бэкенда. ОШИБКА Merlin (браузер моргнул, ответа нет)
+# получает КОРОТКИЙ ретрай-кулдаун (15 мин, только в памяти), полные 3 часа
+# стоят только после реально сохранённого ответа.
+GPT_ASK_COOLDOWN_S = 3 * 3600.0
+GPT_ERR_COOLDOWN_S = 15 * 60.0
+_GPT_ERR_TS: dict[str, float] = {}   # "TICKER|ACTION" -> epoch последней ошибки
+
+# САМООБУЧЕНИЕ «вопрос рождает вопрос» (владелец 29.12): каждый ответ GPT
+# содержит строку «ЧТО ПРОВЕРИТЬ» — задание локальной модели. Задание читаем
+# ПРЯМО ИЗ advisor_qa (последние ответы за сутки) — переживает рестарт.
+
+
+def _gpt_last_ask_dt(ticker: str) -> datetime | None:
+    """Когда последний раз реально отвечал GPT по этому тикеру (из advisor_qa)."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        row = conn.execute(
+            "SELECT MAX(ts) FROM advisor_qa WHERE ticker = ?",
+            (str(ticker).upper(),)).fetchone()
+        conn.close()
+    except Exception:  # noqa: BLE001 — база не блокирует торговлю
+        return None
+    if not row or not row[0]:
+        return None
+    try:
+        return datetime.fromisoformat(str(row[0]))
+    except ValueError:
+        return None
+
+
+def _gpt_task_for(ticker: str) -> str | None:
+    """Свежее задание «ЧТО ПРОВЕРИТЬ» из последних ответов GPT (за 24 ч)."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        rows = conn.execute(
+            "SELECT ts, answer FROM advisor_qa WHERE ticker = ? "
+            "ORDER BY ts DESC LIMIT 5", (str(ticker).upper(),)).fetchall()
+        conn.close()
+    except Exception:  # noqa: BLE001 — обучалка не должна ломать совет
+        return None
+    now = datetime.now(timezone.utc)
+    for ts, ans in rows:
+        try:
+            if now - datetime.fromisoformat(str(ts)) > timedelta(hours=24):
+                break   # строки отсортированы свежими сверху — дальше старьё
+        except ValueError:
+            continue
+        m = re.search(r"ЧТО ПРОВЕРИТЬ:\s*(.+)", ans or "", re.IGNORECASE)
+        if m and m.group(1).strip():
+            return m.group(1).strip()[:200]
+    return None
+
+
 def _gpt_consult(ticker: str, action: str, adv: dict,
-                 regime: str | None) -> dict | None:
+                 regime: str | None, background: bool = False) -> dict | None:
     """Симбиоз перед сделкой автопилота: локальная модель задаёт платному GPT
-    ПОЛНЫЙ вопрос (цена, динамика, позиция, новости) и ждёт вердикт. Ответ GPT
-    («60% правды») сохраняется в advisor_qa — локальная модель учится на нём.
+    ПОЛНЫЙ вопрос (цена, динамика, позиция, новости, картина мира) и ждёт
+    вердикт. Ответ GPT («60% правды») сохраняется в advisor_qa — локальная
+    модель учится на нём.
+    Кулдаун 3 часа на тикер по ВРЕМЕНИ ПОСЛЕДНЕГО ОТВЕТА из advisor_qa
+    (разбор Gemini 29.12: переживает рестарт; сбой Merlin не замораживает
+    бумагу на 3 часа — у ошибки свой ретрай-кулдаун 15 минут). Повторный вызов
+    в окне кулдауна возвращает сохранённый вердикт с пометкой «кэш».
+    background=True — консультация для САМООБУЧЕНИЯ (сделка уже исполнена):
+    не ждёт своей очереди в окне Merlin — GPT занят боевым вопросом, уйдём
+    в следующий прогон.
     None — GPT недоступен (нет браузера/логина): торгуем по локальному решению.
     """
     if not (gpt_advisor.available()
@@ -1098,6 +1243,32 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         return None
     pos = adv.get("position") or {}
     tone_n = adv.get("news_tone") or 0
+    market_conf = _market_situation_score(tone_n, regime)
+    key = f"{str(ticker).upper()}|{action}"
+    # КУЛДАУН: главный — по ответу в БД (3 ч), ошибочный — в памяти (15 мин)
+    last_dt = _gpt_last_ask_dt(ticker)
+    last = last_dt.timestamp() if last_dt else None
+    err_ts = _GPT_ERR_TS.get(key)
+    if err_ts and _time.time() - err_ts < GPT_ERR_COOLDOWN_S:
+        last = max(last or 0, err_ts)   # ошибка свежее ответа — ждём ретрая
+    if last and _time.time() - last < GPT_ASK_COOLDOWN_S:
+        # недавно уже спрашивали — не повторяем вопрос, берём сохранённое мнение
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            ops = gpt_advisor.recent_opinions(conn, ticker, limit=1)
+            conn.close()
+        except Exception:  # noqa: BLE001 — база не блокирует торговлю
+            ops = []
+        if ops and ops[0].get("verdict"):
+            age_min = int((_time.time() - last) / 60)
+            return {"verdict": ops[0]["verdict"],
+                    "confidence": ops[0].get("confidence"),
+                    "stop": None, "take": None,
+                    "answer": f"[мнение {age_min} мин назад, вопрос не повторяю] "
+                              + (ops[0].get("answer") or "")[:250],
+                    "cached": True, "market_conf": market_conf}
+        return None   # сохранённого вердикта нет — тихо ждём следующего окна
+    pos = adv.get("position") or {}
     ctx = {
         "price": adv.get("price"),
         "rsi": adv.get("rsi"),
@@ -1113,6 +1284,9 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         "news_items": [],
         "local_verdict": action,
         "local_conf": adv.get("confidence"),
+        # логика локальной модели — в вопрос: GPT отвечает не на сухие цифры,
+        # а на рассуждение модели (вопрос модели рождает новый вопрос)
+        "local_reason": adv.get("reason"),
     }
     # НОВОСТИ по бумаге — в вопрос (просьба владельца: «интересуйся новостями,
     # как компания справляется», а не сухой вопрос по цифрам)
@@ -1121,6 +1295,15 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         lines, _tone = digest_for_ticker(items, ticker, hours=24)
         ctx["news_items"] = [str(x) for x in lines[:4]]
     except Exception:  # noqa: BLE001 — новости не блокируют сделку
+        pass
+    # КАРТИНА МИРА (просьба владельца 29.12: «GPT должен сам подумать —
+    # проанализировать новости в мире»): макро/мировая лента ЦБ-Ъ-ТАСС-РИА
+    try:
+        econ = econ_digest(hours=24, max_items=40)
+        ctx["world_news"] = [
+            f"{it.get('theme', '')}: {it.get('title', '')[:160]}"
+            for it in (econ.get("items") or [])[:5]]
+    except Exception:  # noqa: BLE001 — макро-лента не блокирует сделку
         pass
     # СЕЗОННОСТЬ + ПРОГНОЗНЫЙ КОНУС — каждая цифра вопроса подкреплена методом
     try:
@@ -1168,9 +1351,14 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         # interactable») — пауза и повтор почти всегда спасают
         for attempt in range(2):
             try:
-                answer = gpt_advisor.ask(question, timeout=240)
+                # один вопрос в окно Merlin за раз: фоновая обучалка
+                # (background=True) не встаёт в очередь за боевым вопросом
+                answer = gpt_advisor.ask(question, timeout=240,
+                                         wait_lock=not background)
                 break
             except RuntimeError as exc:
+                if "занят" in str(exc):
+                    raise   # окно занято другим вопросом — ретрай не поможет
                 if attempt == 0:
                     log.warning("GPT consult %s: %s — повтор через 20с", ticker, exc)
                     _time.sleep(20)
@@ -1178,167 +1366,399 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
                     raise
         verdict, conf = gpt_advisor.parse_verdict(answer or "")
         stop_l, take_l = gpt_advisor.parse_levels(answer or "")
+        # ЗАДАНИЕ ДЛЯ ЛОКАЛЬНОЙ МОДЕЛИ (самообучение): строка «ЧТО ПРОВЕРИТЬ»
+        # сохраняется вместе с ответом в advisor_qa — _gpt_task_for достанет
         try:
             conn = create_connection(str(config.DB_PATH))
             gpt_advisor.save_qa(conn, ticker, question, answer or "", verdict, conf)
             conn.close()
         except Exception:  # noqa: BLE001 — журнал не критичен
             pass
+        _GPT_ERR_TS.pop(key, None)   # успех — короткий ретрай-кулдаун не нужен
         return {"verdict": verdict, "confidence": conf,
                 "stop": stop_l, "take": take_l, "answer": answer,
-                "market_conf": _market_situation_score(tone_n, regime)}
+                "market_conf": market_conf}
     except Exception as exc:  # noqa: BLE001 — GPT капризничает, не блокируем
+        # ОШИБКА ≠ УСПЕХ (разбор Gemini 29.12): сбою — короткий ретрай-кулдаун
+        # 15 минут, а не 3 часа; после ответа бумага «остынет» по БД сама
+        _GPT_ERR_TS[key] = _time.time()
         return {"error": str(exc)}
+
+
+def _market_session_now() -> tuple[bool, str]:
+    """Открыта ли сейчас торговая сессия MOEX (по часам МСК).
+
+    ЧАСЫ БИРЖИ (жалоба владельца 29.12: «купили РусГидро, продать не смогли,
+    когда выросли — к понедельнику уже упали»): заявка, отправленная вне
+    сессии, повиснет до открытия и исполнится по непредсказуемой цене —
+    микроколебания так не ловят. Основная сессия: будни 09:50–18:50 МСК
+    (аукцион открытия + торги), вечерняя: 19:05–23:50. Праздники не
+    распознаём — их поймает get_trading_status в исполнителе ордеров.
+    """
+    msk = datetime.now(timezone.utc) + timedelta(hours=3)
+    wd = msk.weekday()
+    hm = msk.hour * 100 + msk.minute
+    if wd >= 5:
+        return False, "выходной — торги откроются в понедельник 09:50 МСК"
+    if 950 <= hm < 1850:
+        return True, "основная сессия"
+    if 1905 <= hm <= 2350:
+        return True, "вечерняя сессия"
+    return False, ("рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК")
+
+
+def _safe_lot(ticker: str) -> int:
+    """Размер лота бумаги (для бюджета покупки); сбой справочника = 1."""
+    try:
+        inst = _client().get_instrument_by_ticker(ticker)
+        return int(inst.get("lot") or 1)
+    except Exception:  # noqa: BLE001 — справочник не блокирует торговлю
+        return 1
+
+
+def _gpt_gate(ticker: str, act: str, adv: dict, entry: dict,
+              learning: list) -> str | None:
+    """Симбиоз-гейт GPT перед сделкой (волна 22, разбор Gemini).
+
+    Жалоба владельца 29.12: «одни и те же вопросы GPT по кругу каждые
+    5 минут» + «программа не должна тормозить сама себя». Правила:
+    (1) GPT зовём только когда сделка реально рассматривается (BUY ≥60 /
+    SELL-позиции ≥50); (2) только в ЗОНЕ СОМНЕНИЯ — уверенное решение
+    локальной модели (≥75) исполняется сразу, а вопрос GPT уходит ФОНОМ
+    после исполнения (самообучение не отключается на главных сделках);
+    (3) кулдаун 3 часа на тикер из advisor_qa (переживает рестарт).
+    Возвращает None (GPT не против / консульт не нужен) или «GPT против».
+    Уверенность в adv может быть пересчитана (голоса 1:1:1).
+    """
+    conf = int(adv.get("confidence") or 0)
+    actionable = ((act == "BUY" and adv.get("kind") == "buy" and conf >= 60)
+                  or (act == "SELL" and adv.get("kind") == "have"
+                      and conf >= 50))
+    if not actionable or adv.get("advice_source") == "gpt":
+        return None   # решение, принятое самим GPT (Ollama была недоступна),
+    uncertain = conf < 75
+    if not uncertain:
+        # сделка уверенная — GPT спрошаем фоном, после исполнения
+        learning.append((ticker, act, dict(adv)))
+        return None
+    consult = _gpt_consult(ticker, act, adv, entry.get("market_trend"))
+    if consult and consult.get("error"):
+        adv["gpt_error"] = consult["error"]
+        return None
+    if not (consult and consult.get("verdict")):
+        return None
+    adv["gpt_verdict"] = consult["verdict"]
+    adv["gpt_confidence"] = consult["confidence"]
+    adv["gpt_opinion"] = consult["answer"][:300]
+    # уровни СТОП/ТЕЙК от GPT — в совет: EV-гейт считает по ним
+    # (валидность: стоп ниже цены, тейк выше — иначе мусор игнорируем)
+    try:
+        px = float(adv.get("price") or 0)
+        gs, gt = consult.get("stop"), consult.get("take")
+        if px > 0 and gs and 0 < float(gs) < px:
+            adv["stop_loss_price"] = float(gs)
+        if px > 0 and gt and float(gt) > px:
+            adv["take_profit_price"] = float(gt)
+    except (TypeError, ValueError):
+        pass
+    if consult["verdict"] != act:
+        return "GPT против"
+    if consult["confidence"] is not None:
+        # итог 1:1:1 (владелец 28.12): математика + рынок/новости + GPT
+        mk = int(consult.get("market_conf") or 50)
+        conf = int(round((conf + mk + consult["confidence"]) / 3))
+        adv["confidence"] = conf
+        adv["reason"] = (str(adv.get("reason") or "")
+                         + f" [голоса: техника+рынок {mk}, "
+                           f"GPT {consult['confidence']}%]")
+    return None
 
 
 def _agent_auto_execute(entry: dict) -> list:
     """Автоторговля: исполняет советы последнего прогона.
 
-    Предохранители: BUY только action=BUY и confidence>=60, максимум 1 новая
-    покупка за прогон, не больше 5 позиций агента; SELL — любые уверенные.
-    ЗАЩИТА ОТ КОМИССИОННОГО ЧЕРНА: кассовые/валютные бумаги не покупаются,
-    бумага с ошибкой брокера (30052 и т.п.) уходит в чёрный список на 7 дней,
-    а сделка с ожидаемой доходностью ниже круглых издержек (~1.1%) не
-    открывается вовсе. SELL блокируется только по тому же чёрному списку.
-    СИМБИОЗ: перед каждой сделкой автопилот спрашивает платный GPT (если тот
-    подключён): GPT против сделки — сделка отменяется; GPT за — уверенность
-    = среднее трёх равных голосов (техника + рынок/новости + GPT). Ответ GPT
-    оседает в обучалке (advisor_qa → прошлые вердикты в промптах локальной модели).
+    ВОЛНА 23 (аддитивный патч, не ломая волну 22): ЧАСЫ БИРЖИ — вне торговой
+    сессии сделок нет вовсе (жалоба владельца: «купили РусГидро, продать не
+    смогли, когда выросли» — заявка вне сессии висит до открытия); ДВА
+    ПРОХОДА — сначала все SELL (выручка сразу пополняет бюджет прогона),
+    затем ВСЁ свободное money распределяется между лучшими BUY по индексу
+    ожидаемой выручки (profit_score), а не «1 покупка за прогон».
+
+    Предохранители: BUY только confidence>=60, не больше 5 открытых позиций;
+    SELL — уверенные (≥50). ЗАЩИТА ОТ КОМИССИОННОГО ЧЕРНА: кассовые/валютные
+    бумаги не покупаются, бумага с ошибкой брокера (30052 и т.п.) уходит в
+    чёрный список на 7 дней, сделка с ожидаемой доходностью ниже круглых
+    издержек (~1.1%) не открывается вовсе.
+    СИМБИОЗ: в зоне сомнения (conf < 75) сделку согласовывает платный GPT
+    (_gpt_gate); при conf ≥ 75 сделка не тормозится, а вопрос GPT уходит
+    фоном на самообучение (ответ оседает в advisor_qa).
     """
     executions: list = []
-    buys = 0
+    learning: list[tuple[str, str, dict]] = []
     open_positions = len([p for p in entry.get("positions", []) if p.get("ticker")])
+
+    # --- ЧАСЫ БИРЖИ: вне сессии не торгуем ---
+    session_open, session_txt = _market_session_now()
+    if not session_open:
+        for adv in entry.get("advice", []):
+            act0 = str(adv.get("action", "")).upper()
+            if act0 in ("BUY", "SELL"):
+                executions.append({
+                    "ticker": str(adv.get("ticker") or ""), "action": act0,
+                    "skipped": f"рынок закрыт ({session_txt}) — сделку "
+                               f"рассмотрим в ближайшей сессии"})
+        return executions
+
+    # бюджет прогона: свободный кэш счёта на старте; продажи его пополняют
+    remaining_cash = float(entry.get("cash") or 0.0)
+
+    # --- ПРОХОД 1: SELL — сначала освобождаем деньги ---
     for adv in entry.get("advice", []):
         if len(executions) >= 3:
             break  # не больше 3 сделок за прогон
         act = str(adv.get("action", "")).upper()
         ticker = adv.get("ticker", "")
-        if not ticker:
+        if not ticker or act != "SELL" or adv.get("kind") != "have":
             continue
-        conf = adv.get("confidence") or 0
-        # --- консультация GPT перед сделкой (симбиоз) ---
-        # если решение УЖЕ принято GPT (advice_source="gpt" — GPT-мозг при
-        # недоступной Ollama), повторно не спрашиваем: тот же вердикт,
-        # лишние 2-3 минуты ожидания и спам в чате Merlin
-        if adv.get("advice_source") != "gpt":
-            consult = _gpt_consult(ticker, act, adv, entry.get("market_trend"))
+        if (adv.get("confidence") or 0) < 50:
+            continue   # неуверенная продажа — тихо держим
+        veto = _gpt_gate(ticker, act, adv, entry, learning)
+        if veto:
+            executions.append({"ticker": ticker, "action": "SELL",
+                               "skipped": veto,
+                               "gpt_verdict": adv.get("gpt_verdict"),
+                               "gpt_opinion": str(adv.get("gpt_opinion") or "")[:200]})
+            continue
+        block_reason = _auto_blocked(ticker)
+        if block_reason:
+            executions.append({
+                "ticker": ticker, "action": "SELL",
+                "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+            continue
+        try:
+            res = _execute_advice(ticker, "SELL", advice=adv)
+            executions.append(res)
+            # продано успешно — бумаге нужен перерыв (анти-перемотка),
+            # а выручка сразу в бюджет покупок этого прогона (волна 23)
+            sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
+            if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
+                _mark_sold(ticker)
+                for o in sold_orders:
+                    if o.get("type") == "market_sell" and o.get("price"):
+                        remaining_cash += (float(o["price"])
+                                           * float(o.get("lots") or 0)
+                                           * (1.0 - FEE_PCT))
+        except (TinkoffError, HTTPException) as exc:
+            err = str(getattr(exc, "detail", exc))
+            _maybe_block_from_error(ticker, err)
+            executions.append({"ticker": ticker, "action": "SELL", "error": err})
+
+    # --- ПРОХОД 2: BUY — распределяем ВЕСЬ remaining_cash по profit_score ---
+    approved: list[dict] = []
+    for adv in entry.get("advice", []):
+        if len(executions) >= 6:
+            break
+        act = str(adv.get("action", "")).upper()
+        ticker = adv.get("ticker", "")
+        if not ticker or act != "BUY" or adv.get("kind") != "buy":
+            continue
+        conf = int(adv.get("confidence") or 0)
+        if conf < 60:
+            # причина скипа — В ЖУРНАЛ: «не покупает» должно быть объяснимо
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": f"уверенность {conf} < 60 — сигнал слабый",
+                "confidence": conf})
+            continue
+        if open_positions >= 5:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": "лимит позиций: максимум 5 открытых"})
+            continue
+        if str(ticker).upper() in NO_AUTOBUY_TICKERS:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": "кассовая/валютная бумага — автоторговля не покупает "
+                           "(комиссия туда-обратно съест весь смысл)"})
+            continue
+        block_reason = _auto_blocked(ticker)
+        if block_reason:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+            continue
+        cooldown = _sold_recently(ticker)
+        if cooldown:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": cooldown})
+            continue
+        # БЮДЖЕТ: нечего спрашивать GPT про сделку, на которую нет денег
+        px = float(adv.get("price") or 0)
+        lot = _safe_lot(ticker) if px > 0 else 1
+        lot_cost = px * lot * (1.0 + FEE_PCT)
+        if lot_cost <= 0 or remaining_cash < lot_cost:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": (f"not_enough_cash: свободного кэша "
+                            f"{round(remaining_cash, 2)} ₽ не хватает даже на "
+                            f"1 лот (≈{round(lot_cost, 2)} ₽)"),
+                "confidence": conf})
+            continue
+        veto = _gpt_gate(ticker, act, adv, entry, learning)
+        if veto:
+            executions.append({"ticker": ticker, "action": "BUY",
+                               "skipped": veto,
+                               "gpt_verdict": adv.get("gpt_verdict"),
+                               "gpt_opinion": str(adv.get("gpt_opinion") or "")[:200]})
+            continue
+        # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
+        # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
+        # агент покупал «уверенно» с малым потенциалом — минус за счёт комиссий.
+        ev = _expected_value_pct(adv.get("price"), conf,
+                                 adv.get("stop_loss_price"),
+                                 adv.get("take_profit_price"))
+        if ev is not None and ev < MIN_EV_PCT:
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": f"математика не сходится: ожидаемая доходность "
+                           f"{round(ev * 100, 2)}% ниже издержек ~{round(MIN_EV_PCT * 100, 1)}% "
+                           f"(стоп/тейк по совету)", "confidence": conf})
+            continue
+        if ev is None and conf < 75:
+            # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
+            # заметно больше уверенности, чем обычный порог 60
+            executions.append({
+                "ticker": ticker, "action": "BUY",
+                "skipped": "стоп/тейк не заданы, а уверенность < 75 — "
+                           "окупаемость сделки проверить нельзя",
+                "confidence": conf})
+            continue
+        # ИНДЕКС ОЖИДАЕМОЙ ВЫРУЧКИ (волна 23): ожидаемый ход вверх в %
+        # (тейк тех-карты; нет тейка — размах ATR%) минус двойная комиссия,
+        # взвешенный уверенности. Деньги идут к самым доходным и надёжным.
+        try:
+            take = float(adv.get("take_profit_price") or 0)
+        except (TypeError, ValueError):
+            take = 0.0
+        if px > 0 and take > px:
+            upside = (take / px - 1.0) * 100.0
         else:
-            consult = None
-        if consult and consult.get("error"):
-            adv["gpt_error"] = consult["error"]
-        elif consult and consult.get("verdict"):
-            adv["gpt_verdict"] = consult["verdict"]
-            adv["gpt_confidence"] = consult["confidence"]
-            adv["gpt_opinion"] = consult["answer"][:300]
-            # уровни СТОП/ТЕЙК от GPT — в совет: EV-гейт считает по ним
-            # (валидность: стоп ниже цены, тейк выше — иначе мусор игнорируем)
+            atr = adv.get("atr_pct")
             try:
-                px = float(adv.get("price") or 0)
-                gs, gt = consult.get("stop"), consult.get("take")
-                if px > 0 and gs and 0 < float(gs) < px:
-                    adv["stop_loss_price"] = float(gs)
-                if px > 0 and gt and float(gt) > px:
-                    adv["take_profit_price"] = float(gt)
+                upside = float(atr) if atr else 2.0   # консервативно: 2% хода
             except (TypeError, ValueError):
-                pass
-            if consult["verdict"] != act:
-                executions.append({
-                    "ticker": ticker, "action": act, "skipped": "GPT против",
-                    "gpt_verdict": consult["verdict"],
-                    "gpt_opinion": consult["answer"][:200]})
+                upside = 2.0
+        adv["expected_upside_pct"] = round(upside, 2)
+        adv["profit_score"] = round(
+            max(upside - 2 * FEE_PCT * 100, 0.5) * conf / 100.0, 2)
+        approved.append(adv)
+
+    executed_tickers: set[str] = set()
+
+    def _buy(adv: dict, lots: int) -> bool:
+        """Покупка N лотов; успех пополняет учёт позиций и возвращает True."""
+        nonlocal open_positions
+        try:
+            res = _execute_advice(str(adv["ticker"]), "BUY", advice=adv, lots=lots)
+        except (TinkoffError, HTTPException) as exc:
+            err = str(getattr(exc, "detail", exc))
+            _maybe_block_from_error(str(adv["ticker"]), err)
+            executions.append({"ticker": adv["ticker"], "action": "BUY",
+                               "error": err})
+            return False
+        if isinstance(res, dict):
+            res.setdefault("lots", lots)
+            res.setdefault("profit_score", adv.get("profit_score"))
+            res.setdefault("expected_upside_pct", adv.get("expected_upside_pct"))
+        executions.append(res)
+        if isinstance(res, dict) and not res.get("skipped"):
+            executed_tickers.add(str(adv["ticker"]))
+            open_positions += 1
+            return True
+        return False
+
+    if approved:
+        total_score = sum(a["profit_score"] for a in approved)
+        if total_score <= 0:
+            for a in approved:
+                a["profit_score"] = 1.0
+            total_score = float(len(approved))
+        # ПРОХОД 2а: доля кассы пропорционально profit_score (лимит
+        # концентрации: одна бумага ≤90%, две ≤55%, три+ ≤40% кэша)
+        share_cap = {1: 0.9, 2: 0.55}.get(len(approved), 0.40)
+        for adv in sorted(approved, key=lambda a: -a["profit_score"]):
+            px = float(adv.get("price") or 0)
+            lot = _safe_lot(str(adv["ticker"])) if px > 0 else 1
+            lot_cost = px * lot * (1.0 + FEE_PCT)
+            if lot_cost <= 0:
                 continue
-            if consult["confidence"] is not None:
-                # итог 1:1:1 (владелец 28.12): математика + рынок/новости + GPT
-                mk = int(consult.get("market_conf") or 50)
-                conf = int(round((conf + mk + consult["confidence"]) / 3))
-                adv["confidence"] = conf
-                adv["reason"] = (str(adv.get("reason") or "")
-                                 + f" [голоса: техника+рынок {mk}, "
-                                   f"GPT {consult['confidence']}%]")
-        if act == "BUY":
-            if adv.get("kind") != "buy":
-                continue
-            if conf < 60:
-                # причина скипа — В ЖУРНАЛ: «не покупает» должно быть объяснимо
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": f"уверенность {conf} < 60 — сигнал слабый",
-                    "confidence": conf})
-                continue
-            if buys >= 1 or open_positions >= 5:
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": ("лимит позиций: максимум 5 открытых" if open_positions >= 5
-                                else "в этом прогоне уже куплена другая бумага")})
-                continue
-            if str(ticker).upper() in NO_AUTOBUY_TICKERS:
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": "кассовая/валютная бумага — автоторговля не покупает "
-                               "(комиссия туда-обратно съест весь смысл)"})
-                continue
-            block_reason = _auto_blocked(ticker)
-            if block_reason:
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
-                continue
-            cooldown = _sold_recently(ticker)
-            if cooldown:
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": cooldown})
-                continue
-            # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
-            # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
-            # агент покупал «уверенно» с малым потенциалом — минус за счёт комиссий.
-            ev = _expected_value_pct(adv.get("price"), conf,
-                                     adv.get("stop_loss_price"),
-                                     adv.get("take_profit_price"))
-            if ev is not None and ev < MIN_EV_PCT:
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": f"математика не сходится: ожидаемая доходность "
-                               f"{round(ev * 100, 2)}% ниже издержек ~{round(MIN_EV_PCT * 100, 1)}% "
-                               f"(стоп/тейк по совету)", "confidence": conf})
-                continue
-            if ev is None and conf < 75:
-                # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
-                # заметно больше уверенности, чем обычный порог 60
-                executions.append({
-                    "ticker": ticker, "action": "BUY",
-                    "skipped": "стоп/тейк не заданы, а уверенность < 75 — "
-                               "окупаемость сделки проверить нельзя",
-                    "confidence": conf})
-                continue
+            budget = remaining_cash * min(share_cap,
+                                          adv["profit_score"] / total_score)
+            lots = int(budget // lot_cost)
+            # потолок по риску (как в _execute_advice): стоп валиден — риск
+            # лота ограничивает размер, явные лоты минуют авторасчёт
             try:
-                res = _execute_advice(ticker, "BUY", advice=adv)
-                executions.append(res)
-                buys += 1
-                open_positions += 1
-            except (TinkoffError, HTTPException) as exc:
-                err = str(getattr(exc, "detail", exc))
-                _maybe_block_from_error(ticker, err)
-                executions.append({"ticker": ticker, "action": "BUY", "error": err})
-        elif act == "SELL" and adv.get("kind") == "have" and conf >= 50:
-            block_reason = _auto_blocked(ticker)
-            if block_reason:
-                executions.append({
-                    "ticker": ticker, "action": "SELL",
-                    "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
+                stop_f = float(adv.get("stop_loss_price") or 0)
+            except (TypeError, ValueError):
+                stop_f = 0.0
+            if lots >= 1 and 0 < stop_f < px:
+                risk_per_lot = (px - stop_f) * lot
+                if risk_per_lot > 0:
+                    lots = min(lots, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
+            if lots >= 1 and _buy(adv, lots):
+                remaining_cash -= lots * lot_cost
+        # ПРОХОД 2б: добивка остатка — кэш, не влезший в дорогие лоты,
+        # разбирают по очереди убывания profit_score (в т.ч. докупкой уже
+        # купленной бумаги), пока не останется меньше самого дешёвого лота
+        # (владелец 29.12: «распределяй весь бюджет на максимальную выручку»)
+        for adv in sorted(approved, key=lambda a: -a["profit_score"]):
+            px = float(adv.get("price") or 0)
+            lot = _safe_lot(str(adv["ticker"])) if px > 0 else 1
+            lot_cost = px * lot * (1.0 + FEE_PCT)
+            if lot_cost <= 0 or remaining_cash < lot_cost:
                 continue
-            try:
-                res = _execute_advice(ticker, "SELL", advice=adv)
-                executions.append(res)
-                # продано успешно — бумаге нужен перерыв (анти-перемотка)
-                sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
-                if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
-                    _mark_sold(ticker)
-            except (TinkoffError, HTTPException) as exc:
-                err = str(getattr(exc, "detail", exc))
-                _maybe_block_from_error(ticker, err)
-                executions.append({"ticker": ticker, "action": "SELL", "error": err})
+            lots2 = int(remaining_cash // lot_cost)
+            if lots2 >= 1 and _buy(adv, lots2):
+                remaining_cash -= lots2 * lot_cost
+        # одобренные, но так и не купленные — денег реально не хватило
+        for adv in approved:
+            if str(adv["ticker"]) not in executed_tickers and not any(
+                    e.get("ticker") == adv["ticker"] and e.get("error")
+                    for e in executions):
+                px = float(adv.get("price") or 0)
+                lot = _safe_lot(str(adv["ticker"])) if px > 0 else 1
+                lot_cost = px * lot * (1.0 + FEE_PCT)
+                executions.append({
+                    "ticker": adv["ticker"], "action": "BUY",
+                    "skipped": (f"not_enough_cash: свободного кэша "
+                                f"{round(remaining_cash, 2)} ₽ не хватает даже на "
+                                f"1 лот (≈{round(lot_cost, 2)} ₽)"),
+                    "confidence": adv.get("confidence"),
+                    "profit_score": adv.get("profit_score")})
+
+    # ФОНОВОЕ САМООБУЧЕНИЕ (не тормозит цикл): daemon-потоки по 2 самым
+    # приоритетным бумагам — мнение GPT и «ЧТО ПРОВЕРИТЬ» лягут в advisor_qa
+    # и подхватятся следующими прогонами локальной модели
+    for l_ticker, l_act, l_adv in learning[:2]:
+        threading.Thread(
+            target=_gpt_background_consult,
+            args=(l_ticker, l_act, l_adv, entry.get("market_trend")),
+            daemon=True, name=f"gpt-learn-{l_ticker}").start()
     return executions
+
+
+def _gpt_background_consult(ticker: str, action: str, adv: dict,
+                            regime: str | None) -> None:
+    """Консультация GPT для САМООБУЧЕНИЯ по уже исполненной сделке (фон).
+    Ошибки только в журнал — торговле они не мешают."""
+    try:
+        _gpt_consult(ticker, action, adv, regime, background=True)
+    except Exception as exc:  # noqa: BLE001 — обучалка не роняет поток
+        try:
+            log.warning("фон-консультация GPT %s: %s", ticker, exc)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 agent.set_auto_executor(_agent_auto_execute)

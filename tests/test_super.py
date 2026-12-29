@@ -1476,3 +1476,341 @@ def test_parse_gpt_levels():
     assert s2 == 0.0565 and t2 == 0.0680
     # без уровней — None, EV-гейт останется на ATR-прикидке
     assert parse_levels("ВЕРДИКТ: КУПИТЬ\nУВЕРЕННОСТЬ: 80%") == (None, None)
+
+
+# ---------------- волна 22: микроколебания + вежливость к GPT ----------------
+
+def _sandbox_db(tmp_path, monkeypatch):
+    """Живая база владельца для тестов — табу (уроки 27–28.12): DB_PATH в tmp."""
+    import app.main as m
+    from app.database import init_db
+    db = tmp_path / "w22_sandbox.db"
+    monkeypatch.setattr(m.config, "DB_PATH", db)
+    conn = m.create_connection(str(db))
+    init_db(conn)
+    conn.close()
+
+
+def test_gpt_consult_cooldown_asks_once(tmp_path, monkeypatch):
+    """Кулдаун 3 часа на тикер: время последнего вопроса читается из
+    advisor_qa (переживает рестарт), повторный вызов возвращает сохранённый
+    вердикт, окно Merlin не долбится тем же вопросом каждые 5 минут
+    (жалоба владельца 29.12)."""
+    import app.main as m
+    from app import gpt_advisor as ga
+    _sandbox_db(tmp_path, monkeypatch)
+    m._GPT_ERR_TS.clear()
+    monkeypatch.setattr(ga, "available", lambda: True)
+    monkeypatch.setattr(ga, "status", lambda: {"logged_in": True})
+    monkeypatch.setattr(m, "fetch_news", lambda feeds=None, **kw: [])
+    monkeypatch.setattr(m, "econ_digest", lambda **kw: {"items": []})
+    monkeypatch.setattr(m, "_fetch_candles", lambda t, days=120: ([], "TEST"))
+    asks = []
+
+    def fake_ask(question, timeout=240, wait_lock=True):
+        asks.append(question)
+        return ("ВЕРДИКТ: КУПИТЬ\nУВЕРЕННОСТЬ: 70%\nСТОП: 95 ₽\n"
+                "ТЕЙК: 105 ₽\nОБОСНОВАНИЕ: техкарта и новости за покупку.\n"
+                "ЧТО ПРОВЕРИТЬ: динамику объёмов за неделю")
+
+    monkeypatch.setattr(ga, "ask", fake_ask)
+    adv = {"price": 100.0, "news_tone": 0, "confidence": 55}
+    r1 = m._gpt_consult("SBER", "BUY", adv, "flat")
+    assert r1 and r1["verdict"] == "BUY" and r1["confidence"] == 70
+    assert not r1.get("cached") and len(asks) == 1
+    # задание «ЧТО ПРОВЕРИТЬ» достаётся из advisor_qa (переживает рестарт)
+    assert m._gpt_task_for("SBER") == "динамику объёмов за неделю"
+    # второй вызов сразу — из кэша, вопрос не повторяется
+    r2 = m._gpt_consult("SBER", "BUY", adv, "flat")
+    assert r2 and r2["verdict"] == "BUY" and r2.get("cached") is True
+    assert len(asks) == 1
+    assert "не повторяю" in r2["answer"]
+    # другая бумага — вопрос задаётся
+    r3 = m._gpt_consult("GAZP", "BUY", adv, "flat")
+    assert r3 and not r3.get("cached") and len(asks) == 2
+    m._GPT_ERR_TS.clear()
+
+
+def test_gpt_consult_error_short_retry(tmp_path, monkeypatch):
+    """Сбой Merlin не замораживает бумагу на 3 часа (разбор Gemini 29.12):
+    после ошибки — короткий ретрай-кулдаун (15 мин), а после успешного
+    ответа он снимается и бумага «остывает» по БД на полные 3 часа."""
+    import app.main as m
+    from app import gpt_advisor as ga
+    _sandbox_db(tmp_path, monkeypatch)
+    m._GPT_ERR_TS.clear()
+    monkeypatch.setattr(ga, "available", lambda: True)
+    monkeypatch.setattr(ga, "status", lambda: {"logged_in": True})
+    monkeypatch.setattr(m, "fetch_news", lambda feeds=None, **kw: [])
+    monkeypatch.setattr(m, "econ_digest", lambda **kw: {"items": []})
+    monkeypatch.setattr(m, "_fetch_candles", lambda t, days=120: ([], "TEST"))
+    asks = []
+
+    def flaky_ask(question, timeout=240, wait_lock=True):
+        asks.append(question)
+        raise RuntimeError("element not interactable")
+
+    monkeypatch.setattr(ga, "ask", flaky_ask)
+    adv = {"price": 100.0, "news_tone": 0, "confidence": 55}
+    # попытка №1: обе внутренние попытки (с паузой) падают — ошибка наружу
+    monkeypatch.setattr(m._time, "sleep", lambda s: None)
+    r1 = m._gpt_consult("SBER", "BUY", adv, "flat")
+    assert r1 and r1.get("error")
+    # сразу после ошибки — ретрай-кулдаун: Merlin НЕ долбится снова
+    r2 = m._gpt_consult("SBER", "BUY", adv, "flat")
+    assert r2 is None and len(asks) == 2
+    # ошибка «протухла» (сдвигаем штамп назад) — Merlin спрашивается снова
+    m._GPT_ERR_TS["SBER|BUY"] -= m.GPT_ERR_COOLDOWN_S + 1
+    r3 = m._gpt_consult("SBER", "BUY", adv, "flat")
+    assert r3 and r3.get("error") and len(asks) == 4
+    m._GPT_ERR_TS.clear()
+
+
+def test_auto_execute_spawns_background_learning(monkeypatch):
+    """Разбор Gemini 29.12: уверенная сделка (conf ≥ 75) не тормозится
+    вопросом GPT, но самообучение не отключается — консультация уходит
+    ФОНОМ после исполнения (в advisor_qa, с заданием «ЧТО ПРОВЕРИТЬ»)."""
+    import app.main as m
+    spawned = []
+
+    class _FakeThread:
+        def __init__(self, target=None, args=(), daemon=False, name=None):
+            self.target, self.args = target, args
+            spawned.append((target, args))
+
+        def start(self):
+            pass    # фон не запускаем — asserting только спавн
+
+    monkeypatch.setattr(m.threading, "Thread", _FakeThread)
+    monkeypatch.setattr(m, "_market_session_now", lambda: (True, "тест"))
+    monkeypatch.setattr(m, "_safe_lot", lambda t: 1)
+    monkeypatch.setattr(m.config, "MAX_RISK_PER_TRADE_RUB", 10**9)
+    consults = []
+    monkeypatch.setattr(m, "_gpt_consult",
+                        lambda t, a, adv, regime=None, background=False:
+                        consults.append((t, a, background)) or None)
+    monkeypatch.setattr(m, "_execute_advice",
+                        lambda t, a, advice=None, lots=None: {"ticker": t,
+                                                              "action": a,
+                                                              "orders": []})
+    entry = {"positions": [], "market_trend": "flat", "cash": 200000.0,
+             "advice": [
+        # LKOH: уверенная покупка — исполнится сразу, вопрос GPT — фоном
+        {"ticker": "LKOH", "kind": "buy", "action": "BUY", "confidence": 82,
+         "advice_source": "llm", "price": 7000.0,
+         "stop_loss_price": 6600.0, "take_profit_price": 7600.0},
+        # GMKN: зона сомнения — боевой (синхронный) консульт
+        {"ticker": "GMKN", "kind": "buy", "action": "BUY", "confidence": 65,
+         "advice_source": "tech", "price": 130.0,
+         "stop_loss_price": 124.0, "take_profit_price": 140.0},
+    ]}
+    res = m._agent_auto_execute(entry)
+    acts = {r["ticker"]: r for r in res}
+    # LKOH исполнена без ожидания Merlin: боевого консульта НЕ было
+    assert "skipped" not in acts["LKOH"]
+    assert not any(t == "LKOH" and not bg for t, a, bg in consults)
+    # ...но обучающий вопрос заспавнен фоном (target=_gpt_background_consult)
+    bg = [args for tgt, args in spawned
+          if tgt is m._gpt_background_consult]
+    assert bg and bg[0][0] == "LKOH" and bg[0][1] == "BUY"
+    # GMKN — зона сомнения: боевой синхронный консульт, фоновый не нужен
+    assert any(t == "GMKN" and not bg for t, a, bg in consults)
+    assert not any(t == "GMKN" and bg for t, a, bg in consults)
+
+
+def test_auto_execute_asks_gpt_only_for_real_trades(monkeypatch):
+    """GPT зовут только перед сделкой, которую реально рассматриваем
+    (BUY ≥60 / SELL-позиции ≥50); HOLD-советы идут мимо Merlin.
+    Волна 23: лимит «1 покупка за прогон» снят — обе BUY исполняются."""
+    import app.main as m
+    m._GPT_ERR_TS.clear()
+    monkeypatch.setattr(m, "_market_session_now", lambda: (True, "тест"))
+    monkeypatch.setattr(m, "_safe_lot", lambda t: 1)
+    monkeypatch.setattr(m.config, "MAX_RISK_PER_TRADE_RUB", 10**9)
+    asked = []
+    monkeypatch.setattr(m, "_gpt_consult",
+                        lambda t, a, adv, regime, background=False:
+                        asked.append((t, a, background)) or None)
+    monkeypatch.setattr(m, "_execute_advice",
+                        lambda t, a, advice=None, lots=None: {"ticker": t,
+                                                              "action": a,
+                                                              "orders": []})
+    entry = {"positions": [], "market_trend": "flat", "cash": 100000.0,
+             "advice": [
+        {"ticker": "SBER", "kind": "buy", "action": "HOLD", "confidence": 50,
+         "advice_source": "tech"},
+        {"ticker": "VTBR", "kind": "buy", "action": "BUY", "confidence": 65,
+         "advice_source": "tech", "price": 0.02,
+         "stop_loss_price": 0.019, "take_profit_price": 0.022},
+        {"ticker": "HYDR", "kind": "have", "action": "SELL", "confidence": 55,
+         "advice_source": "tech", "price": 0.5},
+        {"ticker": "LKOH", "kind": "buy", "action": "BUY", "confidence": 82,
+         "advice_source": "llm", "price": 7000.0},
+    ]}
+    res = m._agent_auto_execute(entry)
+    fg = [x for x in asked if not x[2]]           # синхронные (боевые) вопросы
+    assert ("SBER", "HOLD", False) not in asked   # HOLD — без вопроса
+    # LKOH уверен ≥75 — боевого вопроса нет (сделка не тормозится),
+    # обучающий уходит фоном (спавн проверяет отдельный тест)
+    assert ("LKOH", "BUY", False) not in asked
+    assert sorted(fg) == [("HYDR", "SELL", False), ("VTBR", "BUY", False)]
+    tickers_done = {r["ticker"] for r in res if not r.get("skipped")}
+    assert tickers_done == {"VTBR", "HYDR", "LKOH"}   # волна 23: обе BUY
+    # у купленных появился индекс ожидаемой выручки (волна 23)
+    for t in ("VTBR", "LKOH"):
+        r = next(x for x in res if x["ticker"] == t)
+        assert r.get("expected_upside_pct") is not None
+        assert r.get("profit_score") is not None
+
+
+def test_wave23_full_cash_allocation_max_profit(monkeypatch):
+    """Волна 23: весь бюджет распределяется на максимальную выручку.
+    Дорогая бумага с большим upside получает деньги первой (profit_score),
+    дешёвая впитывает остаток кэса — «1 покупка за прогон» больше нет."""
+    import app.main as m
+    spawned = []
+
+    class _FakeThread:
+        def __init__(self, target=None, args=(), daemon=False, name=None):
+            spawned.append((target, args))
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(m.threading, "Thread", _FakeThread)
+    monkeypatch.setattr(m, "_market_session_now", lambda: (True, "тест"))
+    monkeypatch.setattr(m, "_safe_lot", lambda t: 1)
+    monkeypatch.setattr(m.config, "MAX_RISK_PER_TRADE_RUB", 10**9)
+    calls = []
+    monkeypatch.setattr(
+        m, "_execute_advice",
+        lambda t, a, advice=None, lots=None: calls.append((t, lots)) or
+        {"ticker": t, "action": a, "orders": []})
+    entry = {"positions": [], "market_trend": "flat", "cash": 10000.0,
+             "advice": [
+        # дешёвая: upside 10% → profit_score (10-0.6)*0.8 = 7.52
+        {"ticker": "CHEAP", "kind": "buy", "action": "BUY", "confidence": 80,
+         "advice_source": "llm", "price": 50.0,
+         "stop_loss_price": 47.0, "take_profit_price": 55.0},
+        # дорогая: upside 12% → profit_score (12-0.6)*0.8 = 9.12 — приоритет
+        {"ticker": "RICH", "kind": "buy", "action": "BUY", "confidence": 80,
+         "advice_source": "llm", "price": 5000.0,
+         "stop_loss_price": 4800.0, "take_profit_price": 5600.0},
+    ]}
+    res = m._agent_auto_execute(entry)
+    acts = {r["ticker"]: r for r in res}
+    # куплены обе — бюджет разделён, а не «1 покупка за прогон»
+    assert "skipped" not in acts["CHEAP"] and "skipped" not in acts["RICH"]
+    # RICH (выше profit_score) получила деньги ПЕРВОЙ — максимум выручки
+    assert calls[0][0] == "RICH" and calls[0][1] >= 1
+    # CHEAP впитала остаток кэса пачкой лотов (не по одному): доля по
+    # profit_score + добивка прохода 2б — кэш не остаётся не у дел
+    cheap_lots = sum(l for t, l in calls if t == "CHEAP")
+    assert cheap_lots >= 80
+    # потрачено практически ВСЁ: остаток меньше самого дешёвого лота
+    spent = (1 * 5000.0 + cheap_lots * 50.0) * 1.003
+    assert spent > 9900.0
+    # у обеих посчитан индекс ожидаемой выручки
+    assert acts["RICH"]["expected_upside_pct"] == 12.0
+    assert acts["CHEAP"]["expected_upside_pct"] == 10.0
+    assert acts["RICH"]["profit_score"] > acts["CHEAP"]["profit_score"]
+
+
+def test_auto_execute_market_closed_no_trades(monkeypatch):
+    """Часы биржи (жалоба владельца 29.12: купили РусГидро, продать не
+    смогли, когда выросли): вне торговой сессии сделок нет вовсе —
+    все BUY/SELL скипаются с понятной причиной, брокера не дёргаем."""
+    import app.main as m
+    monkeypatch.setattr(m, "_market_session_now",
+                        lambda: (False, "рынок закрыт — будни 09:50–18:50 МСК"))
+
+    def _boom(*a, **kw):
+        raise AssertionError("исполнитель ордеров вызван при закрытом рынке")
+
+    monkeypatch.setattr(m, "_execute_advice", _boom)
+    entry = {"positions": [], "market_trend": "flat", "cash": 100000.0,
+             "advice": [
+        {"ticker": "HYDR", "kind": "have", "action": "SELL", "confidence": 90,
+         "advice_source": "tech"},
+        {"ticker": "SBER", "kind": "buy", "action": "BUY", "confidence": 90,
+         "advice_source": "tech", "price": 300.0},
+        {"ticker": "GAZP", "kind": "buy", "action": "HOLD", "confidence": 50,
+         "advice_source": "tech"},
+    ]}
+    res = m._agent_auto_execute(entry)
+    acts = {r["ticker"]: r for r in res}
+    assert "рынок закрыт" in acts["HYDR"]["skipped"]
+    assert "рынок закрыт" in acts["SBER"]["skipped"]
+    assert "GAZP" not in acts   # HOLD вне сессии — вообще не запись журнала
+
+
+def test_recommend_rank_uses_volatility_and_swing(monkeypatch):
+    """Ранг микроколебаний: ATR% и свинг-голос в ранге — наверх всплывают
+    бумаги, которые реально ходят, а не «твёрдые» мёртвые."""
+    import app.main as m
+    m._REC_CACHE.clear()
+    candles = [{"ts": "2026-01-01T00:00:00Z", "open": 99.0, "close": 100.0,
+                "high": 101.0, "low": 98.0, "volume": 1000.0},
+               {"ts": "2026-01-02T00:00:00Z", "open": 100.0, "close": 101.0,
+                "high": 102.0, "low": 99.0, "volume": 1100.0}]
+    monkeypatch.setattr(m, "_fetch_candles", lambda t, days=90: (candles, "TEST"))
+    monkeypatch.setattr(m, "instrument_score",
+                        lambda raw, market_trend=None: {"score": 60, "verdict": "HOLD"})
+    monkeypatch.setattr(m, "ensemble",
+                        lambda raw: {"vote": "HOLD", "score": 0, "agree": 0.5})
+    monkeypatch.setattr(m, "swing_vote", lambda raw: {"vote": "BUY", "agree": 0.6})
+    monkeypatch.setattr(m, "analysis_summary",
+                        lambda raw: {"atr_14": {"atr_%": 3.0}})
+    monkeypatch.setattr(m, "digest_for_ticker", lambda news, t, hours=24: (None, 0))
+    monkeypatch.setattr(m, "_market_regime", lambda days=90: {"trend": "flat"})
+    monkeypatch.setattr(m, "fetch_news", lambda feeds=None, **kw: [])
+    monkeypatch.setattr(m, "_parse_feeds", lambda: [])
+
+    class FakeClient:
+        def get_instrument_by_ticker(self, t):
+            return {"lot": 1, "instrument_type": "share"}
+
+    monkeypatch.setattr(m, "_client", lambda: FakeClient())
+    try:
+        rec = m._build_recommendation(100000.0, days=90, universe="watch")
+        row = next(r for r in rec["picks"] if r["ticker"] == "SBER")
+        assert row["atr_pct"] == 3.0 and row["swing_vote"] == "BUY"
+        # 60 (техскор) + 0 (ансамбль) + 0 (тон) + 3.0*2 (размах) + 3 (свинг BUY)
+        assert row["rank"] == 69.0
+    finally:
+        m._REC_CACHE.clear()
+
+
+def test_advice_tech_swing_buy(tmp_path, monkeypatch):
+    """Свинг-ветка техники: свинг BUY при скромном техскоре — это покупка
+    conf 60 (играем на микроколебаниях, а не ждём «идеальный» техскор 65)."""
+    import app.main as m
+    from app.llm_client import LLMError
+    _sandbox_db(tmp_path, monkeypatch)
+    candles = [{"ts": f"2026-01-{j % 28 + 1:02d}T00:00:00Z",
+                "open": 100.0 + j, "close": 101.0 + j,
+                "high": 102.0 + j, "low": 99.0 + j, "volume": 1000.0 + j}
+               for j in range(90)]
+    monkeypatch.setattr(m, "_fetch_candles", lambda t, days=90: (candles, "TEST"))
+    monkeypatch.setattr(m, "instrument_score",
+                        lambda raw, market_trend=None: {"score": 52, "verdict": "HOLD"})
+    monkeypatch.setattr(m, "ensemble",
+                        lambda raw: {"vote": "HOLD", "score": 0, "agree": 0.5})
+    monkeypatch.setattr(m, "swing_vote", lambda raw: {"vote": "BUY", "agree": 0.67})
+    monkeypatch.setattr(m, "digest_for_ticker", lambda news, t, hours=24: (None, 0))
+
+    class FakeClient:
+        def get_instrument_by_ticker(self, t):
+            return {}
+
+        def get_candles(self, *a, **kw):
+            return []
+
+    monkeypatch.setattr(m, "_client", lambda: FakeClient())
+    monkeypatch.setattr(m, "chat", lambda *a, **kw: (_ for _ in ()).throw(LLMError("нет")))
+    monkeypatch.setattr(m.gpt_advisor, "available", lambda: False)
+    adv = m._advice_for("SBER", "buy", "flat", [], cash=1000.0)
+    assert adv["action"] == "BUY" and adv["confidence"] == 60
+    assert adv["advice_source"] == "tech" and "свинг BUY" in adv["reason"]
+    # стоп/тейк АВТОставятся от ATR — EV-гейт считаем
+    assert adv.get("stop_loss_price") and adv.get("take_profit_price")
