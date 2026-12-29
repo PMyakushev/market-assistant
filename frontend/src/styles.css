@@ -389,6 +389,23 @@ body { font-variant-numeric: tabular-nums; }
 .stat-tile .stat-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .stat-tile .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
+/* широкая итоговая плитка «Итого сделок» — поперёк всего ряда */
+.stat-tile-wide { flex: 1 1 100%; min-width: 100%; }
+.stat-tile-wide.is-win {
+  background: linear-gradient(90deg, rgba(46, 204, 113, 0.08), var(--panel-alt) 55%);
+  border-color: rgba(46, 204, 113, 0.35);
+}
+.stat-tile-wide.is-loss {
+  background: linear-gradient(90deg, rgba(214, 57, 94, 0.08), var(--panel-alt) 55%);
+  border-color: rgba(214, 57, 94, 0.35);
+}
+.stat-tile-wide .wide-flex { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+.stat-tile-wide .wide-cell { flex: 1 1 160px; min-width: 160px; }
+.stat-tile-wide .wide-cell + .wide-cell {
+  border-left: 1px solid var(--border); padding-left: 18px;
+}
+@media (max-width: 760px) { .stat-tile-wide .wide-cell + .wide-cell { border-left: none; padding-left: 0; } }
+
 /* карточка позиции в «Мой счёт»: строки разнесены, не каша */
 .pos-card .pos-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pos-card .pos-name { font-size: 12px; color: var(--muted); margin-top: 2px; }

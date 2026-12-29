@@ -1,6 +1,6 @@
 [
  {
-  "ts": "2026-12-30 00:12",
+  "ts": "2026-12-29 23:45",
   "trigger": "auto",
   "advice": [
    {
@@ -11,24 +11,19 @@
     "ensemble_vote": "BUY",
     "ensemble_score": 59.2,
     "news_tone": 0,
-    "source": "MOEX",
+    "source": "T-INVEST",
     "swing_vote": "SELL",
     "swing_agree": 0.67,
     "atr_stop_recommended": 0.055,
     "atr_pct": 3.87,
-    "micro_trend": "—",
+    "micro_chg": -0.98,
+    "micro_chg_1h": -0.14,
+    "micro_trend": "за 355 мин: -0.98%, последний час: -0.14%",
     "hot_words": [
-     "рост показателей",
      "санкции"
     ],
-    "hot_score": -2,
+    "hot_score": -3,
     "hot_details": [
-     {
-      "word": "рост показателей",
-      "tone": 1,
-      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
-      "source": "Ведомости"
-     },
      {
       "word": "санкции",
       "tone": -3,
@@ -36,38 +31,69 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "action": "BUY",
-    "confidence": 57,
-    "reason": "Бумага находится у нижней границы колебания с согласием стратегий на покупку. Нет значительных негативных новостей.",
-    "stop_loss_price": 0.056,
-    "take_profit_price": 0.067,
-    "advice_source": "llm"
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
    },
    {
-    "ticker": "APTK",
+    "ticker": "BRZ6",
     "kind": "buy",
-    "price": 7.04,
-    "score": 61.5,
+    "price": 95.62,
+    "score": 60.9,
     "ensemble_vote": "HOLD",
-    "ensemble_score": 14.9,
+    "ensemble_score": 9.7,
     "news_tone": 0,
-    "source": "MOEX",
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.42,
+    "score": 56.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -9.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
     "swing_vote": "HOLD",
     "swing_agree": 0.0,
-    "atr_stop_recommended": 6.6109,
-    "atr_pct": 4.03,
-    "micro_trend": "—",
+    "atr_stop_recommended": 104.1371,
+    "atr_pct": 2.04,
+    "micro_chg": -1.01,
+    "micro_chg_1h": 0.06,
+    "micro_trend": "за 360 мин: -1.01%, последний час: +0.06%",
     "hot_words": [
-     "рост показателей",
+     "авария",
      "санкции"
     ],
-    "hot_score": -2,
+    "hot_score": -5,
     "hot_details": [
      {
-      "word": "рост показателей",
-      "tone": 1,
-      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
-      "source": "Ведомости"
+      "word": "авария",
+      "tone": -2,
+      "title": "В Новосибирске еще 23 жилых дома остались без тепла из-за аварии",
+      "source": "ТАСС"
      },
      {
       "word": "санкции",
@@ -76,26 +102,416 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "action": "SELL",
-    "confidence": 80,
-    "reason": "Отсутствие реальных драйверов роста и высокая долговая нагрузка эмитента.",
-    "stop_loss_price": 6.34,
-    "take_profit_price": 7.01,
-    "advice_source": "llm"
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:39",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.87,
+    "micro_chg": -0.68,
+    "micro_chg_1h": 0.07,
+    "micro_trend": "за 355 мин: -0.68%, последний час: +0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
    },
    {
-    "ticker": "CNRU",
+    "ticker": "GMKN",
     "kind": "buy",
-    "price": 857.0,
-    "score": 67.1,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 33.3,
+    "price": 107.44,
+    "score": 56.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -9.9,
     "news_tone": 0,
-    "source": "MOEX",
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 104.1571,
+    "atr_pct": 2.04,
+    "micro_chg": -0.9,
+    "micro_chg_1h": 0.09,
+    "micro_trend": "за 360 мин: -0.90%, последний час: +0.09%",
+    "hot_words": [
+     "авария",
+     "санкции"
+    ],
+    "hot_score": -5,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "В Новосибирске еще 23 жилых дома остались без тепла из-за аварии",
+      "source": "ТАСС"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
     "swing_vote": "SELL",
-    "swing_agree": 0.69,
-    "atr_stop_recommended": 840.8214,
-    "atr_pct": 1.26,
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:34",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -1.02,
+    "micro_chg_1h": -0.14,
+    "micro_trend": "за 360 мин: -1.02%, последний час: -0.14%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.42,
+    "score": 56.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -9.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 104.1371,
+    "atr_pct": 2.04,
+    "micro_chg": -0.74,
+    "micro_chg_1h": 0.04,
+    "micro_trend": "за 365 мин: -0.74%, последний час: +0.04%",
+    "hot_words": [
+     "авария",
+     "санкции"
+    ],
+    "hot_score": -5,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "В Новосибирске еще 23 жилых дома остались без тепла из-за аварии",
+      "source": "ТАСС"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:28",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -0.98,
+    "micro_chg_1h": -0.07,
+    "micro_trend": "за 360 мин: -0.98%, последний час: -0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.32,
+    "score": 60.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 12.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 104.0371,
+    "atr_pct": 2.04,
+    "micro_chg": -0.83,
+    "micro_chg_1h": -0.13,
+    "micro_trend": "за 365 мин: -0.83%, последний час: -0.13%",
+    "hot_words": [
+     "авария",
+     "санкции"
+    ],
+    "hot_score": -5,
+    "hot_details": [
+     {
+      "word": "авария",
+      "tone": -2,
+      "title": "В Новосибирске еще 23 жилых дома остались без тепла из-за аварии",
+      "source": "ТАСС"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:23",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -1.05,
+    "micro_chg_1h": -0.03,
+    "micro_trend": "за 360 мин: -1.05%, последний час: -0.03%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
     "micro_trend": "—",
     "hot_words": [
      "рост показателей",
@@ -116,30 +532,419 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "action": "BUY",
-    "confidence": 75,
-    "reason": "Технический анализ и стратегии указывают на покупку. Новости нейтральные, бумага у нижней границы колебания.",
-    "stop_loss_price": 840.8214,
-    "take_profit_price": 878.5714,
-    "advice_source": "llm"
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 487.3,
+    "score": 50.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 4.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 472.1179,
+    "atr_pct": 2.08,
+    "micro_chg": -0.79,
+    "micro_chg_1h": 0.02,
+    "micro_trend": "за 365 мин: -0.79%, последний час: +0.02%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:18",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -0.98,
+    "micro_chg_1h": -0.03,
+    "micro_trend": "за 360 мин: -0.98%, последний час: -0.03%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 487.3,
+    "score": 50.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 4.2,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 472.1179,
+    "atr_pct": 2.08,
+    "micro_chg": -0.66,
+    "micro_chg_1h": 0.05,
+    "micro_trend": "за 365 мин: -0.66%, последний час: +0.05%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "flat",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:12",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -1.05,
+    "micro_chg_1h": -0.07,
+    "micro_trend": "за 365 мин: -1.05%, последний час: -0.07%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 487.35,
+    "score": 50.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 4.3,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 472.1679,
+    "atr_pct": 2.08,
+    "micro_chg": -0.61,
+    "micro_chg_1h": 0.04,
+    "micro_trend": "за 365 мин: -0.61%, последний час: +0.04%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
    },
    {
     "ticker": "SBER",
     "kind": "have",
-    "price": 274.46,
-    "score": 54.4,
+    "price": 274.48,
+    "score": 54.5,
     "ensemble_vote": "HOLD",
     "ensemble_score": 5.0,
     "news_tone": 0,
-    "source": "MOEX",
+    "source": "T-INVEST",
     "swing_vote": "HOLD",
     "swing_agree": 1.0,
     "position": {
      "lots": 1,
-     "pnl": -2.3
+     "pnl": -2.26
     },
-    "atr_stop_recommended": 268.7546,
+    "atr_stop_recommended": 268.7746,
     "atr_pct": 1.39,
+    "micro_chg": -0.28,
+    "micro_chg_1h": 0.03,
+    "micro_trend": "за 365 мин: -0.28%, последний час: +0.03%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
+   }
+  ],
+  "cash": 1001.06,
+  "market_trend": "flat",
+  "positions": [
+   {
+    "ticker": "SBER",
+    "pnl": -2.26
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-29 23:06",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 63.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.2,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.87,
+    "micro_chg": -0.78,
+    "micro_chg_1h": 0.1,
+    "micro_trend": "за 360 мин: -0.78%, последний час: +0.10%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 60.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
     "micro_trend": "—",
     "hot_words": [
      "рост показателей",
@@ -160,53 +965,105 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "action": "SELL",
-    "confidence": 60,
-    "reason": "Позиция удерживается более 24 часов, что превышает лимит удержания. Нужно выйти из позиции.",
-    "stop_loss_price": null,
-    "take_profit_price": null,
-    "advice_source": "llm"
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 487.35,
+    "score": 50.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 4.3,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 472.1679,
+    "atr_pct": 2.08,
+    "micro_chg": -0.56,
+    "micro_chg_1h": 0.04,
+    "micro_trend": "за 365 мин: -0.56%, последний час: +0.04%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "SBER",
+    "kind": "have",
+    "price": 274.44,
+    "score": 54.4,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 5.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "position": {
+     "lots": 1,
+     "pnl": -2.34
+    },
+    "atr_stop_recommended": 268.7346,
+    "atr_pct": 1.39,
+    "micro_chg": -0.26,
+    "micro_chg_1h": 0.01,
+    "micro_trend": "за 365 мин: -0.26%, последний час: +0.01%",
+    "hot_words": [
+     "рост показателей",
+     "санкции"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "рост показателей",
+      "tone": 1,
+      "title": "Доля инвестиций нерезидентов в ОФЗ в ноябре выросла на 32 млрд рублей",
+      "source": "Ведомости"
+     },
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 55
    }
   ],
   "cash": 1001.06,
   "market_trend": "flat",
-  "mode": "day",
   "positions": [
    {
     "ticker": "SBER",
-    "pnl": -2.3
+    "pnl": -2.34
    }
   ],
-  "executions": [
-   {
-    "ticker": "SBER",
-    "action": "SELL",
-    "orders": [
-     {
-      "type": "market_sell",
-      "lots": 1,
-      "price": 274.46,
-      "status": "EXECUTION_REPORT_STATUS_FILL",
-      "demo": false,
-      "orderId": "88583803043",
-      "requestedLots": 1,
-      "operation": "Sell"
-     }
-    ]
-   },
-   {
-    "ticker": "FEES",
-    "action": "BUY",
-    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
-    "confidence": 57
-   },
-   {
-    "ticker": "CNRU",
-    "action": "BUY",
-    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
-    "confidence": 75
-   }
-  ]
+  "executions": []
  },
  {
   "ts": "2026-12-29 23:01",
@@ -9061,419 +9918,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.18
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:46",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 45 мин: +0.32%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.44
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 220 мин: +0.20%, последний час: +0.00%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.44
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:40",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 50 мин: +0.26%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.44
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 220 мин: +0.11%, последний час: +0.11%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.44
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:34",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 55 мин: +0.38%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.17
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 220 мин: +0.02%, последний час: -0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.17
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:29",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 65 мин: +0.52%, последний час: +0.52%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.42
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 225 мин: +0.06%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.42
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:23",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 65 мин: +0.42%, последний час: +0.42%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.42
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 225 мин: +0.05%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.42
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:17",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 65 мин: +0.42%, последний час: +0.42%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.41
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 225 мин: +0.07%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.41
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:11",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 5.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 70 мин: +0.44%, последний час: +0.42%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.15
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 220 мин: +0.03%, последний час: -0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 5.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.15
    }
   ],
   "executions": []

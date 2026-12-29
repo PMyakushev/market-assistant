@@ -2188,6 +2188,15 @@ def agent_trades(limit: int = 100) -> dict:
     try:
         items = agent_trades_list(conn, limit=limit)
         summary = agent_trades_summary(conn)
+        # Разбивка по дням (29.12, владелец): за сегодня и за 3 дня —
+        # реализованный PnL сделок и комиссии отдельно, из журнала agent_trades.
+        for key, days in (("day", 0), ("d3", 2)):
+            row = conn.execute(
+                "SELECT COALESCE(SUM(pnl),0), COALESCE(SUM(commission),0) "
+                "FROM agent_trades WHERE date(ts) >= date('now', ?)",
+                (f"-{days} day",)).fetchone()
+            summary[f"{key}_pnl"] = round(float(row[0] or 0), 2)
+            summary[f"{key}_commission"] = round(float(row[1] or 0), 2)
     finally:
         conn.close()
     # Честный итог: реализованный PnL МИНУС комиссии. Урок 28.12: владелец

@@ -587,7 +587,9 @@ export default function Dashboard() {
                realized_pnl: number; unrealized_pnl: number | null;
                open_positions: number | null;
                net_pnl?: number | null; total_result?: number | null;
-               portfolio_value?: number | null; available_cash?: number | null };
+               portfolio_value?: number | null; available_cash?: number | null;
+               day_pnl?: number; day_commission?: number;
+               d3_pnl?: number; d3_commission?: number };
   }
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [trLoading, setTrLoading] = useState(false);
@@ -1100,6 +1102,42 @@ export default function Dashboard() {
               })()}
             </div>
             <div className="stat-tile"
+                 title={`Прибыль или убыток ЗА ДЕНЬ по журналу сделок: реализованный PnL (закрытые сделки) и уплаченная комиссия отдельно. Плавающий PnL открытых бумаг — в соседней плитке «Сейчас по купленным акциям».`}>
+              {(() => {
+                const p = trades?.summary.day_pnl ?? 0;
+                const c = trades?.summary.day_commission ?? 0;
+                return (
+                  <>
+                    <div className={`stat-value ${p >= 0 ? 'buy' : 'sell'}`}>
+                      {p >= 0 ? '+' : ''}{money(p, true)}
+                    </div>
+                    <div className="stat-label">{p >= 0 ? 'Прибыль' : 'Убыток'} за день</div>
+                    <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
+                      − комиссия: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c)} ₽
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="stat-tile"
+                 title={`Прибыль или убыток ЗА 3 ДНЯ по журналу сделок: реализованный PnL (закрытые сделки) и уплаченная комиссия отдельно.`}>
+              {(() => {
+                const p = trades?.summary.d3_pnl ?? 0;
+                const c = trades?.summary.d3_commission ?? 0;
+                return (
+                  <>
+                    <div className={`stat-value ${p >= 0 ? 'buy' : 'sell'}`}>
+                      {p >= 0 ? '+' : ''}{money(p, true)}
+                    </div>
+                    <div className="stat-label">{p >= 0 ? 'Прибыль' : 'Убыток'} за 3 дня</div>
+                    <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
+                      − комиссия: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c)} ₽
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="stat-tile"
                  title={`Ориентировочная выручка от роста: сколько ₽ добавит счёту, если каждая бумага дойдёт до центра своего прогноза на 3 дня (прогнозный конус, ±1σ). Оценка по инерции рынка, НЕ гарантия. Записывается в журнал прогнозов и сверяется с фактом.${growthBreakdown ? `\n\n${growthBreakdown}` : ''}`}>
               {growth ? (
                 <>
@@ -1116,18 +1154,33 @@ export default function Dashboard() {
                 </>
               )}
             </div>
-            <div className="stat-tile"
+            <div className={`stat-tile stat-tile-wide ${(trades?.summary.net_pnl ?? 0) >= 0 ? 'is-win' : 'is-loss'}`}
                  title={`Честный итог автоторговли ЧИСТЫМИ: реализованный PnL закрытых сделок МИНУС комиссии (0.3% с оборота). Без вычета комиссии цифра обманчиво красива.${trades && trades.summary.trades > 0 ? `\n\nПлавающий PnL открытых позиций: ${money(trades.summary.unrealized_pnl, true)}.\nВесь итог по счёту (реализовано чистыми + плавающий): ${money(trades.summary.total_result, true)}.` : ''}`}>
               {trades && trades.summary.trades > 0 ? (
-                <>
-                  <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
-                    {money(trades.summary.net_pnl, true)}
+                <div className="wide-flex">
+                  <div className="wide-cell">
+                    <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                      {money(trades.summary.net_pnl, true)}
+                    </div>
+                    <div className="stat-label">Итого сделок · чистыми (рынок − комиссия)</div>
                   </div>
-                  <div className="stat-label">Итог сделок · чистыми (рынок − комиссия)</div>
-                  <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
-                    − комиссия всего: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(trades.summary.commissions ?? 0)} ₽
+                  <div className="wide-cell">
+                    <div className="stat-value muted" style={{ color: 'var(--red, #d6395e)' }}>
+                      −{new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(trades.summary.commissions ?? 0)} ₽
+                    </div>
+                    <div className="stat-label">комиссия за всё время</div>
                   </div>
-                </>
+                  <div className="wide-cell">
+                    <div className="stat-value">{trades.summary.trades}</div>
+                    <div className="stat-label">сделок всего ({trades.summary.buys} покупок / {trades.summary.sells} продаж)</div>
+                  </div>
+                  <div className="wide-cell">
+                    <div className={`stat-value ${(trades.summary.total_result ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                      {money(trades.summary.total_result, true)}
+                    </div>
+                    <div className="stat-label">весь итог по счёту (чистыми + плавающий)</div>
+                  </div>
+                </div>
               ) : (
                 <>
                   <div className="stat-value muted">—</div>
