@@ -2226,6 +2226,50 @@ def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = No
                                - float(summary.get("commissions") or 0.0), 2)
     try:
         pf = _portfolio_with_retry()
+        # Счётчики позиций по модели (владелец 30.12: «купил тикер — счётчик:
+        # сколько планируем, сколько комиссии, сколько дней ждать»): для каждой
+        # открытой позиции — дни в позиции, сколько ждать по режиму
+        # автопилота, комиссии по тикеру из журнала, плавающий PnL.
+        from .agent import MODES, current_mode
+        mode = current_mode()
+        mp = MODES.get(mode, MODES["day"])
+        hold_days = round(mp["max_holding_hours"] / 24)
+        plans = []
+        from datetime import datetime
+        for p in pf.get("positions", []):
+            tk = p.get("ticker", "")
+            brow = conn2 = None
+            try:
+                conn2 = create_connection(str(config.DB_PATH))
+                brow = conn2.execute(
+                    "SELECT MAX(ts), COALESCE(SUM(commission),0) FROM agent_trades "
+                    "WHERE ticker=? AND action='BUY'", (tk,)).fetchone()
+            finally:
+                if conn2:
+                    conn2.close()
+            last_buy = brow[0] if brow and brow[0] else None
+            comm = float(brow[1] or 0) if brow else 0.0
+            days_in = 0
+            if last_buy:
+                try:
+                    d = datetime.fromisoformat(last_buy.replace("T", " ")[:19])
+                    days_in = max(0, round((datetime.now() - d).total_seconds() / 86400, 1))
+                except Exception:  # noqa: BLE001
+                    days_in = 0
+            plans.append({
+                "ticker": tk,
+                "days_in": days_in,
+                "hold_days": hold_days,
+                "days_left": round(max(0, hold_days - days_in), 1),
+                "mode": mode,
+                "mode_title": mp["title"],
+                "commission_by_ticker": round(comm, 2),
+                "unrealized": p.get("unrealized_pnl_rub"),
+                "qty": p.get("quantity"),
+            })
+        summary["position_plans"] = plans
+        summary["mode"] = mode
+        summary["mode_title"] = mp["title"]
         summary["unrealized_pnl"] = round(
             sum(float(p.get("unrealized_pnl_rub") or 0.0)
                 for p in pf.get("positions", [])), 2)

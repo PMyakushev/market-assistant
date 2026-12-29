@@ -443,6 +443,9 @@ export default function SettingsPage() {
                   title="Проверить связь с Ollama: покажет список моделей, если всё работает. При ошибке — подскажет, что Ollama не запущена.">
             {busy === 'ollama' ? 'Проверка...' : 'Проверить Ollama'}
           </button>
+          {/* Результат проверки — СРАЗУ под кнопкой, а не внизу страницы */}
+          {busy === 'ollama' && <span className="muted">жду ответа Ollama…</span>}
+          {message && <span className="badge ok" style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: 640 }}>{message}</span>}
         </div>
       </div>
 

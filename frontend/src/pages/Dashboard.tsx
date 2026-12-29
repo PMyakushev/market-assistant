@@ -589,7 +589,11 @@ export default function Dashboard() {
                net_pnl?: number | null; total_result?: number | null;
                portfolio_value?: number | null; available_cash?: number | null;
                day_pnl?: number; day_commission?: number;
-               period_pnl?: number; period_commission?: number; period_trades?: number };
+               period_pnl?: number; period_commission?: number; period_trades?: number;
+               mode?: string; mode_title?: string;
+               position_plans?: { ticker: string; days_in: number; hold_days: number;
+                 days_left: number; mode: string; mode_title: string;
+                 commission_by_ticker: number; unrealized: number | null; qty: number | null }[] };
   }
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [trLoading, setTrLoading] = useState(false);
@@ -1129,31 +1133,26 @@ export default function Dashboard() {
               })()}
             </div>
             <div className="stat-tile"
-                 title={`СВОБОДНЫЙ ПЕРИОД: выбери календариком дни подряд (от и до) — покажу выручку (реализованный PnL закрытых сделок) и комиссию за этот диапазон. Период перечитывается сразу.`}>
+                 title={`СЧЁТЧИК ПОЗИЦИЙ ПО МОДЕЛИ АВТОПИЛОТА (сейчас: ${trades?.summary.mode_title ?? 'день'}). Для каждой купленной бумаги: сколько дней уже держим, сколько осталось ждать по правилам модели (лимит удержания), комиссия, которую эта бумага уже съела, и плавающий PnL. Полный список позиций со счётчиками — во вкладке «Сделки и заработок».`}>
               {(() => {
-                const p = trades?.summary.period_pnl ?? 0;
-                const c = trades?.summary.period_commission ?? 0;
-                const n = trades?.summary.period_trades ?? 0;
+                const plans = trades?.summary.position_plans ?? [];
+                if (plans.length === 0) return (
+                  <>
+                    <div className="stat-value muted">0</div>
+                    <div className="stat-label">позиций открыто — счётчиков планов нет</div>
+                  </>
+                );
+                const worst = plans.reduce((a, b) => ((b.unrealized ?? 0) < (a.unrealized ?? 0) ? b : a));
+                const totalComm = plans.reduce((s, p) => s + (p.commission_by_ticker ?? 0), 0);
                 return (
                   <>
-                    <div className={`stat-value ${p >= 0 ? 'buy' : 'sell'}`}>
-                      {p >= 0 ? '+' : ''}{money(p, true)}
-                    </div>
+                    <div className="stat-value">{plans.length}</div>
                     <div className="stat-label">
-                      {p >= 0 ? 'Выручка' : 'Убыток'} за выбранные дни
-                      <span className="muted"> · {n} сдел.</span>
+                      {worst.ticker}: в позиции {worst.days_in} дн · ждать ещё {worst.days_left} дн
+                      <span className="muted"> (лимит {worst.hold_days})</span>
                     </div>
                     <div className="stat-label" style={{ marginTop: 4, color: 'var(--red, #d6395e)' }}>
-                      − комиссия: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c)} ₽
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 7, alignItems: 'center' }}>
-                      <input type="date" value={pfRange.from} className="form-input"
-                             style={{ padding: '2px 4px', fontSize: 11 }}
-                             onChange={(e) => setPfRange({ ...pfRange, from: e.target.value })} />
-                      <span className="muted" style={{ fontSize: 11 }}>→</span>
-                      <input type="date" value={pfRange.to} className="form-input"
-                             style={{ padding: '2px 4px', fontSize: 11 }}
-                             onChange={(e) => setPfRange({ ...pfRange, to: e.target.value })} />
+                      − комиссий по позициям: {new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(totalComm)} ₽
                     </div>
                   </>
                 );
@@ -1179,28 +1178,28 @@ export default function Dashboard() {
             <div className={`stat-tile stat-tile-wide ${(trades?.summary.net_pnl ?? 0) >= 0 ? 'is-win' : 'is-loss'}`}
                  title={`Честный итог автоторговли ЧИСТЫМИ: реализованный PnL закрытых сделок МИНУС комиссии (0.3% с оборота). Без вычета комиссии цифра обманчиво красива.${trades && trades.summary.trades > 0 ? `\n\nПлавающий PnL открытых позиций: ${money(trades.summary.unrealized_pnl, true)}.\nВесь итог по счёту (реализовано чистыми + плавающий): ${money(trades.summary.total_result, true)}.` : ''}`}>
               {trades && trades.summary.trades > 0 ? (
-                <div className="wide-flex">
-                  <div className="wide-cell">
-                    <div className={`stat-value ${(trades.summary.realized_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                <div className="wide-lines">
+                  <div className="wide-line">
+                    <span>1. Заработано на закрытых сделках</span>
+                    <b className={(trades.summary.realized_pnl ?? 0) >= 0 ? 'tone-pos' : 'tone-neg'}>
                       {money(trades.summary.realized_pnl, true)}
-                    </div>
-                    <div className="stat-label">заработано на закрытых сделках (продал — купил дороже / продал дороже)</div>
+                    </b>
                   </div>
-                  <div className="wide-cell">
-                    <div className="stat-value" style={{ color: 'var(--red, #d6395e)' }}>
+                  <div className="wide-line">
+                    <span>2. Уплачено комиссий за всё время</span>
+                    <b style={{ color: 'var(--red, #d6395e)' }}>
                       −{new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(trades.summary.commissions ?? 0))} ₽
-                    </div>
-                    <div className="stat-label">уплачено комиссий за всё время (0.3% с оборота)</div>
+                    </b>
                   </div>
-                  <div className="wide-cell">
-                    <div className={`stat-value ${(trades.summary.net_pnl ?? 0) >= 0 ? 'buy' : 'sell'}`}>
+                  <div className="wide-line">
+                    <span>3. Итого чистыми (1 − 2)</span>
+                    <b className={(trades.summary.net_pnl ?? 0) >= 0 ? 'tone-pos' : 'tone-neg'}>
                       {money(trades.summary.net_pnl, true)}
-                    </div>
-                    <div className="stat-label">итого чистыми = заработано минус комиссии</div>
+                    </b>
                   </div>
-                  <div className="wide-cell">
-                    <div className="stat-value">{trades.summary.trades}</div>
-                    <div className="stat-label">сделок всего · {trades.summary.buys} покупок / {trades.summary.sells} продаж</div>
+                  <div className="wide-line">
+                    <span>4. Позиций открыто · всего сделок</span>
+                    <b>{trades.summary.open_positions ?? 0} · {trades.summary.trades} ({trades.summary.buys} покупок / {trades.summary.sells} продаж)</b>
                   </div>
                 </div>
               ) : (
@@ -1366,6 +1365,146 @@ export default function Dashboard() {
           </p>
         )}
       </div>
+<div className="panel signal-panel">
+            <h2>Что делать? — спроси модель</h2>
+            <div className="signal-buttons">
+              <button className={`sig-btn buy ${action === 'BUY' ? 'lit' : ''}`}
+                      onClick={analyze} disabled={analyzing}
+                      title="Полный разбор бумаги моделью с вопросом «стоит ли покупать»: свечи и индикаторы (RSI, SMA, Калман, Боллинджер), 5 стратегий голосованием, новости с горячими словами, дивиденды, режим рынка. Ответ: вердикт с полосой уверенности, стоп и тейк. Вердикт проверяет риск-фильтр — опасное решение он ЗАПРЕТИТ и объяснит почему. Модель может ответить и «не покупать». Занимает до минуты.">
+                <span className="sig-icon">▲</span>КУПИТЬ
+              </button>
+              <button className={`sig-btn hold ${action === 'HOLD' ? 'lit' : ''}`}
+                      onClick={analyze} disabled={analyzing}
+                      title="Тот же полный разбор моделью, но с вопросом «держать ли текущую позицию»: стоит ли сидеть в бумаге или пора фиксировать. Ответ: вердикт + уверенность + обновлённые стоп/тейк. Занимает до минуты.">
+                <span className="sig-icon">◆</span>ДЕРЖАТЬ
+              </button>
+              <button className={`sig-btn sell ${action === 'SELL' ? 'lit' : ''}`}
+                      onClick={analyze} disabled={analyzing}
+                      title="Полный разбор с вопросом «продавать ли»: модель оценит тренд, новости и риски падения. Если решит продавать — покажет уверенность и обоснование; продажу исполняет кнопка «✓ Исполнить» на вердикте. Занимает до минуты.">
+                <span className="sig-icon">▼</span>ПРОДАТЬ
+              </button>
+            </div>
+            {analyzing && <p className="muted">⏳ Модель смотрит свечи, новости, режим рынка и риск-правила…</p>}
+            {!analyzing && !decision && (
+              <div className="muted" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.55 }}>
+                <b>Как это работает:</b> выбери бумагу (поле с тикером выше) и нажми кнопку
+                с тем действием, которое собираешься сделать — <b>▲ КУПИТЬ</b>, <b>◆ ДЕРЖАТЬ</b> или
+                <b> ▼ ПРОДАТЬ</b>. Модель сама проанализирует свечи, объёмы, новости и режим
+                рынка и ответит: стоит ли это делать, с какой уверенностью, где поставить
+                стоп-лосс и тейк-профит и какие главные риски. Если решение опасное —
+                риск-фильтр <b>ЗАПРЕТИТ</b> покупку и объяснит почему.
+              </div>
+            )}
+            {decision && !analyzing && (
+              <div className={`verdict ${verdictClass}`}>
+                <div className="verdict-head">
+                  <span className="verdict-title">{verdictText}</span>
+                  {decision.risk_ok
+                    ? <span className="badge ok">риск-фильтр: пропущено</span>
+                    : <span className="badge block">риск-фильтр: ЗАПРЕЩЕНО</span>}
+                </div>
+                {typeof confidence === 'number' && (
+                  <div className="conf-bar" title={`Уверенность модели: ${confidence}/100`}>
+                    <div className={`conf-fill ${verdictClass}`} style={{ width: `${Math.max(0, Math.min(100, confidence))}%` }} />
+                    <span className="conf-num">{confidence}/100</span>
+                  </div>
+                )}
+                <div className="kv verdict-kv">
+                  <span className="k">Цена</span><span>{decision.price}</span>
+                  <span className="k">Лотов</span><span>{decision.decision.quantity_lots ?? '—'}</span>
+                  <span className="k">Стоп-лосс / Тейк</span>
+                  <span>{decision.decision.stop_loss_price ?? '—'} / {decision.decision.take_profit_price ?? '—'}</span>
+                  <span className="k">Risk/Reward</span><span>{decision.decision.risk_reward_ratio ?? '—'}</span>
+                  <span className="k">Фаза</span><span>{decision.phase}</span>
+                </div>
+                {!!decision.hot_words?.length && (
+                  <div style={{ margin: '6px 0' }}>
+                    <span className="muted" style={{ fontSize: 12 }}>🔥 Горячие слова: </span>
+                    {decision.hot_words.map((h, i) => (
+                      <span key={i}
+                            className={`badge ${h.tone > 0 ? 'ok' : 'block'}`}
+                            style={{ marginRight: 4 }}
+                            title={h.title}>{h.tone > 0 ? '+' : ''}{h.word} ({h.tone > 0 ? '+' : ''}{h.tone})</span>
+                    ))}
+                  </div>
+                )}
+                <p className="reason">{decision.decision.reason || '—'}</p>
+                {decision.risk_reasons.length > 0 && (
+                  <ul className="risk-reasons">
+                    {decision.risk_reasons.map((r, i) => <li key={i}>{r}</li>)}
+                  </ul>
+                )}
+                {decision.risk_ok && action !== '' && action !== 'HOLD' && (
+                  <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+                    {action === 'BUY' && (
+                      <input type="number" min={1} max={100000}
+                             style={{ width: 90 }}
+                             value={manualLots}
+                             title="Сколько лотов купить. 1 лот — минимальная единица сделки (у разных бумаг в лоте разное число акций, см. «лот» в разборе). Больше, чем хватает свободных денег, купить не дадут."
+                             onChange={(e) => setManualLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
+                    )}
+                    <button className="primary"
+                            onClick={() => executeAdvice(ticker, action, action === 'BUY' ? manualLots : undefined)}
+                            title={action === 'BUY'
+                              ? `Отправить на биржу реальный ордер: купить ${manualLots} лот(ов) ${ticker} лимитной заявкой по рынку + стоп-лосс из совета. Спросит подтверждение.`
+                              : `Отправить на биржу реальный ордер: продать всю позицию ${ticker} по рынку. Спросит подтверждение.`}>
+                      {action === 'BUY' ? `✓ Купить ${manualLots} лот(ов) ${ticker}` : `✓ Продать ${ticker}`}
+                    </button>
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      реальный ордер: {action === 'BUY' ? `${manualLots} лот(ов) лимитной заявкой` : 'вся позиция по рынку'} + стоп из совета — то же, что кнопка
+                      «Исполнить» во вкладке «Автопилот»
+                    </span>
+                  </div>
+                )}
+                {execMsg && <p className="muted" style={{ marginTop: 6 }}>{execMsg}</p>}
+              </div>
+            )}
+
+            {/* ===== Платный GPT-советник: голос №3 из трёх ===== */}
+            <div className="gpt-row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+              <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="muted" style={{ fontSize: 13 }}>🧠 Платный GPT (вес 60%):</span>
+                <button className="secondary" onClick={connectGpt} disabled={gptBusy}
+                        title="Открыть окно Chrome с getmerlin.in (подключение и подтверждение входа также живут в Настройках). Войди руками и нажми «✅ Я вошёл» — никаких таймеров, момент входа регулируешь ты.">
+                  {gptBusy ? '...' : '🔌 Подключить GPT'}
+                </button>
+                <button className="secondary" onClick={confirmGpt} disabled={gptBusy}
+                        title="Я закончил авторизацию в открытом окне — проверить и разрешить вопросы.">
+                  {gptBusy ? '...' : '✅ Я вошёл'}
+                </button>
+                <button className="primary" onClick={askGpt} disabled={gptBusy}
+                        title="Задать платному GPT тот же вопрос: стоит ли покупать/продавать {ticker} сейчас. Его ответ имеет вес 60% против 40% у локальной модели, сохраняется в журнал и подмешивается в промпт локальной модели — она учится. Занимает до 4 минут.">
+                  {gptBusy ? '⏳ GPT думает (до 4 мин)...' : `💬 Спросить GPT про ${ticker}`}
+                </button>
+                <button className="secondary" onClick={fetchGpt} disabled={gptBusy}
+                        title="Прочитать последнюю реплику из окна GPT по {ticker}. Если авто-ловушка не дождалась (GPT думал дольше таймаута) — забери ответ этой кнопкой; он сохранится в журнал мнений.">
+                  {gptBusy ? '...' : '📥 Забрать ответ'}
+                </button>
+              </div>
+              {gptMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{gptMsg}</p>}
+              {gptAnswer && gptAnswer.final.verdict != null && (
+                <div className="gpt-answer" style={{ marginTop: 10 }}>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <span className="muted" style={{ fontSize: 13 }}>Итог:</span>
+                    <b>{gptAnswer.final.verdict}</b>
+                    <span className="muted" style={{ fontSize: 13 }}>уверенность (0.4×локал + 0.6×GPT):</span>
+                    <div className="conf-bar" style={{ flex: '0 0 160px' }}
+                         title={`Локальная: ${gptAnswer.local.verdict ?? '—'} ${gptAnswer.local.confidence ?? '—'}/100; GPT: ${gptAnswer.gpt.verdict ?? '—'} ${gptAnswer.gpt.confidence ?? '—'}/100`}>
+                      <div className={`conf-fill ${gptAnswer.final.verdict === 'BUY' ? 'buy' : gptAnswer.final.verdict === 'SELL' ? 'sell' : 'hold'}`}
+                           style={{ width: `${Math.max(0, Math.min(100, gptAnswer.final.confidence ?? 0))}%` }} />
+                      <span className="conf-num">{gptAnswer.final.confidence ?? '—'}/100</span>
+                    </div>
+                    <span className={`badge ${gptAnswer.final.agreement ? 'ok' : 'block'}`}>
+                      {gptAnswer.final.agreement ? 'модели согласны' : 'модели расходятся'}
+                    </span>
+                  </div>
+                  <pre className="reason" style={{ whiteSpace: 'pre-wrap', marginTop: 8, fontSize: 13 }}>{gptAnswer.answer}</pre>
+                </div>
+              )}
+            </div>
+          </div>
+
+          
       </>)}
 
       {tab === 'agent' && (<>
@@ -1539,6 +1678,27 @@ export default function Dashboard() {
             <span className="muted">комиссии ≈ {money(trades.summary.commissions)} (0.3%)</span>
           </div>
         )}
+        {/* Выбор периода календариком: подряд дни — выручка и комиссия (владелец 30.12) */}
+        <div className="row" style={{ marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>📅 Выбери дни подряд:</span>
+          <input type="date" value={pfRange.from} className="form-input"
+                 style={{ padding: '4px 8px', fontSize: 13 }}
+                 title="Начало периода (включительно) — выручка и комиссия считаются по закрытым сделкам из журнала"
+                 onChange={(e) => setPfRange({ ...pfRange, from: e.target.value })} />
+          <span className="muted">→</span>
+          <input type="date" value={pfRange.to} className="form-input"
+                 style={{ padding: '4px 8px', fontSize: 13 }}
+                 title="Конец периода (включительно)"
+                 onChange={(e) => setPfRange({ ...pfRange, to: e.target.value })} />
+          {trades && (
+            <span className="muted" style={{ fontSize: 13 }}>
+              за период: <b className={(trades.summary.period_pnl ?? 0) >= 0 ? 'tone-pos' : 'tone-neg'}>
+                {money(trades.summary.period_pnl, true)}</b> выручка ·
+              <b style={{ color: 'var(--red, #d6395e)' }}> −{money(trades.summary.period_commission)}</b> комиссия ·
+              {' '}{trades.summary.period_trades ?? 0} сделок
+            </span>
+          )}
+        </div>
         {trades && trades.summary.trades > 0 && (() => {
           const closed = trades.items.filter((t) => t.pnl != null);
           const wins = closed.filter((t) => (t.pnl ?? 0) > 0).length;
@@ -1634,145 +1794,6 @@ export default function Dashboard() {
       {/* ===== 2. Кабина: сигнал слева, новости справа ===== */}
       <div className="cockpit">
         <div className="cockpit-main">
-          <div className="panel signal-panel">
-            <h2>Что делать? — спроси модель</h2>
-            <div className="signal-buttons">
-              <button className={`sig-btn buy ${action === 'BUY' ? 'lit' : ''}`}
-                      onClick={analyze} disabled={analyzing}
-                      title="Полный разбор бумаги моделью с вопросом «стоит ли покупать»: свечи и индикаторы (RSI, SMA, Калман, Боллинджер), 5 стратегий голосованием, новости с горячими словами, дивиденды, режим рынка. Ответ: вердикт с полосой уверенности, стоп и тейк. Вердикт проверяет риск-фильтр — опасное решение он ЗАПРЕТИТ и объяснит почему. Модель может ответить и «не покупать». Занимает до минуты.">
-                <span className="sig-icon">▲</span>КУПИТЬ
-              </button>
-              <button className={`sig-btn hold ${action === 'HOLD' ? 'lit' : ''}`}
-                      onClick={analyze} disabled={analyzing}
-                      title="Тот же полный разбор моделью, но с вопросом «держать ли текущую позицию»: стоит ли сидеть в бумаге или пора фиксировать. Ответ: вердикт + уверенность + обновлённые стоп/тейк. Занимает до минуты.">
-                <span className="sig-icon">◆</span>ДЕРЖАТЬ
-              </button>
-              <button className={`sig-btn sell ${action === 'SELL' ? 'lit' : ''}`}
-                      onClick={analyze} disabled={analyzing}
-                      title="Полный разбор с вопросом «продавать ли»: модель оценит тренд, новости и риски падения. Если решит продавать — покажет уверенность и обоснование; продажу исполняет кнопка «✓ Исполнить» на вердикте. Занимает до минуты.">
-                <span className="sig-icon">▼</span>ПРОДАТЬ
-              </button>
-            </div>
-            {analyzing && <p className="muted">⏳ Модель смотрит свечи, новости, режим рынка и риск-правила…</p>}
-            {!analyzing && !decision && (
-              <div className="muted" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.55 }}>
-                <b>Как это работает:</b> выбери бумагу (поле с тикером выше) и нажми кнопку
-                с тем действием, которое собираешься сделать — <b>▲ КУПИТЬ</b>, <b>◆ ДЕРЖАТЬ</b> или
-                <b> ▼ ПРОДАТЬ</b>. Модель сама проанализирует свечи, объёмы, новости и режим
-                рынка и ответит: стоит ли это делать, с какой уверенностью, где поставить
-                стоп-лосс и тейк-профит и какие главные риски. Если решение опасное —
-                риск-фильтр <b>ЗАПРЕТИТ</b> покупку и объяснит почему.
-              </div>
-            )}
-            {decision && !analyzing && (
-              <div className={`verdict ${verdictClass}`}>
-                <div className="verdict-head">
-                  <span className="verdict-title">{verdictText}</span>
-                  {decision.risk_ok
-                    ? <span className="badge ok">риск-фильтр: пропущено</span>
-                    : <span className="badge block">риск-фильтр: ЗАПРЕЩЕНО</span>}
-                </div>
-                {typeof confidence === 'number' && (
-                  <div className="conf-bar" title={`Уверенность модели: ${confidence}/100`}>
-                    <div className={`conf-fill ${verdictClass}`} style={{ width: `${Math.max(0, Math.min(100, confidence))}%` }} />
-                    <span className="conf-num">{confidence}/100</span>
-                  </div>
-                )}
-                <div className="kv verdict-kv">
-                  <span className="k">Цена</span><span>{decision.price}</span>
-                  <span className="k">Лотов</span><span>{decision.decision.quantity_lots ?? '—'}</span>
-                  <span className="k">Стоп-лосс / Тейк</span>
-                  <span>{decision.decision.stop_loss_price ?? '—'} / {decision.decision.take_profit_price ?? '—'}</span>
-                  <span className="k">Risk/Reward</span><span>{decision.decision.risk_reward_ratio ?? '—'}</span>
-                  <span className="k">Фаза</span><span>{decision.phase}</span>
-                </div>
-                {!!decision.hot_words?.length && (
-                  <div style={{ margin: '6px 0' }}>
-                    <span className="muted" style={{ fontSize: 12 }}>🔥 Горячие слова: </span>
-                    {decision.hot_words.map((h, i) => (
-                      <span key={i}
-                            className={`badge ${h.tone > 0 ? 'ok' : 'block'}`}
-                            style={{ marginRight: 4 }}
-                            title={h.title}>{h.tone > 0 ? '+' : ''}{h.word} ({h.tone > 0 ? '+' : ''}{h.tone})</span>
-                    ))}
-                  </div>
-                )}
-                <p className="reason">{decision.decision.reason || '—'}</p>
-                {decision.risk_reasons.length > 0 && (
-                  <ul className="risk-reasons">
-                    {decision.risk_reasons.map((r, i) => <li key={i}>{r}</li>)}
-                  </ul>
-                )}
-                {decision.risk_ok && action !== '' && action !== 'HOLD' && (
-                  <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-                    {action === 'BUY' && (
-                      <input type="number" min={1} max={100000}
-                             style={{ width: 90 }}
-                             value={manualLots}
-                             title="Сколько лотов купить. 1 лот — минимальная единица сделки (у разных бумаг в лоте разное число акций, см. «лот» в разборе). Больше, чем хватает свободных денег, купить не дадут."
-                             onChange={(e) => setManualLots(Math.max(1, parseInt(e.target.value || '1', 10) || 1))} />
-                    )}
-                    <button className="primary"
-                            onClick={() => executeAdvice(ticker, action, action === 'BUY' ? manualLots : undefined)}
-                            title={action === 'BUY'
-                              ? `Отправить на биржу реальный ордер: купить ${manualLots} лот(ов) ${ticker} лимитной заявкой по рынку + стоп-лосс из совета. Спросит подтверждение.`
-                              : `Отправить на биржу реальный ордер: продать всю позицию ${ticker} по рынку. Спросит подтверждение.`}>
-                      {action === 'BUY' ? `✓ Купить ${manualLots} лот(ов) ${ticker}` : `✓ Продать ${ticker}`}
-                    </button>
-                    <span className="muted" style={{ fontSize: 12 }}>
-                      реальный ордер: {action === 'BUY' ? `${manualLots} лот(ов) лимитной заявкой` : 'вся позиция по рынку'} + стоп из совета — то же, что кнопка
-                      «Исполнить» во вкладке «Автопилот»
-                    </span>
-                  </div>
-                )}
-                {execMsg && <p className="muted" style={{ marginTop: 6 }}>{execMsg}</p>}
-              </div>
-            )}
-
-            {/* ===== Платный GPT-советник: голос №3 из трёх ===== */}
-            <div className="gpt-row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-              <div className="row" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="muted" style={{ fontSize: 13 }}>🧠 Платный GPT (вес 60%):</span>
-                <button className="secondary" onClick={connectGpt} disabled={gptBusy}
-                        title="Открыть окно Chrome с getmerlin.in (подключение и подтверждение входа также живут в Настройках). Войди руками и нажми «✅ Я вошёл» — никаких таймеров, момент входа регулируешь ты.">
-                  {gptBusy ? '...' : '🔌 Подключить GPT'}
-                </button>
-                <button className="secondary" onClick={confirmGpt} disabled={gptBusy}
-                        title="Я закончил авторизацию в открытом окне — проверить и разрешить вопросы.">
-                  {gptBusy ? '...' : '✅ Я вошёл'}
-                </button>
-                <button className="primary" onClick={askGpt} disabled={gptBusy}
-                        title="Задать платному GPT тот же вопрос: стоит ли покупать/продавать {ticker} сейчас. Его ответ имеет вес 60% против 40% у локальной модели, сохраняется в журнал и подмешивается в промпт локальной модели — она учится. Занимает до 4 минут.">
-                  {gptBusy ? '⏳ GPT думает (до 4 мин)...' : `💬 Спросить GPT про ${ticker}`}
-                </button>
-                <button className="secondary" onClick={fetchGpt} disabled={gptBusy}
-                        title="Прочитать последнюю реплику из окна GPT по {ticker}. Если авто-ловушка не дождалась (GPT думал дольше таймаута) — забери ответ этой кнопкой; он сохранится в журнал мнений.">
-                  {gptBusy ? '...' : '📥 Забрать ответ'}
-                </button>
-              </div>
-              {gptMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{gptMsg}</p>}
-              {gptAnswer && gptAnswer.final.verdict != null && (
-                <div className="gpt-answer" style={{ marginTop: 10 }}>
-                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                    <span className="muted" style={{ fontSize: 13 }}>Итог:</span>
-                    <b>{gptAnswer.final.verdict}</b>
-                    <span className="muted" style={{ fontSize: 13 }}>уверенность (0.4×локал + 0.6×GPT):</span>
-                    <div className="conf-bar" style={{ flex: '0 0 160px' }}
-                         title={`Локальная: ${gptAnswer.local.verdict ?? '—'} ${gptAnswer.local.confidence ?? '—'}/100; GPT: ${gptAnswer.gpt.verdict ?? '—'} ${gptAnswer.gpt.confidence ?? '—'}/100`}>
-                      <div className={`conf-fill ${gptAnswer.final.verdict === 'BUY' ? 'buy' : gptAnswer.final.verdict === 'SELL' ? 'sell' : 'hold'}`}
-                           style={{ width: `${Math.max(0, Math.min(100, gptAnswer.final.confidence ?? 0))}%` }} />
-                      <span className="conf-num">{gptAnswer.final.confidence ?? '—'}/100</span>
-                    </div>
-                    <span className={`badge ${gptAnswer.final.agreement ? 'ok' : 'block'}`}>
-                      {gptAnswer.final.agreement ? 'модели согласны' : 'модели расходятся'}
-                    </span>
-                  </div>
-                  <pre className="reason" style={{ whiteSpace: 'pre-wrap', marginTop: 8, fontSize: 13 }}>{gptAnswer.answer}</pre>
-                </div>
-              )}
-            </div>
-          </div>
-
           {/* ===== Свинг-режим 1–3 дня: колебания + мини-бэктесты ===== */}
           <div className="panel swing-panel">
             <h2>⟲ Свинг 1–3 дня: <b>{ticker}</b>
@@ -1808,68 +1829,79 @@ export default function Dashboard() {
                     </div>
                   ))}
                 </div>
-                <table className="deals swing-bt" style={{ marginTop: 10 }}>
-                  <thead>
-                    <tr>
-                      <th>Бэктест {ticker} · 180 дней</th><th>Доход</th><th>α к LQDT</th>
-                      <th>Сделок</th><th>Винрейт</th><th>Просадка</th><th>Выходы</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {swing.backtests.map((b) => (
-                      <tr key={b.strategy} title={SWING_LABELS[b.strategy] ?? b.strategy}>
-                        <td>{SWING_LABELS[b.strategy] ?? b.strategy}</td>
-                        <td className={(b['total_return_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
-                          {b['total_return_%'] == null ? '—' : `${b['total_return_%'] > 0 ? '+' : ''}${b['total_return_%']}%`}
-                        </td>
-                        <td className={(b['alpha_vs_risk_free_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
-                          {b['alpha_vs_risk_free_%'] == null ? '—' : `${b['alpha_vs_risk_free_%'] > 0 ? '+' : ''}${b['alpha_vs_risk_free_%']}%`}
-                        </td>
-                        <td>{b.trades ?? '—'}</td>
-                        <td>{b['win_rate_%'] == null ? '—' : `${b['win_rate_%']}%`}</td>
-                        <td className="tone-neg">{b['max_drawdown_%'] == null ? '—' : `${b['max_drawdown_%']}%`}</td>
-                        <td className="muted" style={{ fontSize: 11 }}>
-                          {b.exit_reasons?.take ?? 0}тейк/{b.exit_reasons?.stop ?? 0}стоп/{b.exit_reasons?.time ?? 0}t/{b.exit_reasons?.signal ?? 0}с
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
                 <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
-                  Свинг-режим — это ставка на <b>математические колебания</b>: покупаем аномальный
-                  провал, выходим на возврате к средней либо по time-stop 3 дня / стопу −2% / тейку +3%.
-                  Это НЕ общий ансамбль: на растущем тренде свинг честно ждёт отката, а не советует
-                  продавать позицию. Бэктест — по истории 180 дней с комиссией {swing['fee_%']}% (активный тариф).
+                  Горизонт 1–3 дня — это time-stop модели: качели обычно отыгрываются за 1–3 сессии,
+                  поэтому дольше не держим. Каждый вердикт дня пишется в журнал свинг-сигналов и через
+                  3 торговых дня сверяется с фактом (см. «живые сигналы» под стрелкой) — так модель
+                  сама видит, попадает она или нет.
                 </p>
-                {swingAcc && swingAcc.total.n > 0 && (
-                  <div className="swing-acc">
-                    <span className="muted">🧾 Живые сигналы:</span>{' '}
-                    <span className="tone-pos">{swingAcc.total.win} верных</span> ·{' '}
-                    <span className="tone-neg">{swingAcc.total.loss} неверных</span> ·{' '}
-                    <b>винрейт {swingAcc.total['win_rate_%']}%</b>
-                    {swingAcc.pending > 0 && <span className="muted"> · ждут сверки: {swingAcc.pending}</span>}
-                    <span className="muted" style={{ fontSize: 11 }}> (вход на след. открытии, выход через 3 дня; вердикт дня пишется в журнал автоматически)</span>
-                    {swingAcc.weeks.length > 0 && (
-                      <div className="swing-acc-weeks">
-                        {swingAcc.weeks.slice(-4).map((w) => (
-                          <span key={w.week} className="bucket-line" style={{ fontSize: 12 }}>
-                            <span>{w.week}</span>
-                            <span className={w['win_rate_%'] >= 50 ? 'tone-pos' : 'tone-neg'}>
-                              {w.win}/{w.n} · {w['win_rate_%']}% · ср. движение {w['avg_chg_%']}%
-                            </span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {swingAcc && swingAcc.total.n === 0 && (
-                  <p className="muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
-                    🧾 Живые сигналы: сверённых пока нет{swingAcc.pending > 0
-                      ? ` — в журнале ${swingAcc.pending} сигнал(а/ов), первый вердикт появится через 3 торговых дня`
-                      : ' — каждый вердикт ВХОД/ВЫХОД дня записывается в журнал автоматически'}. Недельный винрейт появится здесь.
+                <details style={{ marginTop: 10 }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+                    📖 Расчёты: бэктест 180 дней, живые сигналы и расшифровка всех слов
+                  </summary>
+                  <table className="deals swing-bt" style={{ marginTop: 10 }}>
+                    <thead>
+                      <tr>
+                        <th>Бэктест {ticker} · 180 дней</th><th>Доход</th><th>α к LQDT</th>
+                        <th>Сделок</th><th>Винрейт</th><th>Просадка</th><th>Выходы</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {swing.backtests.map((b) => (
+                        <tr key={b.strategy} title={SWING_LABELS[b.strategy] ?? b.strategy}>
+                          <td>{SWING_LABELS[b.strategy] ?? b.strategy}</td>
+                          <td className={(b['total_return_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
+                            {b['total_return_%'] == null ? '—' : `${b['total_return_%'] > 0 ? '+' : ''}${b['total_return_%']}%`}
+                          </td>
+                          <td className={(b['alpha_vs_risk_free_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
+                            {b['alpha_vs_risk_free_%'] == null ? '—' : `${b['alpha_vs_risk_free_%'] > 0 ? '+' : ''}${b['alpha_vs_risk_free_%']}%`}
+                          </td>
+                          <td>{b.trades ?? '—'}</td>
+                          <td>{b['win_rate_%'] == null ? '—' : `${b['win_rate_%']}%`}</td>
+                          <td className="tone-neg">{b['max_drawdown_%'] == null ? '—' : `${b['max_drawdown_%']}%`}</td>
+                          <td className="muted" style={{ fontSize: 11 }}>
+                            {b.exit_reasons?.take ?? 0}тейк/{b.exit_reasons?.stop ?? 0}стоп/{b.exit_reasons?.time ?? 0}t/{b.exit_reasons?.signal ?? 0}с
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
+                    Свинг-режим — это ставка на <b>математические колебания</b>: покупаем аномальный
+                    провал, выходим на возврате к средней либо по time-stop 3 дня / стопу −2% / тейку +3%.
+                    Это НЕ общий ансамбль: на растущем тренде свинг честно ждёт отката, а не советует
+                    продавать позицию. Бэктест — по истории 180 дней с комиссией {swing['fee_%']}% (активный тариф).
                   </p>
-                )}
+                  {swingAcc && swingAcc.total.n > 0 && (
+                    <div className="swing-acc">
+                      <span className="muted">🧾 Живые сигналы:</span>{' '}
+                      <span className="tone-pos">{swingAcc.total.win} верных</span> ·{' '}
+                      <span className="tone-neg">{swingAcc.total.loss} неверных</span> ·{' '}
+                      <b>винрейт {swingAcc.total['win_rate_%']}%</b>
+                      {swingAcc.pending > 0 && <span className="muted"> · ждут сверки: {swingAcc.pending}</span>}
+                      <span className="muted" style={{ fontSize: 11 }}> (вход на след. открытии, выход через 3 дня; вердикт дня пишется в журнал автоматически)</span>
+                      {swingAcc.weeks.length > 0 && (
+                        <div className="swing-acc-weeks">
+                          {swingAcc.weeks.slice(-4).map((w) => (
+                            <span key={w.week} className="bucket-line" style={{ fontSize: 12 }}>
+                              <span>{w.week}</span>
+                              <span className={w['win_rate_%'] >= 50 ? 'tone-pos' : 'tone-neg'}>
+                                {w.win}/{w.n} · {w['win_rate_%']}% · ср. движение {w['avg_chg_%']}%
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {swingAcc && swingAcc.total.n === 0 && (
+                    <p className="muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
+                      🧾 Живые сигналы: сверённых пока нет{swingAcc.pending > 0
+                        ? ` — в журнале ${swingAcc.pending} сигнал(а/ов), первый вердикт появится через 3 торговых дня`
+                        : ' — каждый вердикт ВХОД/ВЫХОД дня записывается в журнал автоматически'}. Недельный винрейт появится здесь.
+                    </p>
+                  )}
+                </details>
               </>
             )}
             {swing?.error && <p className="muted">{swing.error}</p>}
@@ -1940,43 +1972,81 @@ export default function Dashboard() {
             </h2>
             {!styles && !stylesLoading && <p className="muted">Сигналы моделей не считались — нажми «↻».</p>}
             {styles?.error && <p className="muted">{styles.error}</p>}
-            {styles && !styles.error && (
-              <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'stretch' }}>
-                {styles.items.map((s) => (
-                  <div key={s.id} className="swing-sig-item" style={{ flex: '1 1 260px', minWidth: 250 }}
-                       title={`${s.name}. Вход: ${s.entry_rule}. Выход: ${s.exit_rule}`}>
-                    <div className="swing-sig-name" style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                      <b>{s.name}</b>
-                      <span className="muted" style={{ fontSize: 11 }}>⏱ {s.horizon}</span>
-                    </div>
-                    <div className="swing-sig-act" style={{ marginTop: 4 }}>
-                      <span className={`badge ${s.action === 'BUY' ? 'buy' : s.action === 'EXIT' ? 'sell' : 'hold'}`}>
-                        {s.action === 'BUY' ? 'ВХОД СЕЙЧАС' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}
-                      </span>
-                      <span className="muted" style={{ fontSize: 12 }}> уверенность {s.confidence}</span>
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Вход: {s.entry_rule}</div>
-                    <div className="muted" style={{ fontSize: 12 }}>Выход: {s.exit_rule}</div>
-                    {s.reasons.length > 0 && (
-                      <div style={{ fontSize: 12, marginTop: 4 }}>Сейчас: {s.reasons[0]}</div>
-                    )}
-                    <div className="muted" style={{ fontSize: 11, marginTop: 4, borderTop: '1px solid var(--border)', paddingTop: 4 }}>
-                      📊 История её правил: сделок {s.backtest.trades}{s.backtest.open && ' (последняя ещё открыта)'}
-                      {s.backtest['win_rate_%'] != null && <> · винрейт <b className={s.backtest['win_rate_%']! >= 50 ? 'tone-pos' : 'tone-neg'}>{s.backtest['win_rate_%']}%</b></>}
-                      {s.backtest['total_return_%'] != null && <> · итог <b className={s.backtest['total_return_%']! >= 0 ? 'tone-pos' : 'tone-neg'}>{s.backtest['total_return_%']! > 0 ? '+' : ''}{s.backtest['total_return_%']}%</b></>}
-                      {s.backtest['avg_trade_%'] != null && <> · средняя {s.backtest['avg_trade_%']! > 0 ? '+' : ''}{s.backtest['avg_trade_%']}%</>}
-                    </div>
+            {styles && !styles.error && (() => {
+              const buys = styles.items.filter((s) => s.action === 'BUY');
+              const exits = styles.items.filter((s) => s.action === 'EXIT');
+              const best = styles.items
+                .filter((s) => (s.backtest.trades ?? 0) >= 3 && s.backtest['total_return_%'] != null)
+                .sort((a, b) => (b.backtest['total_return_%'] ?? -999) - (a.backtest['total_return_%'] ?? -999))[0];
+              return (
+              <>
+                {/* Вывод на цифрах тикера — то, что видно без раскрытия */}
+                <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px', margin: '8px 0' }}>
+                  <div style={{ fontSize: 14 }}>
+                    <b>Вывод по {ticker}:</b>{' '}
+                    {buys.length > 0
+                      ? <b className="tone-pos">{buys.length} из {styles.items.length} моделей говорят «купить/держать»</b>
+                      : exits.length > 0
+                        ? <b className="tone-neg">входить сейчас не стоит — {exits.length} модель(и) дают «выход»</b>
+                        : <b>все модели в режиме «ждать» — интересного входа нет</b>}
+                    {' · по истории правил на этой бумаге '}
+                    {best && best.backtest['total_return_%'] != null
+                      ? <>лучшая «{best.name}» дала бы <b className={(best.backtest['total_return_%'] ?? 0) >= 0 ? 'tone-pos' : 'tone-neg'}>{best.backtest['total_return_%']! > 0 ? '+' : ''}{best.backtest['total_return_%']}%</b>
+                          {best.backtest['win_rate_%'] != null && <> с винрейтом {best.backtest['win_rate_%']}% ({best.backtest.trades} сделок)</>}</>
+                      : <>сделок мало — преимущество не доказано</>}
                   </div>
-                ))}
-              </div>
-            )}
-            <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
-              Четыре популярные модели: <b>Свинг</b> — качели 1–3 дня (аномальный провал → возврат к средней);
-              <b> Моментум</b> — покупка силы на 1–2 недели (тренд ускоряется с объёмом); <b>Позиционная</b> —
-              тренд-следование на 1–3 месяца (цена над SMA50&gt;SMA200 у годового максимума); <b>Долгосрочная</b> —
-              большой тренд над SMA200 на 6–12 месяцев. У каждой свой вход, свой выход (стоп/тейк/срок) и
-              бэктест ИМЕННО её правил на истории этой бумаги — сравнивай итоги и выбирай, чей стиль тебе ближе.
-            </p>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                    {styles.items.map((s) => (
+                      <span key={s.id} className="muted" style={{ fontSize: 12 }}>
+                        {s.name}: <b className={s.action === 'BUY' ? 'tone-pos' : s.action === 'EXIT' ? 'tone-neg' : ''}>
+                          {s.action === 'BUY' ? 'ВХОД' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}</b> ({s.horizon})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <details style={{ marginTop: 4 }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+                    📖 Разбор каждой модели: правила входа/выхода, уверенность и бэктест её правил
+                  </summary>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'stretch', marginTop: 10 }}>
+                    {styles.items.map((s) => (
+                      <div key={s.id} className="swing-sig-item" style={{ flex: '1 1 260px', minWidth: 250 }}
+                           title={`${s.name}. Вход: ${s.entry_rule}. Выход: ${s.exit_rule}`}>
+                        <div className="swing-sig-name" style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                          <b>{s.name}</b>
+                          <span className="muted" style={{ fontSize: 11 }}>⏱ {s.horizon}</span>
+                        </div>
+                        <div className="swing-sig-act" style={{ marginTop: 4 }}>
+                          <span className={`badge ${s.action === 'BUY' ? 'buy' : s.action === 'EXIT' ? 'sell' : 'hold'}`}>
+                            {s.action === 'BUY' ? 'ВХОД СЕЙЧАС' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}
+                          </span>
+                          <span className="muted" style={{ fontSize: 12 }}> уверенность {s.confidence}</span>
+                        </div>
+                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Вход: {s.entry_rule}</div>
+                        <div className="muted" style={{ fontSize: 12 }}>Выход: {s.exit_rule}</div>
+                        {s.reasons.length > 0 && (
+                          <div style={{ fontSize: 12, marginTop: 4 }}>Сейчас: {s.reasons[0]}</div>
+                        )}
+                        <div className="muted" style={{ fontSize: 11, marginTop: 4, borderTop: '1px solid var(--border)', paddingTop: 4 }}>
+                          📊 История её правил: сделок {s.backtest.trades}{s.backtest.open && ' (последняя ещё открыта)'}
+                          {s.backtest['win_rate_%'] != null && <> · винрейт <b className={s.backtest['win_rate_%']! >= 50 ? 'tone-pos' : 'tone-neg'}>{s.backtest['win_rate_%']}%</b></>}
+                          {s.backtest['total_return_%'] != null && <> · итог <b className={s.backtest['total_return_%']! >= 0 ? 'tone-pos' : 'tone-neg'}>{s.backtest['total_return_%']! > 0 ? '+' : ''}{s.backtest['total_return_%']}%</b></>}
+                          {s.backtest['avg_trade_%'] != null && <> · средняя {s.backtest['avg_trade_%']! > 0 ? '+' : ''}{s.backtest['avg_trade_%']}%</>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
+                    Четыре популярные модели: <b>Свинг</b> — качели 1–3 дня (аномальный провал → возврат к средней);
+                    <b> Моментум</b> — покупка силы на 1–2 недели (тренд ускоряется с объёмом); <b>Позиционная</b> —
+                    тренд-следование на 1–3 месяца (цена над SMA50&gt;SMA200 у годового максимума); <b>Долгосрочная</b> —
+                    большой тренд над SMA200 на 6–12 месяцев. У каждой свой вход, свой выход (стоп/тейк/срок) и
+                    бэктест ИМЕННО её правил на истории этой бумаги — сравнивай итоги и выбирай, чей стиль тебе ближе.
+                  </p>
+                </details>
+              </>
+              );
+            })()}
           </div>
 
           <div className="panel">
@@ -2141,16 +2211,40 @@ export default function Dashboard() {
 
           <div className="panel">
             <h2>🎯 Точность модели</h2>
+            {/* Точность журнала прогнозов — данные уже пишутся постоянно */}
+            {fcAcc && fcAcc.points_total > 0 && (
+              <div style={{ marginBottom: llmStats?.evaluated ? 12 : 0 }}>
+                <div className="winrate-line">
+                  <span className={`badge ${fcAcc["hit_rate_%"] != null && fcAcc["hit_rate_%"] >= 60 ? 'buy' : 'sell'}`}
+                        title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
+                    {fcAcc["hit_rate_%"]}%
+                  </span>
+                  <span className="muted">прогноз в коридоре · {fcAcc.points_total} точек проверено</span>
+                </div>
+                <div className="winrate-line">
+                  <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
+                        title="Доля точек, где направление угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
+                    {fcAcc["dir_rate_%"]}%
+                  </span>
+                  <span className="muted">направление · монета = 50%</span>
+                </div>
+                {fcAcc.correction_note && (
+                  <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>⚙️ Самокоррекция: {fcAcc.correction_note}</p>
+                )}
+              </div>
+            )}
+            {/* Винрейт советов модели — копится отдельно */}
             {!llmStats || !llmStats.evaluated ? (
-              <p className="muted">Статистика накопится после нескольких сигналов
-                (каждый сверяется со свечами автоматически: стоп → LOSS, тейк → WIN).</p>
+              <p className="muted" style={{ marginBottom: 0 }}>Винрейт советов (КУПИТЬ/ПРОДАТЬ → сверка со свечами) накопится
+                после нескольких сигналов — сейчас сверённых советов ещё нет. Точность
+                прогнозов выше уже считается по журналу.</p>
             ) : (
               <div>
                 <div className="winrate-line">
                   <span className={`badge ${llmStats.win_rate != null && llmStats.win_rate >= 50 ? 'buy' : 'sell'}`}>
                     {llmStats.win_rate ?? '—'}%
                   </span>
-                  <span className="muted">винрейт · {llmStats.wins} WIN / {llmStats.losses} LOSS</span>
+                  <span className="muted">винрейт советов · {llmStats.wins} WIN / {llmStats.losses} LOSS</span>
                 </div>
                 {llmStats.by_score_bucket.map((b) => (
                   <div key={b.score_bucket} className="bucket-line">
