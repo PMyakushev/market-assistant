@@ -760,6 +760,8 @@ export default function Dashboard() {
     }
   };
 
+  const action = decision?.decision?.action?.toUpperCase() ?? '';
+
   // Мнение GPT по 3-летней истории: история+выбросы+новости → структура
   const askGptHistory = async () => {
     if (!depth) return;
