@@ -1923,6 +1923,13 @@ def test_git_endpoints(tmp_path, monkeypatch):
     pl = m.git_pull()
     assert pl["ok"] and "Fast-forward" in pl["log"]
     assert ["pull", "--no-rebase", "-X", "theirs"] in calls
+    # волна 25-фикс: грязные журналы СНАЧАЛА коммитим (иначе git отказывает
+    # мерджу: «local changes would be overwritten»), свой коммит — обратно
+    # на гит после успешного пула
+    assert any(a[:1] == ["commit"] for a in calls)
+    assert calls.index(["pull", "--no-rebase", "-X", "theirs"]) > next(
+        i for i, a in enumerate(calls) if a[:1] == ["commit"])
+    assert pl["log"].count("main -> main") >= 1   # коммит журналов уехал назад
     ph = m.git_push()
     assert ph["ok"]
     assert any(a[:1] == ["add"] for a in calls)

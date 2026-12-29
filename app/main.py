@@ -3841,10 +3841,16 @@ def _git_exe() -> str:
 
 def _git(args: list[str], timeout: float = 120.0) -> tuple[int, str]:
     """Запуск git в папке репозитория; возвращает (код, вывод+ошибки)."""
+    kw: dict = {}
+    if os.name == "nt":
+        # Windows: без этого флага каждый вызов git.exe мигает ЧЁРНОЙ
+        # консолью (жалоба владельца 29.12: «2 чёрных окна вылетают» —
+        # статус/пул/пуш дёргают git по несколько раз)
+        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         r = subprocess.run([_git_exe(), "-C", str(REPO_DIR), *args],
                            capture_output=True, text=True, timeout=timeout,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", **kw)
         return r.returncode, ((r.stdout or "") + (r.stderr or "")).strip()
     except FileNotFoundError:
         return -1, "git не найден"
@@ -3895,10 +3901,29 @@ def git_status() -> dict:
 
 @app.post("/api/git/pull")
 def git_pull() -> dict:
-    """Пул с GitHub: забрать журналы/разборы. При конфликте берём удалённую
-    версию (theirs) — на гите всегда самый свежий разбор владельца."""
-    log_txt = _git_or_400(["pull", "--no-rebase", "-X", "theirs"])
-    return {"ok": True, "log": log_txt}
+    """Пул с GitHub: забрать журналы/разборы.
+
+    Ошибка владельца 29.12: «local changes would be overwritten by merge» —
+    git НЕ ДОЛЖЕН мерджить поверх грязных журналов, и -X theirs тут не
+    спасает (он решает только конфликты, а не незастейдженные правки).
+    Решение: локальные журналы СНАЧАЛА коммитим (как это делает пуш),
+    потом тянем. При конфликте берём удалённую версию (theirs) — на гите
+    всегда самый свежий разбор владельца. Свой коммит журналов после
+    успешного пула уезжает обратно на гит (best effort), чтобы связка
+    локал ↔ GitHub не расходилась.
+    """
+    parts: list[str] = []
+    _git_journals_add()
+    _, staged = _git(["diff", "--cached", "--name-only"])
+    if staged.strip():
+        msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
+        parts.append(_git_or_400(["commit", "-m", msg]))
+    parts.append(_git_or_400(["pull", "--no-rebase", "-X", "theirs"]))
+    if staged.strip():
+        code, push_out = _git(["push"])
+        if code == 0 and push_out and "up-to-date" not in push_out.lower():
+            parts.append(push_out)
+    return {"ok": True, "log": "\n".join(p for p in parts if p)}
 
 
 @app.post("/api/git/push")
