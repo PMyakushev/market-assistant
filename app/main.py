@@ -37,8 +37,9 @@ from .backtest import run_backtest
 from .config import config
 from .database import (add_agent_trade, add_journal_review, agent_trades_list,
                        agent_trades_summary, create_connection, create_deal,
-                       create_news, forecasts_list, init_db, last_journal_review,
-                       save_llm_answer, store_candles)
+                       create_news, forecasts_list, init_db,
+                       last_journal_review, market_candles_stats,
+                       save_llm_answer, store_candles, upsert_market_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
                                calibration as forecast_calibration,
                                calibration_for, correction_note,
@@ -140,6 +141,7 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
         candles = c.get_candles(figi, to - timedelta(days=days), to, interval="day")
         source = "DEMO" if c.demo else "T-INVEST"
         if candles:
+            _store_candles(tk, candles, source)
             result = (candles, source)
             _CANDLE_CACHE[(tk, days)] = (now, result)
             return result
@@ -159,6 +161,7 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
                     "close": float(row["close"]),
                     "volume": float(row.get("value", row.get("volume", 0)) or 0)})
     if out:
+        _store_candles(tk, out, "MOEX")
         _CANDLE_CACHE[(tk, days)] = (now, (out, "MOEX"))
     return out, "MOEX"
 
@@ -214,7 +217,23 @@ def _watchlist() -> list[str]:
 
 
 def _store_candles(ticker: str, candles: list[dict], source: str) -> int:
+    """Свечи в БД: таблица candles (как раньше, история ватчлиста) + копилка
+    market_candles. 30.12 (вопрос владельца «почему в SQLite только 4
+    позиции»): в копилку оседает всё, что агент посмотрел при сканах рынка —
+    история для анализа и обучения LLM растёт сама. DEMO-свечи (синтетика)
+    в копилку не пишем; ошибка копилки не роняет сбор.
+    """
     rows = [dict(c, source=source) for c in candles]
+    if rows and source != "DEMO":
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            if conn is not None:
+                try:
+                    upsert_market_candles(conn, ticker.upper(), rows, source)
+                finally:
+                    conn.close()
+        except Exception as exc:  # noqa: BLE001 — копилка дело вторичное
+            log.debug("копилка свечей %s: %s", ticker, exc)
     conn = create_connection(str(config.DB_PATH))
     try:
         return store_candles(conn, ticker.upper(), rows)
@@ -321,7 +340,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.5 (30.12: GPT-молчание видно в журнале — статус GPT в каждом прогоне)"
+APP_VERSION = "v30.8 (30.12: копилка свечей всего рынка в market_candles + подборка автосогласуется с GPT (топ-6) + топ-8 кандидатов в прогоне + понятная ошибка, если скан не прошёл)"
 
 
 @app.get("/api/health")
@@ -930,7 +949,8 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
     fit.sort(key=lambda r: -r["rank"])
     skipped.sort(key=lambda r: r["lot_cost"])
     return {"cash": cash, "market_trend": regime_trend, "universe": universe,
-            "picks": fit, "skipped": skipped[:8], "skipped_count": len(skipped)}
+            "picks": fit, "skipped": skipped[:8], "skipped_count": len(skipped),
+            "scanned": len(rows)}
 
 
 @app.get("/api/universe")
@@ -1245,6 +1265,23 @@ def _agent_cycle() -> dict:
         # Дешёвая касса — не приговор: наверх всплывают дешёвые волатильные
         # бумаги за счёт бонуса размаха в ранге.
         rec = _build_recommendation(cash, days=90, universe="all")
+        # ПРОЗРАЧНОСТЬ СКАНА (30.12, владелец: «почему всего 3 бумаги?») —
+        # скан идёт по ВСЕЙ бирже, но в совет попадают топ-3 кандидата,
+        # которые ещё и по карману (лот ≤ свободная касса). Цифры — в прогон.
+        entry["scan"] = {"scanned": int(rec.get("scanned") or 0),
+                         "fit": len(rec.get("picks") or []),
+                         "skipped": int(rec.get("skipped_count") or 0)}
+        # ПОЧЕМУ АКЦИЙ НЕТ В СОВЕТАХ (владелец 30.12: «только золото и валютные
+        # пары»): дело не во времени прогона, а в кассе — акция с лот-стоимостью
+        # выше кассы физически не купится. Показываем самые дешёвые из «дорогих»,
+        # чтобы было видно, сколько нужно денег до первой акции.
+        expensive = [r for r in (rec.get("skipped") or [])
+                     if not r.get("skip") and float(r.get("lot_cost") or 0) > cash]
+        if expensive:
+            ex = ", ".join(f"{r['ticker']} (лот ≈{round(float(r['lot_cost']))} ₽)"
+                           for r in expensive[:3])
+            entry["cost_note"] = (f"акции не влезают в кассу {round(cash)} ₽ — "
+                                  f"ближайшие по цене: {ex}")
         # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
         # каждый прогон пытался докупить бумагу, которая уже в портфеле
         # (30042 «Not enough assets» — деньги-то на неё уже потрачены).
@@ -1261,9 +1298,11 @@ def _agent_cycle() -> dict:
             if _sold_recently(p["ticker"]):
                 continue
             candidates.append(p)
-            if len(candidates) >= 3:
+            if len(candidates) >= 8:
                 break
-        for p in candidates:   # топ-3 кандидата на покупку
+        for p in candidates:   # топ-8 кандидата на покупку (владелец 30.12:
+            # «чувство, что 3 позиции по кругу анализируются» — после фильтров
+            # кассы/чёрных списков пул разрастаем, чтобы круг был шире)
             try:
                 entry["advice"].append(
                     _advice_for(p["ticker"], "buy", regime_trend, all_news,
@@ -2869,7 +2908,7 @@ def model_portfolio_gpt_check(body: PortfolioGptCheckIn) -> dict:
         raise HTTPException(400, "GPT-советник выключен (GPT_ADVISOR_ENABLED)")
     if not (gpt_advisor.available() and gpt_advisor.status().get("logged_in")):
         raise HTTPException(400, "GPT не подключён — вкладка «🧠 GPT» → «Подключить GPT»")
-    tickers = [t.upper().strip() for t in body.tickers if t.strip()][:3]
+    tickers = [t.upper().strip() for t in body.tickers if t.strip()][:6]
     if not tickers:
         raise HTTPException(400, "Пустой список тикеров")
     try:
@@ -4567,6 +4606,10 @@ def collect_status() -> dict:
         conn.rollback()
     db_counts = {"candles": count("candles"), "news": count("news"),
                  "deals": count("deals")}
+    try:
+        market = market_candles_stats(conn)
+    except Exception:  # noqa: BLE001 — таблицы может ещё не быть
+        market = {"tickers": 0, "rows": 0, "last_date": ""}
     conn.close()
     return {
         "interval_min": config.COLLECT_INTERVAL_MIN,
@@ -4576,6 +4619,7 @@ def collect_status() -> dict:
         "runs": _collector_state["runs"],
         "last_stats": _collector_state["last_stats"],
         "recent_errors": _collector_state["errors"][-5:],
+        "market_candles": market,
         "db": db_counts,
         "candles_per_ticker": per_ticker,
     }
@@ -4592,19 +4636,22 @@ def collect_run() -> dict:
 
 
 def _latest_closes(conn) -> dict[str, float]:
-    """Последняя цена закрытия по каждому тикеру из накопленных свечей."""
+    """Последняя цена закрытия по каждому тикеру из накопленных свечей.
+
+    30.12: помимо старой таблицы candles (MOEX-фолбэк) смотрим копилку
+    market_candles — туда оседает всё, что агент посмотрел при сканах рынка.
+    """
     cur = conn.cursor()
-    try:
-        cur.execute("SELECT ticker, close FROM candles "
-                    "ORDER BY datetime DESC")
-        out: dict[str, float] = {}
-        for t, c in cur.fetchall():
-            if t not in out and c is not None:
-                out[t] = float(c)
-        return out
-    except Exception:  # noqa: BLE001
-        conn.rollback()
-        return {}
+    out: dict[str, float] = {}
+    for table, col in (("candles", "datetime"), ("market_candles", "d")):
+        try:
+            cur.execute(f"SELECT ticker, close FROM {table} ORDER BY {col} DESC")
+            for t, c in cur.fetchall():
+                if t not in out and c is not None:
+                    out[t] = float(c)
+        except Exception:  # noqa: BLE001 — таблицы может ещё не быть
+            conn.rollback()
+    return out
 
 
 @app.get("/api/stats")
@@ -4653,6 +4700,16 @@ def stats() -> dict:
                 conn2.close()
     except Exception as exc:  # noqa: BLE001 — сводка LLM не должна ломать stats
         log.warning("llm winrate summary: %s", exc)
+    candles_market: dict = {"tickers": 0, "rows": 0, "last_date": ""}
+    try:
+        conn3 = create_connection(str(config.DB_PATH))
+        if conn3 is not None:
+            try:
+                candles_market = market_candles_stats(conn3)
+            finally:
+                conn3.close()
+    except Exception:  # noqa: BLE001 — копилка не должна ломать stats
+        pass
     return {
         "decisions": len(rows), "evaluated": len(items),
         "wins": wins, "losses": losses,
@@ -4661,6 +4718,7 @@ def stats() -> dict:
         "best": max(items, key=lambda x: x["pnl_percent"])["pnl_percent"] if items else None,
         "worst": min(items, key=lambda x: x["pnl_percent"])["pnl_percent"] if items else None,
         "llm": llm_summary,
+        "candles_market": candles_market,
         "latest_closes": closes,
         "details": items,
     }

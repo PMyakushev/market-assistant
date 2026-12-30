@@ -169,6 +169,63 @@ sql_create_journal_reviews_table = """ CREATE TABLE IF NOT EXISTS journal_review
                                 ); """
 
 
+# 30.12.2026: копилка дневных свечей ВСЕГО рынка. Автотрейдер при каждом
+# прогоне тянет историю по ~2500 бумаг из T-Invest и выбрасывает (кэш памяти
+# живёт 10–15 минут) — в SQLite оседали только 4 бумаги MOEX-фолбэка. Теперь
+# всё, что агент посмотрел при скане/анализе, оседает здесь: история для
+# анализа и обучения LLM растёт сама собой, без отдельного «сборщика».
+sql_create_market_candles_table = """ CREATE TABLE IF NOT EXISTS market_candles (
+                                    ticker text NOT NULL,
+                                    d text NOT NULL,
+                                    open real NOT NULL,
+                                    high real NOT NULL,
+                                    low real NOT NULL,
+                                    close real NOT NULL,
+                                    volume real NOT NULL DEFAULT 0,
+                                    source text NOT NULL DEFAULT '',
+                                    PRIMARY KEY (ticker, d)
+                                ); """
+
+
+def upsert_market_candles(conn, ticker: str, candles, source: str = "") -> int:
+    """Свечи в копилку: дубль по (тикер, дата) перезаписывается последним
+    значением. Возвращает число сохранённых строк."""
+    rows = []
+    for r in candles or []:
+        r = r or {}
+        d = str(r.get("ts") or "")[:10]   # '2026-12-29 10:00:00' -> '2026-12-29'
+        if len(d) != 10:
+            continue
+        try:
+            rows.append((ticker, d, float(r["open"]), float(r["high"]),
+                         float(r["low"]), float(r["close"]),
+                         float(r.get("volume") or 0), source))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not rows:
+        return 0
+    conn.executemany(
+        "INSERT INTO market_candles(ticker, d, open, high, low, close, volume, source) "
+        "VALUES(?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(ticker, d) DO UPDATE SET open=excluded.open, high=excluded.high, "
+        "low=excluded.low, close=excluded.close, volume=excluded.volume, "
+        "source=excluded.source",
+        rows)
+    conn.commit()
+    return len(rows)
+
+
+def market_candles_stats(conn) -> dict:
+    """Сводка копилки: сколько бумаг, строк, самая свежая дата."""
+    try:
+        row = conn.execute(
+            "SELECT COUNT(DISTINCT ticker), COUNT(*), MAX(d) "
+            "FROM market_candles").fetchone()
+    except sqlite3.Error:
+        row = (0, 0, "")
+    return {"tickers": row[0] or 0, "rows": row[1] or 0, "last_date": row[2] or ""}
+
+
 def add_journal_review(conn, ts: str, source: str, text: str,
                        summary_json: str | None) -> int:
     """Разбор журнала моделью — в БД. Держим историю разбора (последний живёт
@@ -214,6 +271,7 @@ def init_db(conn):
     create_table(conn, sql_create_swing_journal_table)
     create_table(conn, sql_create_advisor_qa_table)
     create_table(conn, sql_create_journal_reviews_table)
+    create_table(conn, sql_create_market_candles_table)
     cur = conn.cursor()
     for ddl in _LLM_ANSWERS_MIGRATIONS:
         try:

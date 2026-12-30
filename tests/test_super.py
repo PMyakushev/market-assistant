@@ -1646,6 +1646,93 @@ def test_candle_cache_ttl(monkeypatch):
     m.candle_cache_clear()
 
 
+def test_market_candles_upsert(tmp_path):
+    """30.12: копилка дневных свечей всего рынка (market_candles) — дубль по
+    (тикер, дата) перезаписывается последним значением, а не дублируется."""
+    from app.database import (create_connection, init_db,
+                              market_candles_stats, upsert_market_candles)
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    n1 = upsert_market_candles(conn, "SBER", [
+        {"ts": "2026-12-29 00:00:00", "open": 250, "high": 251, "low": 249,
+         "close": 250, "volume": 1000},
+        {"ts": "2026-12-30", "open": 251, "high": 252, "low": 250,
+         "close": 251.5, "volume": 900}], "T-INVEST")
+    assert n1 == 2
+    # повтор по той же дате: перезапись, не дубль
+    upsert_market_candles(conn, "SBER", [
+        {"ts": "2026-12-30 00:00:00", "open": 251, "high": 253, "low": 250,
+         "close": 252.0, "volume": 1100}], "T-INVEST")
+    rows = conn.execute(
+        "SELECT d, close, source FROM market_candles ORDER BY d").fetchall()
+    assert len(rows) == 2
+    assert rows[1] == ("2026-12-30", 252.0, "T-INVEST")
+    assert market_candles_stats(conn) == {
+        "tickers": 1, "rows": 2, "last_date": "2026-12-30"}
+    # мусорные строки (без даты/цен) молча пропускаются
+    assert upsert_market_candles(conn, "X", [{"ts": "", "open": 1}]) == 0
+    conn.close()
+
+
+def test_fetch_candles_stores(tmp_path, monkeypatch):
+    """30.12: _fetch_candles сохраняет каждую просмотренную бумагу в копилку
+    market_candles — история для анализа/обучения LLM копится сама."""
+    import app.main as m
+    from app.database import create_connection, init_db
+
+    class FakeC:
+        demo = False
+
+        def get_instrument_by_ticker(self, t):
+            return {"figi": "F1"}
+
+        def get_candles(self, figi, from_, to, interval="day"):
+            return [{"ts": "2026-12-29", "open": 250, "high": 251, "low": 249,
+                     "close": 250, "volume": 1000}]
+
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "t.db"
+    m.candle_cache_clear()
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        conn.close()
+        monkeypatch.setattr(m, "_client", lambda: FakeC())
+        candles, source = m._fetch_candles("SBER", 60)
+        assert source == "T-INVEST" and candles
+        conn = create_connection(str(m.config.DB_PATH))
+        rows = conn.execute(
+            "SELECT ticker, d, close, source FROM market_candles").fetchall()
+        conn.close()
+        assert rows == [("SBER", "2026-12-29", 250.0, "T-INVEST")]
+    finally:
+        m.config.DB_PATH = old_db
+        m.candle_cache_clear()
+
+
+def test_gpt_check_top_six(monkeypatch):
+    """30.12 (владелец: «подборку отправлять в GPT для полноты данных»):
+    gpt-check принимает до 6 тикеров (было 3), каждая бумага получает вердикт."""
+    from unittest.mock import patch
+    from app.main import model_portfolio_gpt_check, PortfolioGptCheckIn
+    import app.gpt_advisor as ga
+    import app.main as m
+
+    def fake_consult(ticker, action, adv, regime, background=False):
+        return {"verdict": "BUY", "confidence": 70, "stop": None,
+                "take": None, "answer": "ок", "market_conf": None}
+
+    monkeypatch.setattr(m.config, "GPT_ADVISOR_ENABLED", True)
+    with patch.object(ga, "available", lambda: True), \
+         patch.object(ga, "status", lambda: {"logged_in": True}), \
+         patch.object(m, "_gpt_consult", fake_consult):
+        body = PortfolioGptCheckIn(tickers=["A", "B", "C", "D", "E", "F", "G", "H"])
+        res = model_portfolio_gpt_check(body)
+    tickers = [it["ticker"] for it in res["items"]]
+    assert len(tickers) == 6 and "G" not in tickers and "H" not in tickers
+    assert all(it.get("verdict") == "BUY" for it in res["items"])
+
+
 def test_post_limit_order_post_only():
     """postOnly (из Т-Invest выжимки): вход в позицию — maker-заявка, флаг
     уходит в PostOrder; без параметра флага нет (SELL-выходы не ломаем)."""

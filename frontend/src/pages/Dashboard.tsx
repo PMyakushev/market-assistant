@@ -292,21 +292,50 @@ export default function Dashboard() {
   interface RecResponse {
     cash: number; market_trend?: string; universe?: string;
     picks: RecPick[]; skipped: RecPick[]; skipped_count: number;
+    scanned?: number;
   }
   const [rec, setRec] = useState<RecResponse | null>(null);
   const [recLoading, setRecLoading] = useState(false);
+  const [recError, setRecError] = useState('');
   const [recUniverse, setRecUniverse] = useState<'watch' | 'all'>('all');
   const [recClass, setRecClass] = useState<string>('all');
+  // GPT-согласование подборки (владелец 30.12: «должен делать большую подборку,
+  // затем отправлять её в GPT для полноты данных»): после скана топ-6 влезающих
+  // бумаг автоматически уходят в GPT — вердикты дорисовываются на карточках.
+  interface RecGptItem { ticker: string; verdict?: string | null; confidence?: number | null;
+    answer?: string; error?: string; }
+  const [recGpt, setRecGpt] = useState<Record<string, RecGptItem>>({});
+  const [recGptBusy, setRecGptBusy] = useState(false);
+  const [recGptNote, setRecGptNote] = useState('');
 
   const availCash = portfolio ? Math.floor(portfolio.available_cash_rub) : 0;
 
-  const loadRecommend = useCallback((amount: number, universe: 'watch' | 'all') => {
-    setRecLoading(true);
-    api.get<RecResponse>(`/api/recommend?cash=${encodeURIComponent(amount)}&universe=${universe}`)
-      .then(setRec)
-      .catch(() => setRec(null))
-      .finally(() => setRecLoading(false));
+  const gptCheckPicks = useCallback((tickers: string[]) => {
+    setRecGptBusy(true); setRecGpt({}); setRecGptNote('');
+    api.post<{ items: RecGptItem[] }>('/api/model-portfolio/gpt-check', { tickers })
+      .then((r) => {
+        const map: Record<string, RecGptItem> = {};
+        for (const it of (r.items || [])) map[it.ticker] = it;
+        setRecGpt(map);
+        const bad = (r.items || []).filter((i) => i.error).length;
+        if (bad) setRecGptNote(`GPT ответил не по всем: ${bad} из ${(r.items || []).length}`);
+      })
+      .catch((e) => setRecGptNote(`GPT не ответил: ${(e as Error).message}`))
+      .finally(() => setRecGptBusy(false));
   }, []);
+
+  const loadRecommend = useCallback((amount: number, universe: 'watch' | 'all') => {
+    setRecLoading(true); setRecError('');
+    api.get<RecResponse>(`/api/recommend?cash=${encodeURIComponent(amount)}&universe=${universe}`)
+      .then((r) => {
+        setRec(r);
+        // большая подборка → сразу в GPT (топ-6 влезающих в кассу)
+        const tops = (r.picks || []).slice(0, 6).map((p) => p.ticker);
+        if (tops.length) gptCheckPicks(tops);
+      })
+      .catch((e) => { setRec(null); setRecError((e as Error).message || 'скан не прошёл'); })
+      .finally(() => setRecLoading(false));
+  }, [gptCheckPicks]);
 
   const CLASS_LABELS: Record<string, string> = {
     all: 'Все', share: 'Акции', etf: 'Фонды', currency: 'Валюты', future: 'Фьючерсы',
@@ -1293,10 +1322,12 @@ export default function Dashboard() {
           {rec && !recLoading && (
             <span className="muted" style={{ fontSize: 13 }}>
               рынок: {rec.market_trend === 'down' ? '📉 падает' : rec.market_trend === 'up' ? '📈 растёт' : '➖ боковик'}
-              {' '}· влезает: {recPicksFiltered.length} · дороже кассы: {rec.skipped_count}
+              {' '}· просмотрено: {rec.scanned ?? '—'} · влезает: {recPicksFiltered.length}
+              {' '}· дороже кассы: {rec.skipped_count}
               {recUniverse === 'all' && ' · вселенная: вся биржа'}
             </span>
           )}
+          {recGptBusy && <span className="badge hold">🧠 GPT согласует топ-6…</span>}
         </div>
         {rec && !recLoading && rec.picks.length > 0 && (
           <div className="row" style={{ marginTop: 6 }}>
@@ -1316,12 +1347,20 @@ export default function Dashboard() {
             })}
           </div>
         )}
+        {!recGptBusy && recGptNote && (
+          <p className="muted" style={{ marginTop: 8 }}>🧠 {recGptNote}</p>
+        )}
         {!rec && !recLoading && (
           <p className="muted" style={{ marginTop: 10 }}>
             Нажми «Подобрать» — я просканирую выбранный набор бумаг от суммы свободных
             денег на счёте: техскоринг, голоса стратегий и тональность новостей за 24 ч,
             затем покажу, во что эта сумма влезает. «Вся биржа» — все торгуемые классы
             (акции, фонды, валюты, фьючерсы); первый скан до минуты.
+          </p>
+        )}
+        {!recLoading && recError && (
+          <p className="badge sell" style={{ marginTop: 10 }}>
+            Скан не прошёл: {recError} — попробуй ещё раз или проверь токен/связь.
           </p>
         )}
         {rec && !recLoading && recPicksFiltered.length === 0 && rec.picks.length > 0 && recClass !== 'all' && (
@@ -1339,6 +1378,8 @@ export default function Dashboard() {
           <div className="pf-grid" style={{ marginTop: 12 }}>
             {recPicksFiltered.map((p) => {
               const tl = toneLabel(p.news_tone);
+              const g = recGpt[p.ticker];
+              const gcls = g?.verdict === 'BUY' ? 'buy' : g?.verdict === 'SELL' ? 'sell' : 'hold';
               return (
                 <div key={p.ticker} className="score-card"
                      onClick={() => setTicker(p.ticker)} title="Показать график и анализ">
@@ -1361,6 +1402,17 @@ export default function Dashboard() {
                   <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
                     лот {p.lot_cost} ₽ · влезает {p.lots_fit} лот(ов)
                   </div>
+                  {g && !g.error && (
+                    <div className={`badge ${gcls}`} style={{ fontSize: 11, marginTop: 4 }}
+                         title={g.answer || 'Вердикт GPT-советника по этой бумаге'}>
+                      🧠 GPT: {g.verdict ?? '—'}{g.confidence != null ? ` · ${g.confidence}%` : ''}
+                    </div>
+                  )}
+                  {g?.error && (
+                    <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                      🧠 GPT не ответил по этой бумаге
+                    </div>
+                  )}
                 </div>
               );
             })}
