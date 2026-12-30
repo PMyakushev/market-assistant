@@ -299,7 +299,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.2 (30.12: честный журнал сделок, один тумблер автоторговли, кэш прогнозов 1 ч)"
+APP_VERSION = "v30.3 (30.12: +обновление с гита и самоперезапуск из шапки)"
 
 
 @app.get("/api/health")
@@ -4274,6 +4274,51 @@ def shutdown_app() -> dict:
         os._exit(0)
     threading.Timer(0.6, _bye).start()
     return {"ok": True, "message": "Приложение останавливается"}
+
+
+@app.post("/api/git/pull-restart")
+def git_pull_restart() -> dict:
+    """Кнопка «⤓ Обновить» в шапке (30.12, владелец: «баты не нужны, в ярлыке
+    всё должно работать»): git pull ЖУРНАЛОВ И КОДА + самоперезапуск бэкенда.
+
+    Раньше после git pull процесс продолжал жить со старым кодом в памяти
+    («я всё обновил, всё равно крутится») — приходилось дёргать батник.
+    Теперь бэкенд сам: тянем гит (свои журналы коммитим, как в /api/git/pull),
+    затем отложенно (2 с) поднимаем новый pythonw run.py detached-командой и
+    выходим. Порт 8920 к моменту старта нового процесса уже свободен.
+    Фронтенд vite перечитает код сам (hot reload), страница переподключится.
+    """
+    _git_journals_add()
+    _, staged = _git(["diff", "--cached", "--name-only"])
+    parts: list[str] = []
+    if staged.strip():
+        msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
+        parts.append(_git_or_400(["commit", "-m", msg]))
+    parts.append(_git_or_400(["pull", "--no-rebase", "-X", "ours"]))
+    if staged.strip():
+        code, push_out = _git(["push"])
+        if code == 0 and push_out and "up-to-date" not in push_out.lower():
+            parts.append(push_out)
+    new_pyw = REPO_DIR / ".venv" / "scripts" / "pythonw.exe"
+    if not new_pyw.exists():
+        raise HTTPException(
+            500, "Код обновлен, но перезапустить бэкенд не удалось: не найден "
+                 f"{new_pyw}. Запусти ЗАПУСК.bat вручную.")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    # отложенный старт отдельной cmd: старый процесс успевает отдать порт
+    subprocess.Popen(
+        ['cmd', '/c', 'timeout /t 2 /nobreak >nul & start "" '
+         '".venv\\scripts\\pythonw.exe" run.py'],
+        cwd=str(REPO_DIR), creationflags=flags)
+    def _bye() -> None:
+        log.warning("Самоперезапуск после git pull (кнопка «Обновить»)")
+        os._exit(0)
+    threading.Timer(0.8, _bye).start()
+    return {"ok": True,
+            "message": "Обновлено с гита, бэкенд перезапускается (~5 с). "
+                       "Страница переподключится сама; если бейдж версии не "
+                       "поменялся — Ctrl+F5.",
+            "log": "\n".join(parts)}
 
 
 @app.post("/api/positions-review")

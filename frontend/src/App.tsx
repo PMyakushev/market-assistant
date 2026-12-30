@@ -14,7 +14,7 @@ type Theme = 'dark' | 'dim' | 'ozon';
 // ВЕРСИЯ НА ЭКРАНЕ (30.12, владелец: «я всё обновил, всё равно крутится»):
 // по бейджу в шапке мгновенно видно, новая ли страница. Если бейдж не тот —
 // Ctrl+F5 не помогло бы молча; значит фронтенд не перечитал код.
-const APP_VERSION = 'v30.2 · 30.12';
+const APP_VERSION = 'v30.3 · 30.12';
 
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'dashboard', label: 'Анализ', title: 'Главная рабочая вкладка: график, кнопки КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ с разбором модели, портфель, подборка, автопилот, сделки, аналитика' },
@@ -51,6 +51,41 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(() =>
     (localStorage.getItem('ma-theme') as Theme) || 'dark');
   const [appStopping, setAppStopping] = useState(false);
+  // ВЕРСИЯ С ГИТА (30.12, владелец: «сверху отображается версия программы,
+  // такой синхрон»): бейдж показывает последний коммит бэкенда с GitHub.
+  // После «⤓ Обновить» (pull + самоперезапуск) хеш меняется — сразу видно,
+  // что новая версия реально залита и работает.
+  const [gitVer, setGitVer] = useState<string | null>(null);
+  const [updBusy, setUpdBusy] = useState(false);
+  const [updMsg, setUpdMsg] = useState('');
+
+  useEffect(() => {
+    const pullVer = () => api.get<{ last_commit?: string }>('/api/git/status')
+      .then((r) => {
+        const m = (r.last_commit || '').split(' ');
+        setGitVer(m.length >= 4 ? `${m[0]} · ${m[1]} ${m[2]}` : null);
+      })
+      .catch(() => setGitVer(null));
+    pullVer();
+    const id = setInterval(pullVer, 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Кнопка «⤓ Обновить»: git pull (код + журналы) и самоперезапуск бэкенда.
+  // Батники больше не нужны — всё из шапки. Фронт vite перечитает сам.
+  const updateApp = async () => {
+    if (!window.confirm('Обновиться с GitHub и перезапустить бэкенд? '
+      + 'Страница переподключится сама через несколько секунд.')) return;
+    setUpdBusy(true); setUpdMsg('тяну гит и перезапускаю бэкенд…');
+    try {
+      const r = await api.post<{ message?: string }>('/api/git/pull-restart');
+      setUpdMsg(r?.message || 'обновляюсь…');
+      setTimeout(() => window.location.reload(), 8000);
+    } catch (e) {
+      setUpdMsg(`обновление: ${(e as Error).message}`);
+      setUpdBusy(false);
+    }
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -86,8 +121,10 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Market Assistant</h1>
-        <span className="muted" title="Версия интерфейса: если после git pull бейдж не поменялся — страница старая, жми Ctrl+F5 (или перезапусти ЗАПУСК.bat)"
-              style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>{APP_VERSION}</span>
+        <span className="muted" title="Версия: v30.2 — сборка интерфейса; хеш и время — последний коммит бэкенда с GitHub. Если после «⤓ Обновить» хеш не поменялся — страница старая, жми Ctrl+F5"
+              style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>
+          {APP_VERSION}{gitVer ? ` · ${gitVer}` : ''}
+        </span>
         <nav>
           {TABS.map((t) => (
             <button
@@ -109,6 +146,10 @@ export default function App() {
               {t.label}
             </button>
           ))}
+          <button className="theme-btn" onClick={updateApp} disabled={updBusy}
+                  title="⤓ ОБНОВИТЬ — забрать с GitHub свежий код и журналы и перезапустить бэкенд. Батники не нужны: всё из шапки. После обновления хеш версии в шапке меняется — значит новая версия работает. Страница переподключится сама.">
+            {updBusy ? '⏳ обновляюсь…' : '⤓ Обновить'}
+          </button>
           <button className="theme-btn stop"
                   onClick={stopApp} disabled={appStopping}
                   title={appStopping ? 'Приложение останавливается...' : 'Остановить приложение (бэкенд+фронтенд). Запуск обратно — ЗАПУСК.bat в папке проекта'}>
@@ -116,6 +157,9 @@ export default function App() {
           </button>
         </div>
       </header>
+      {updMsg && (
+        <div className="muted" style={{ fontSize: 12, padding: '2px 16px' }}>{updMsg}</div>
+      )}
       <main className="main">
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'autotreader' && <AutoTrader />}
