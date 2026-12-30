@@ -1,5 +1,1077 @@
 [
  {
+  "ts": "2026-12-30 20:28",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "INCB",
+    "kind": "buy",
+    "price": 95.0,
+    "score": 69.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 36.9,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 87.6736,
+    "atr_pct": 5.14,
+    "micro_chg": 4.92,
+    "micro_chg_1h": -0.37,
+    "micro_trend": "за 345 мин: +4.92%, последний час: -0.37%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Технический анализ и стратегии указывают на BUY, рынок в целом flat, новостной тон нейтральный.",
+    "stop_loss_price": 90.13,
+    "take_profit_price": 109.6529,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 61.8,
+    "score": 69.9,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.0,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 54.7446,
+    "atr_pct": 7.61,
+    "micro_chg": -3.08,
+    "micro_chg_1h": -0.65,
+    "micro_trend": "за 360 мин: -3.08%, последний час: -0.65%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Перекупленность относительно MA10 (+11.7%) после внутридневного движения.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BYM000001818",
+    "kind": "buy",
+    "price": 101.0,
+    "score": 65.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 76.7,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 99.4591,
+    "atr_pct": 1.02,
+    "micro_chg": 0.44,
+    "micro_trend": "за 20 мин: +0.44%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 85,
+    "reason": "Технический анализ указывает на сильное положение, но низкая ликвидность может вызвать проблемы в быстрых сделках. Новости нейтральные.",
+    "stop_loss_price": 100.3,
+    "take_profit_price": 101.6,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LEAS",
+    "kind": "buy",
+    "price": 699.8,
+    "score": 66.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 54.5,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 679.8929,
+    "atr_pct": 1.9,
+    "micro_chg": 0.04,
+    "micro_chg_1h": 0.01,
+    "micro_trend": "за 350 мин: +0.04%, последний час: +0.01%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Технический анализ и стратегии указывают на BUY, рынок в целом flat, новостной тон нейтральный. Свежий позитив с малым отыгрышем цены подтверждает покупку.",
+    "stop_loss_price": 683.5,
+    "take_profit_price": 719.0,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CBOM",
+    "kind": "buy",
+    "price": 10.22,
+    "score": 62.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.9,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 9.6973,
+    "atr_pct": 3.38,
+    "micro_chg": 0.34,
+    "micro_chg_1h": -0.48,
+    "micro_trend": "за 335 мин: +0.34%, последний час: -0.48%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 85,
+    "reason": "Технический сигнал BUY и нейтральный тон новостей. Свободных денег достаточно для покупки.",
+    "stop_loss_price": 9.6973,
+    "take_profit_price": 11.2534,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBBY",
+    "kind": "buy",
+    "price": 12.0,
+    "score": 61.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 3.4,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 11.8021,
+    "atr_pct": 1.12,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Бумага находится у нижней границы колебания, что поддерживает сигнал на покупку. Новости о повышении ставки ФРС также положительно влияют на цену.",
+    "stop_loss_price": 11.8021,
+    "take_profit_price": 12.4078,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAPLPERPA",
+    "kind": "buy",
+    "price": 341.49,
+    "score": 61.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -5.8,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 335.2629,
+    "atr_pct": 1.22,
+    "micro_chg": -0.9,
+    "micro_trend": "за 35 мин: -0.90%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Свиг-сигнал SELL согласен, бумага у нижней границы колебания. Новости нейтральные, микро-тренд отрицательный.",
+    "stop_loss_price": 337.2849,
+    "take_profit_price": 353.9442,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AMRE",
+    "kind": "buy",
+    "price": 101.7,
+    "score": 58.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 42.3,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 98.9679,
+    "atr_pct": 1.79,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Пробой прогнозного коридора вниз, цена упала ниже нижней границы.",
+    "stop_loss_price": 98.5,
+    "take_profit_price": 106.1,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.14",
+  "cash": 1268.92,
+  "market_trend": "flat",
+  "mode": "day",
+  "gpt": "не подключён — вопросы не уйдут (вкладка 🧠 GPT → Подключить)",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 87,
+   "skipped": 61
+  },
+  "pool": {
+   "analyzed": [
+    "INCB",
+    "IVAT",
+    "BYM000001818",
+    "LEAS",
+    "CBOM",
+    "SBBY",
+    "AAPLPERPA",
+    "AMRE"
+   ],
+   "snoozed": [
+    "AFRMPERPA",
+    "APTK",
+    "KZOSP",
+    "CNRU",
+    "BYM000002469"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "INCB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "LEAS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "APTK",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "KZOSP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "BYM000002469",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBBY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AAPLPERPA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AMRE",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "INCB",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 75
+   },
+   {
+    "ticker": "LEAS",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 70
+   },
+   {
+    "ticker": "CBOM",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 85
+   },
+   {
+    "ticker": "SBBY",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 65
+   },
+   {
+    "ticker": "AAPLPERPA",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 65
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 20:11",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Бумага находится у нижней границы колебания, рынок в целом движется вниз, но есть позитивный сигнал из новостей о повышении ставки ФРС.",
+    "stop_loss_price": 21.526,
+    "take_profit_price": 24.03,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 64,
+    "reason": "Стратегии и свинг-сигналы поддерживают покупку, рынок в целом движется вниз, но есть позитивный сигнал из новостей о повышении ставки ФРС.",
+    "stop_loss_price": 65.37,
+    "take_profit_price": 70.19,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AGH7",
+    "kind": "buy",
+    "price": 73.88,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 67.03,
+    "atr_pct": 6.18,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Свежие новости о повышении ставки ФРС положительно влияют на рынок, что может поддерживать цену. Технические сигналы также указывают на потенциал покупки.",
+    "stop_loss_price": 70.31,
+    "take_profit_price": 82.45,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.94,
+    "score": 59.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 39.5,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 7.4306,
+    "atr_pct": 4.31,
+    "micro_chg": 3.77,
+    "micro_chg_1h": -1.23,
+    "micro_trend": "за 365 мин: +3.77%, последний час: -1.23%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Полное отсутствие реальных драйверов роста и высокая долговая нагрузка эмитента.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "KZOSP",
+    "kind": "buy",
+    "price": 11.53,
+    "score": 52.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.4,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 10.3996,
+    "atr_pct": 6.54,
+    "micro_chg": 2.93,
+    "micro_chg_1h": 0.0,
+    "micro_trend": "за 240 мин: +2.93%, последний час: +0.00%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Бумага находится у нижней границы колебания, что поддерживает сигнал на покупку. Новости о повышении ставки ФРС также положительно влияют на цену.",
+    "stop_loss_price": 10.825,
+    "take_profit_price": 13.47,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "ABNBF",
+    "kind": "buy",
+    "price": 182.34,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 171.3429,
+    "atr_pct": 4.02,
+    "micro_chg": -1.36,
+    "micro_trend": "за 20 мин: -1.36%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Бумага находится у нижней границы колебания, рынок в целом движется вниз, но есть позитивный сигнал из новостей о повышении ставки ФРС.",
+    "stop_loss_price": 168.0,
+    "take_profit_price": 203.0,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 867.2,
+    "score": 56.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 44.1,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.71,
+    "atr_stop_recommended": 851.1714,
+    "atr_pct": 1.23,
+    "micro_chg": 0.51,
+    "micro_chg_1h": 0.32,
+    "micro_trend": "за 365 мин: +0.51%, последний час: +0.32%",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Технические сигналы на покупку, нейтральный тон новостей и положительный микро-тренд.",
+    "stop_loss_price": 846.0321,
+    "take_profit_price": 900.0,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BYM000002469",
+    "kind": "buy",
+    "price": 102.0,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 97.4698,
+    "atr_pct": 2.96,
+    "micro_trend": "—",
+    "hot_words": [
+     "повышение ставки ФРС"
+    ],
+    "hot_score": 1,
+    "hot_details": [
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Euro extends losses as markets expect more rate hikes from Fed than ECB",
+      "source": "FXStreet"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Положительный сигнал от повышения ставки ФРС, рынок в целом движется вниз, но цена находится у нижней границы колебания.",
+    "stop_loss_price": 98.4612,
+    "take_profit_price": 111.0638,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.14",
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "не подключён — вопросы не уйдут (вкладка 🧠 GPT → Подключить)",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 87,
+   "skipped": 61
+  },
+  "pool": {
+   "analyzed": [
+    "AEH7",
+    "AFRMPERPA",
+    "AGH7",
+    "APTK",
+    "KZOSP",
+    "ABNBF",
+    "CNRU",
+    "BYM000002469"
+   ],
+   "snoozed": [
+    "INCB",
+    "IVAT",
+    "BYM000001818",
+    "SBGD",
+    "AAH7",
+    "LEAS"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "INCB",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "IVAT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "SBGD",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "AEH7",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AGH7",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LEAS",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "APTK",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KZOSP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "ABNBF",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BYM000002469",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 70
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 64
+   },
+   {
+    "ticker": "AGH7",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 65
+   },
+   {
+    "ticker": "KZOSP",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 70
+   },
+   {
+    "ticker": "ABNBF",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 70
+   },
+   {
+    "ticker": "CNRU",
+    "action": "BUY",
+    "skipped": "меньше часа до закрытия сессии: тейк может не исполниться сегодня — новые покупки не открываем (урок РусГидро) — сигнал перенесём на следующий рабочий день",
+    "confidence": 75
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 18:59",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "SBBY",
+    "kind": "buy",
+    "price": 12.0,
+    "score": 51.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 3.4,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 11.8021,
+    "atr_pct": 1.12,
+    "micro_trend": "—",
+    "action": "SELL",
+    "confidence": 68,
+    "reason": "Сигнал SELL от стратегий и свинг-сигналов с высоким согласием.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "INCB",
+    "kind": "buy",
+    "price": 95.0,
+    "score": 59.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 36.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 87.6736,
+    "atr_pct": 5.14,
+    "micro_chg": 11.4,
+    "micro_chg_1h": 3.8,
+    "micro_trend": "за 345 мин: +11.40%, последний час: +3.80%",
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Бумага находится у нижней границы колебания, микро-тренд вверх и согласие стратегий на покупку.",
+    "stop_loss_price": 90.12,
+    "take_profit_price": 104.68,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBCN",
+    "kind": "buy",
+    "price": 13.48,
+    "score": 47.5,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.4,
+    "news_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 13.3243,
+    "atr_pct": 0.75,
+    "micro_trend": "—",
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы указывают на снижение, а свинг-сигнал SELL имеет высокую согласие.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 61.8,
+    "score": 59.9,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 58.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 54.7446,
+    "atr_pct": 7.61,
+    "micro_chg": -1.83,
+    "micro_chg_1h": 2.06,
+    "micro_trend": "за 360 мин: -1.83%, последний час: +2.06%",
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Перекупленность относительно MA10 после внутридневного движения.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LEAS",
+    "kind": "buy",
+    "price": 699.8,
+    "score": 56.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 54.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 679.8929,
+    "atr_pct": 1.9,
+    "micro_chg": 0.37,
+    "micro_chg_1h": 0.29,
+    "micro_trend": "за 355 мин: +0.37%, последний час: +0.29%",
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Техиндикаторы и стратегии указывают на потенциал роста. Микро-тренд положительный, цена находится у нижней границы колебания.",
+    "stop_loss_price": 680.31,
+    "take_profit_price": 725.94,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BYM000001818",
+    "kind": "buy",
+    "price": 101.0,
+    "score": 55.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 76.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 99.4591,
+    "atr_pct": 1.02,
+    "micro_chg": 1.11,
+    "micro_trend": "за 25 мин: +1.11%",
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Технический стоп лонга сработал, микро-тренд вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBGD",
+    "kind": "buy",
+    "price": 33.13,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 0.0,
+    "atr_pct": 0.0,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Недостаточно данных для принятия решения. Техскор и стратегии показывают HOLD, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 64.47,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 58.7733,
+    "atr_pct": 5.89,
+    "micro_chg": 9.25,
+    "micro_trend": "за 10 мин: +9.25%",
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Микро-тренд вверх, цена выше технического стопа для лонга.",
+    "stop_loss_price": 61.38,
+    "take_profit_price": 69.25,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.14",
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "не подключён — вопросы не уйдут (вкладка 🧠 GPT → Подключить)",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 87,
+   "skipped": 60
+  },
+  "pool": {
+   "analyzed": [
+    "SBBY",
+    "INCB",
+    "SBCN",
+    "IVAT",
+    "LEAS",
+    "BYM000001818",
+    "SBGD",
+    "AAH7"
+   ],
+   "snoozed": []
+  },
+  "decisions": [
+   {
+    "ticker": "SBBY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "INCB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBCN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LEAS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBGD",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "SBBY",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "INCB",
+    "action": "BUY",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "SBCN",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "LEAS",
+    "action": "BUY",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "BYM000001818",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   }
+  ]
+ },
+ {
   "ts": "2026-12-30 18:07",
   "trigger": "auto",
   "advice": [
