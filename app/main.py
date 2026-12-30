@@ -419,7 +419,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.12 (30.12: анти-дубль GPT-вопросов — свежий ответ живёт час, не спрашиваем по одной бумаге заново; «💡 хочу купить X — не куплю: причина» в журнале действий; дневной режим = сделки 5 мин…4 часа; кнопки «🧠 Разобрать моделью» для журналов прогонов и действий; панели «Свинг 1–3 дня» и «Модели торговли» убраны; прогноз по горизонту режима; ЗАПУСК.bat сам тянет код с GitHub)"
+APP_VERSION = "v30.13 (30.12: цикл владельца — ротация по ВСЕМУ рынку: проанализированная бумага уходит в паузу 30 мин, отказ GPT откладывает её на 4 часа (data/snooze.json), каждый прогон берёт новые 8 бумаг со всей биржи; трейс-лог всего и вся data/agent_trace.jsonl — вся решающая цепочка прогона; кнопка «🧹 Зачистить фантомы» у сверки журнала с брокером)"
 
 
 @app.get("/api/health")
@@ -856,6 +856,74 @@ def _sold_recently(ticker: str) -> str | None:
             f"не откупаем сразу (перемотка комиссий)")
 
 
+# --- ОТКЛАДЫВАНИЕ БУМАГ (30.12, владелец описал цикл: «GPT говорит не очень
+# штука для микроколебаний — тогда откладываем, чтобы в GPT и в прогон её
+# больше не брать часа на 3-4, и делаем следующий прогон по кругу, по всему
+# рынку»). Словарь персистентный: data/snooze.json, рестарт не сбрасывает. ---
+_SNOOZE_PATH = Path(__file__).resolve().parent.parent / "data" / "snooze.json"
+_SNOOZE: dict[str, dict] = {}
+SNOOZE_ROTATION_MIN = 30   # анализирована, но не куплена — пауза ротации
+SNOOZE_GPT_MIN = 240       # GPT отклонил («не для микроколебаний») — 4 часа
+
+
+def _snooze_load() -> None:
+    try:
+        if _SNOOZE_PATH.exists():
+            _SNOOZE.update(json.loads(_SNOOZE_PATH.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, OSError, ValueError):
+        pass  # битый файл — просто без пауз
+
+
+def _snooze_set(ticker: str, minutes: int, reason: str) -> None:
+    """Отложить бумагу: не брать в пул кандидатов `minutes` минут."""
+    _SNOOZE[str(ticker).upper()] = {"until": _time.time() + minutes * 60,
+                                    "reason": reason}
+    try:
+        _SNOOZE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
+                                encoding="utf-8")
+    except OSError:
+        pass  # паузы не роняют прогон
+
+
+def _snoozed(ticker: str) -> str | None:
+    """Причина паузы, если бумага отложена (иначе None; истёкшие чистим)."""
+    tk = str(ticker).upper()
+    rec = _SNOOZE.get(tk)
+    if not rec:
+        return None
+    left = float(rec.get("until", 0)) - _time.time()
+    if left <= 0:
+        _SNOOZE.pop(tk, None)
+        try:
+            _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
+                                    encoding="utf-8")
+        except OSError:
+            pass
+        return None
+    return (f"{rec.get('reason', 'отложена')} — ещё {max(1, int(left // 60))} мин")
+
+
+_snooze_load()
+
+
+def _trace_run(entry: dict) -> None:
+    """ТРЕЙС-ЛОГ «всего и вся» (30.12, владелец: «сделай логи всего и вся,
+    чтобы понимать, почему приложение работает криво»): один JSON-ряд на
+    прогон со ВСЕЙ решающей цепочкой — скан, судьба каждого кандидата,
+    советы, GPT, ордера. Файл data/agent_trace.jsonl, держим ~800 строк."""
+    try:
+        path = Path(__file__).resolve().parent.parent / "data" / "agent_trace.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > 2_000_000:
+            lines = path.read_text(encoding="utf-8").splitlines()[-800:]
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 — трейс не роняет прогон
+        pass
+
+
 def _expected_value_pct(price, conf, stop, take) -> float | None:
     """Ожидаемая доходность сделки в долях: p×тейк − (1−p)×стоп.
 
@@ -1287,6 +1355,12 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                 else:
                     base["reason"] += (f" GPT: {verdict} {gconf}% — против "
                                        f"агрессивного действия, держим сторону техники.")
+                    if kind == "buy":
+                        # ЦИКЛ ВЛАДЕЛЬЦА (30.12): GPT сказал «не очень штука для
+                        # микроколебаний» — откладываем бумагу на 4 часа, чтобы
+                        # не долбить её ни в прогоне, ни вопросом GPT
+                        _snooze_set(ticker, SNOOZE_GPT_MIN,
+                                    f"GPT: {verdict} {gconf}% — не для микроколебаний")
     # ТЕЙК ДЛЯ МАТЕМАТИКИ СДЕЛКИ (баг «автопилот не покупает», 28.12): без
     # take_profit_price EV-гейт возвращает None и покупка требует уверенности
     # 75 — тех-режим даёт ровно 60, агент молча пропускал ВСЁ. Ставим тейк
@@ -1328,6 +1402,8 @@ def _agent_cycle() -> dict:
             for p in pf.get("positions", [])]
     except Exception as exc:  # noqa: BLE001 — без счёта прогон бессмыслен
         entry["error"] = f"портфель: {exc}"
+        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                    "mode": entry.get("mode"), "error": entry["error"]})
         return entry
     try:
         entry["market_trend"] = _market_regime(days=90).get("trend")
@@ -1366,31 +1442,50 @@ def _agent_cycle() -> dict:
         # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
         # каждый прогон пытался докупить бумагу, которая уже в портфеле
         # (30042 «Not enough assets» — деньги-то на неё уже потрачены).
-        # Ещё не спрашиваем: кассовые/валютные бумаги (комиссия ради нуля)
-        # и бумаги из чёрного списка (брокер их не даёт торговать по API).
+        # Ещё не спрашиваем: кассовые/валютные бумаги (комиссия ради нуля),
+        # бумаги из чёрного списка (брокер их не даёт торговать по API) и
+        # ОТЛОЖЕННЫЕ (snooze: GPT отклонил / только что анализировались —
+        # ротация по всему рынку, владелец 30.12: «по кругу, по всему рынку»).
         candidates = []
+        decisions: list[dict] = []   # судьба каждой бумаги — в трейс-лог
         for p in rec["picks"]:
-            if p["ticker"] in owned:
-                continue
-            if str(p["ticker"]).upper() in NO_AUTOBUY_TICKERS:
-                continue
-            if _auto_blocked(p["ticker"]):
-                continue
-            if _sold_recently(p["ticker"]):
+            tk = p["ticker"]
+            why = None
+            if tk in owned:
+                why = "уже в портфеле"
+            elif str(tk).upper() in NO_AUTOBUY_TICKERS:
+                why = "в запрете автопокупки (кэш/валюта)"
+            elif _auto_blocked(tk):
+                why = f"чёрный список: {_auto_blocked(tk)}"
+            elif _sold_recently(tk):
+                why = f"недавно продана: {_sold_recently(tk)}"
+            elif _snoozed(tk):
+                why = f"отложена: {_snoozed(tk)}"
+            decisions.append({"ticker": tk, "decision": why or "кандидат"})
+            if why:
                 continue
             candidates.append(p)
             if len(candidates) >= 8:
                 break
+        entry["pool"] = {
+            "analyzed": [p["ticker"] for p in candidates],
+            "snoozed": [d["ticker"] for d in decisions if d["decision"].startswith("отложена")][:10],
+        }
         for p in candidates:   # топ-8 кандидата на покупку (владелец 30.12:
-            # «чувство, что 3 позиции по кругу анализируются» — после фильтров
-            # кассы/чёрных списков пул разрастаем, чтобы круг был шире)
+            # «каждый прогон анализирует одну и ту же бумагу — полная фигня» —
+            # после анализа бумага уходит в паузу ротации, следующий прогон
+            # берёт следующие 8 из всего рынка)
             try:
                 entry["advice"].append(
                     _advice_for(p["ticker"], "buy", regime_trend, all_news,
                                 cash=cash, mode=entry["mode"]))
+                # короткая пауза ротации: GPT-отказ перезатрёт её 4-часовой
+                _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
+                            "анализирована в прогоне — ротация пула")
             except Exception as exc:  # noqa: BLE001
                 entry["advice"].append({"ticker": p["ticker"], "kind": "buy",
                                         "error": str(exc)})
+        entry["decisions"] = decisions[:40]
     except Exception as exc:  # noqa: BLE001
         entry["error"] = entry.get("error") or f"подборка: {exc}"
     for pos in pf.get("positions", []):   # позиции: держать или продать
@@ -1403,6 +1498,22 @@ def _agent_cycle() -> dict:
         except Exception as exc:  # noqa: BLE001
             entry["advice"].append({"ticker": pos.get("ticker"), "kind": "have",
                                     "error": str(exc)})
+    # ТРЕЙС «ВСЕГО И ВСЯ»: полная решающая цепочка прогона одним JSON-рядом
+    # (скан, судьба каждого кандидата, советы, GPT-вердикты — см. _trace_run)
+    _trace_run({
+        "ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+        "mode": entry.get("mode"), "cash": entry.get("cash"),
+        "market_trend": entry.get("market_trend"),
+        "scan": entry.get("scan"), "pool": entry.get("pool"),
+        "decisions": entry.get("decisions"),
+        "advice": [{"ticker": a.get("ticker"), "action": a.get("action"),
+                    "confidence": a.get("confidence"),
+                    "source": a.get("advice_source"),
+                    "error": a.get("error"),
+                    "reason": str(a.get("reason") or "")[:160]}
+                   for a in entry.get("advice", [])],
+        "error": entry.get("error"),
+    })
     return entry
 
 
@@ -1411,11 +1522,11 @@ from . import agent  # noqa: E402  — после определения _agent_
 agent.set_runner(_agent_cycle)
 
 
-# ВОПРОСЫ GPT (30.12, владелец: «обязательно всегда задавай промпт и
-# спрашивай у GPT платного»): боевой вопрос задаётся заново на КАЖДОМ
-# прогоне по КАЖДОЙ бумаге — кулдауна и кэша больше нет. Единственная
-# пауза — 15 минут после СБОЯ Merlin (ретрай-кулдаун, в памяти):
-# упавшее окно браузера не долбим каждые 5 минут.
+# ВОПРОСЫ GPT (30.12 утро, владелец: «обязательно всегда задавай промпт и
+# спрашивай у GPT платного»; 30.12 вечер правило уточнено: «задаёт один и
+# тот же вопрос по одной и той же акции — что за хрень»): вопрос задаётся
+# по каждой НОВОЙ бумаге; свежий ответ живёт час (анти-дубль ниже).
+# Пауза 15 минут после СБОЯ Merlin: упавшее окно браузера не долбим.
 GPT_ERR_COOLDOWN_S = 15 * 60.0
 _GPT_ERR_TS: dict[str, float] = {}   # "TICKER|ACTION" -> epoch последней ошибки
 
@@ -2698,6 +2809,58 @@ def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = No
         pass
     summary["journal_mismatch"] = mismatch
     return {"items": items, "summary": summary}
+
+
+@app.post("/api/agent/trades/close-phantoms")
+def agent_trades_close_phantoms() -> dict:
+    """Зачистить фантомы сверки «журнал расходится со счётом брокера».
+
+    По каждому расхождению журнал держит лоты, которых на счёте НЕТ: следы
+    сделок старого счёта (токен менялся) или заявок, биржа не исполнивших.
+    Кнопка добавляет компенсирующую запись SELL с пометкой source="phantom"
+    (pnl не пишется — в точность и налоги фантомы не попадают), после чего
+    неттинг журнала сходится с брокером. История сделок не удаляется.
+    """
+    # пересчитать расхождение так же, как это делает /api/agent/trades
+    mismatch: list[dict] = []
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        rows = conn.execute(
+            "SELECT ticker, SUM(CASE WHEN action='BUY' THEN lots "
+            "ELSE -lots END) AS net FROM agent_trades GROUP BY ticker "
+            "HAVING net > 0").fetchall()
+        jpos = {str(r[0]): int(r[1] or 0) for r in rows}
+        pf = None
+        try:
+            pf = _portfolio_with_retry()
+        except Exception:  # noqa: BLE001 — сверка переживает недоступность
+            return {"ok": False, "closed": 0,
+                    "message": "брокер недоступен — зачистку повтори позже"}
+        bpos = {str(p.get("ticker") or ""): int(float(p.get("lots") or 0))
+                for p in (pf.get("positions", []) if isinstance(pf, dict) else [])}
+        for tk, net in jpos.items():
+            bl = bpos.get(tk, 0)
+            if bl < net:
+                mismatch.append({"ticker": tk, "excess": net - bl})
+    finally:
+        conn.close()
+    if not mismatch:
+        return {"ok": True, "closed": 0,
+                "message": "расхождений нет — зачищать нечего"}
+    conn = create_connection(str(config.DB_PATH))
+    closed = 0
+    try:
+        now = datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S")
+        for m in mismatch:
+            add_agent_trade(conn, now, str(m["ticker"]), "SELL",
+                            int(m["excess"]), 1, 0.0, 0.0, None, "phantom",
+                            None, "фантом закрыт вручную: следы старого счёта/"
+                            "неисполненной заявки — сверка журнала с брокером")
+            closed += int(m["excess"])
+    finally:
+        conn.close()
+    return {"ok": True, "closed": closed,
+            "message": f"закрыто фантомных лотов: {closed} — сверка сходится"}
 
 
 def _journal_review_journals(src: str) -> dict:
