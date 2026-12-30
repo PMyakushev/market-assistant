@@ -71,14 +71,18 @@ export default function AutoTrader() {
 
   const reload = useCallback(async () => {
     try {
-      const [s, h, t, b] = await Promise.all([
+      const [s, h, t] = await Promise.all([
         api.get<AgentStatus>('/api/agent/status'),
         api.get<{ items: HistoryEntry[] }>('/api/agent/history?limit=25'),
         api.get<TradesResp>('/api/agent/trades'),
-        api.get<{ items: BlacklistEntry[] }>('/api/agent/blacklist'),
       ]);
       setSt(s); setHistory(h.items || []); setTrades({ ...t, trades: (t as { trades?: Trade[]; items?: Trade[] }).items || t.trades || [] });
-      setBlacklist(b.items || []);
+      // ЧЁРНЫЙ СПИСОК — отдельно от общего Promise.all: если бэкенд ещё не
+      // обновлён (нет /api/agent/blacklist → 404), страница не должна
+      // оставаться пустой («NOT FOUND всё», урок 30.12)
+      api.get<{ items: BlacklistEntry[] }>('/api/agent/blacklist')
+        .then((b) => setBlacklist(b.items || []))
+        .catch(() => setBlacklist([]));
     } catch (e) { setErr((e as Error).message); }
   }, []);
 
