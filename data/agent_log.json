@@ -1,21 +1,243 @@
 [
  {
-  "ts": "2026-12-30 13:41",
-  "trigger": "manual",
+  "ts": "2026-12-30 16:08",
+  "trigger": "auto",
   "advice": [
    {
-    "ticker": "BRZ6",
+    "ticker": "AAH7",
     "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Недостаточно данных для определения тренда. Техскор и стратегии показывают HOLD, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Недостаточно данных для уверенного вложения. Техскор не определен, рынок движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
     "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
+    "ensemble_score": 64.2,
     "news_tone": 0,
     "source": "T-INVEST",
     "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Сигналы стратегий и свинг-сигналы указывают на снижение цены.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 16:03",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Недостаточно данных для принятия решения. Техскор и стратегии показывают HOLD, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Недостаточно данных для уверенного вложения. Техскор и стратегии показывают HOLD, рынок движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Сигналы стратегий и свинг-сигналы указывают на снижение цены.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 15:52",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Недостаточно данных для определения тренда. Техскор и стратегии показывают HOLD, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "action": "HOLD",
+    "confidence": 30,
+    "reason": "Недостаточно данных для уверенного сигнала. Рынок в целом движется вниз, а стратегии советуют держать.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Сигналы стратегий и свинг-сигналы указывают на снижение цены.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 15:46",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
     "micro_trend": "—",
     "hot_words": [
      "санкции"
@@ -29,100 +251,536 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной тон нейтральный, рынок в целом движется вниз. Сигнал на покупку отсутствует.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
    },
    {
-    "ticker": "FEES",
+    "ticker": "AEH7",
     "kind": "buy",
-    "price": 0.06,
-    "score": 45.1,
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Технические сигналы и отсутствие сильных негативных новостей подталкивают к покупке. Свободных денег достаточно для одной позиции.",
+    "stop_loss_price": 21.0257,
+    "take_profit_price": 23.9687,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
     "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы указывают на снижение, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "skipped": "математика не сходится: ожидаемая доходность 0.7% ниже издержек ~1.1% (стоп/тейк по совету)",
+    "confidence": 65
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 15:41",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Стратегии также советуют держать позицию, что подтверждает нейтральный тон рынка.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Технические сигналы и отсутствие сильных негативных новостей поддерживают BUY. Свободных денег достаточно для покупки.",
+    "stop_loss_price": 21.5263,
+    "take_profit_price": 25.28,
+    "advice_source": "llm",
+    "expected_upside_pct": 10.97,
+    "profit_score": 6.32
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Сигналы стратегий и свинг-сигналы указывают на снижение цены. Новости нейтральные, но есть упоминание санкций.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 15:30",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 59.01,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.3133,
+    "atr_pct": 6.44,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 50,
+    "reason": "Технические данные неоднозначны, рынок в целом движется вниз. Новости нейтральные.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Технические сигналы и отсутствие сильных негативных новостей поддерживают позицию. Свободные средства позволяют сделать сделку.",
+    "stop_loss_price": 21.5263,
+    "take_profit_price": 24.089,
+    "advice_source": "llm",
+    "expected_upside_pct": 5.75,
+    "profit_score": 3.13
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы указывают на снижение, рынок в целом движется вниз, а также есть негативный тон новостей о санкциях.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 15:25",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Сигнал SELL подтверждается наличием санкций.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Стратегии также советуют держать позицию, что не поддерживает покупку.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы указывают на снижение, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 15:19",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Тон новостей позитивный, хотя есть упоминание санкций. Свежий сильный позитив и малый отыгрыш цены аргументируют за покупку.",
+    "stop_loss_price": 61.95,
+    "take_profit_price": 70.4,
+    "advice_source": "llm",
+    "expected_upside_pct": 7.6,
+    "profit_score": 4.56
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Тон новостей позитивный, бумага у нижней границы колебания.",
+    "stop_loss_price": 21.5263,
+    "take_profit_price": 24.984,
+    "advice_source": "llm",
+    "expected_upside_pct": 9.68,
+    "profit_score": 5.53
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
     "news_tone": 1,
     "source": "T-INVEST",
     "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 0.0553,
-    "atr_pct": 3.81,
-    "micro_chg": 0.14,
-    "micro_chg_1h": 0.51,
-    "micro_trend": "за 365 мин: +0.14%, последний час: +0.51%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.08,
-    "score": 50.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.8207,
-    "atr_pct": 2.03,
-    "micro_chg": -0.17,
-    "micro_chg_1h": 0.07,
-    "micro_trend": "за 365 мин: -0.17%, последний час: +0.07%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1268.92,
-  "market_trend": "down",
-  "mode": "day",
-  "positions": []
- },
- {
-  "ts": "2026-12-30 13:35",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
     "micro_trend": "—",
     "hot_words": [
      "санкции"
@@ -136,27 +794,141 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
+    "action": "BUY",
+    "confidence": 64,
+    "reason": "Технические сигналы и новостной тон позитивны, бумага у нижней границы колебания.",
+    "stop_loss_price": 65.2391,
+    "take_profit_price": 70.8914,
+    "advice_source": "llm",
+    "expected_upside_pct": 4.54,
+    "profit_score": 2.2
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
    },
    {
-    "ticker": "FEES",
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 15:08",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
     "kind": "buy",
-    "price": 0.06,
-    "score": 44.8,
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Тон новостей позитивный, хотя есть упоминание санкций. Свежий сильный позитив с малым отыгрышем цены поддерживает покупку.",
+    "stop_loss_price": 61.95,
+    "take_profit_price": 70.4,
+    "advice_source": "llm",
+    "expected_upside_pct": 7.6,
+    "profit_score": 4.56
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Тон новостей позитивный, бумага у нижней границы колебания.",
+    "stop_loss_price": 21.5263,
+    "take_profit_price": 24.983,
+    "advice_source": "llm",
+    "expected_upside_pct": 9.67,
+    "profit_score": 5.52
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
     "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
+    "ensemble_score": 64.2,
     "news_tone": 1,
     "source": "T-INVEST",
     "swing_vote": "SELL",
     "swing_agree": 0.67,
-    "atr_stop_recommended": 0.0551,
-    "atr_pct": 3.82,
-    "micro_chg": -0.27,
-    "micro_chg_1h": 0.1,
-    "micro_trend": "за 360 мин: -0.27%, последний час: +0.10%",
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
     "hot_words": [
      "санкции"
     ],
@@ -169,68 +941,283 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.14,
-    "score": 50.8,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.8807,
-    "atr_pct": 2.03,
-    "micro_chg": -0.26,
-    "micro_chg_1h": 0.09,
-    "micro_trend": "за 365 мин: -0.26%, последний час: +0.09%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
+    "action": "BUY",
+    "confidence": 64,
+    "reason": "Технические сигналы и позитивный тон новостей поддерживают покупку.",
+    "stop_loss_price": 65.2391,
+    "take_profit_price": 70.8917,
+    "advice_source": "llm",
+    "expected_upside_pct": 4.54,
+    "profit_score": 2.2
    }
   ],
   "cash": 1268.92,
   "market_trend": "down",
   "mode": "day",
   "positions": [],
-  "executions": []
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   }
+  ]
  },
  {
-  "ts": "2026-12-30 13:29",
+  "ts": "2026-12-30 15:03",
   "trigger": "auto",
   "advice": [
    {
-    "ticker": "BRZ6",
+    "ticker": "AAH7",
     "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 75,
+    "reason": "Тон новостей позитивный, хотя есть упоминание санкций. Свежий сильный позитив и малый отыгрыш цены аргументируют за покупку.",
+    "stop_loss_price": 61.95,
+    "take_profit_price": 70.4,
+    "advice_source": "llm",
+    "expected_upside_pct": 7.6,
+    "profit_score": 4.56
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 70,
+    "reason": "Тон новостей позитивный, бумага у нижней границы колебания.",
+    "stop_loss_price": 21.5263,
+    "take_profit_price": 24.989,
+    "advice_source": "llm",
+    "expected_upside_pct": 9.7,
+    "profit_score": 5.54
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
     "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
+    "ensemble_score": 64.2,
+    "news_tone": 1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Технические сигналы нейтральные, но тон новостей позитивный. Свежий сильный позитив без значительного отыгрыша цены поддерживает покупку.",
+    "stop_loss_price": 64.3889,
+    "take_profit_price": 72.3714,
+    "advice_source": "llm",
+    "expected_upside_pct": 6.73,
+    "profit_score": 3.46
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AEH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Post order error: Pol`zovatel` ne najden.\",\"description\":\"30049\"} (trackingId=None)"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "action": "BUY",
+    "error": "T-Invest 400: {\"code\":3,\"message\":\"Account margin status is disabled\",\"description\":\"30051\"} (trackingId=None)"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 14:57",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз. Сигналы стратегий и свинг-сигналов отсутствуют.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
     "news_tone": -1,
     "source": "T-INVEST",
     "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
     "micro_trend": "—",
     "hot_words": [
      "санкции"
@@ -244,76 +1231,12 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.04,
-    "score": 50.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.7807,
-    "atr_pct": 2.03,
-    "micro_chg": -0.26,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 365 мин: -0.26%, последний час: -0.06%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 44.9,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.0551,
-    "atr_pct": 3.82,
-    "micro_chg": -0.27,
-    "micro_chg_1h": -0.03,
-    "micro_trend": "за 365 мин: -0.27%, последний час: -0.03%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технический сигнал SELL с высоким согласием, негативный тон новостей и риск санкций.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
    }
   ],
   "cash": 1268.92,
@@ -323,22 +1246,88 @@
   "executions": []
  },
  {
-  "ts": "2026-12-30 13:23",
+  "ts": "2026-12-30 14:46",
   "trigger": "auto",
   "advice": [
    {
-    "ticker": "BRZ6",
+    "ticker": "AAH7",
     "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз. Сигналы стратегий и свинг-сигналов отсутствуют.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз. Сигналы стратегий и свинг-сигналы указывают на HOLD или SELL.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
     "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
+    "ensemble_score": 64.2,
     "news_tone": -1,
     "source": "T-INVEST",
     "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
     "micro_trend": "—",
     "hot_words": [
      "санкции"
@@ -352,292 +1341,12 @@
       "source": "Ъ-Бизнес"
      }
     ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.02,
-    "score": 50.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.7607,
-    "atr_pct": 2.03,
-    "micro_chg": -0.34,
-    "micro_chg_1h": -0.02,
-    "micro_trend": "за 365 мин: -0.34%, последний час: -0.02%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 44.9,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.0551,
-    "atr_pct": 3.82,
-    "micro_chg": -0.34,
-    "micro_chg_1h": 0.07,
-    "micro_trend": "за 365 мин: -0.34%, последний час: +0.07%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1268.92,
-  "market_trend": "down",
-  "mode": "day",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 13:21",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.06,
-    "score": 50.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.8007,
-    "atr_pct": 2.03,
-    "micro_chg": -0.3,
-    "micro_chg_1h": 0.02,
-    "micro_trend": "за 365 мин: -0.30%, последний час: +0.02%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 44.8,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.0551,
-    "atr_pct": 3.82,
-    "micro_chg": -0.38,
-    "micro_chg_1h": 0.03,
-    "micro_trend": "за 365 мин: -0.38%, последний час: +0.03%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1268.92,
-  "market_trend": "down",
-  "mode": "day",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 13:20",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 53.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 25.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.06,
-    "score": 50.7,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 29.6,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.7,
-    "atr_stop_recommended": 103.8007,
-    "atr_pct": 2.03,
-    "micro_chg": -0.3,
-    "micro_chg_1h": 0.02,
-    "micro_trend": "за 365 мин: -0.30%, последний час: +0.02%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 44.8,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 52.5,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.0551,
-    "atr_pct": 3.82,
-    "micro_chg": -0.38,
-    "micro_chg_1h": 0.24,
-    "micro_trend": "за 360 мин: -0.38%, последний час: +0.24%",
-    "hot_words": [
-     "санкции"
-    ],
-    "hot_score": -3,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы и негативный тон новостей указывают на снижение цены. Сигнал SELL согласовано большинством стратегий.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
    }
   ],
   "cash": 1268.92,
