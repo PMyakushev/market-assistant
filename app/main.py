@@ -109,11 +109,29 @@ def _parse_feeds() -> list[tuple[str, str]] | None:
     return feeds or None
 
 
+_CANDLE_TTL_S = 600.0   # дневные свечи живут 10 минут: агент при автоторговле
+                        # сканирует весь universe каждые 5 минут и выедал лимиты
+                        # T-Invest API — из-за этого висели панели («кружок крутится»)
+_CANDLE_CACHE: dict[tuple[str, int], tuple[float, tuple[list[dict], str]]] = {}
+
+
+def candle_cache_clear() -> None:
+    """Сброс кэша свечей (для тестов и после смены токена)."""
+    _CANDLE_CACHE.clear()
+
+
 def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     """Свечи по тикеру: T-Invest (или DEMO), при ошибке — MOEX ISS.
 
+    Кэш 10 минут (дневные свечи за это время не устаревают): защищает лимиты
+    T-Invest API, когда агент сканирует рынок, а пользователь открыл панели.
     Возвращает (list[{ts, open, high, low, close, volume}], источник).
     """
+    tk = ticker.upper().strip()
+    hit = _CANDLE_CACHE.get((tk, days))
+    now = _time.time()
+    if hit and now - hit[0] < _CANDLE_TTL_S:
+        return hit[1]
     c = _client()
     try:
         inst = c.get_instrument_by_ticker(ticker)
@@ -122,7 +140,9 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
         candles = c.get_candles(figi, to - timedelta(days=days), to, interval="day")
         source = "DEMO" if c.demo else "T-INVEST"
         if candles:
-            return candles, source
+            result = (candles, source)
+            _CANDLE_CACHE[(tk, days)] = (now, result)
+            return result
     except TinkoffError as exc:
         log.warning("T-Invest candles %s: %s — пробуем MOEX", ticker, exc)
 
@@ -138,6 +158,8 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
                     "high": float(row["high"]), "low": float(row["low"]),
                     "close": float(row["close"]),
                     "volume": float(row.get("value", row.get("volume", 0)) or 0)})
+    if out:
+        _CANDLE_CACHE[(tk, days)] = (now, (out, "MOEX"))
     return out, "MOEX"
 
 
@@ -299,7 +321,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.3 (30.12: +обновление с гита и самоперезапуск из шапки)"
+APP_VERSION = "v30.4 (30.12: +кэш свечей/свинга — крутилки не висят при автоторговле; postOnly-входы)"
 
 
 @app.get("/api/health")
@@ -2669,13 +2691,19 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
                 # (худший случай): не больше MAX_RISK_PER_TRADE_RUB в бумагу
                 lots = min(lots, max(1, int(config.MAX_RISK_PER_TRADE_RUB // (price * lot)))
                            if price * lot > 0 else lots)
-        order = client.post_limit_order(figi, lots, "Buy", price)
+        # postOnly (из Т-Invest выжимки): вход в позицию — только maker-заявка.
+        # Если расчётная цена задела стакан (цена ушла вверх, пока считали),
+        # брокер отклонит заявку вместо taker-исполнения дороже расчёта —
+        # экономика сделки сохраняется, комиссия maker ниже taker.
+        order = client.post_limit_order(figi, lots, "Buy", price, post_only=True)
         confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
         c_status = str(confirm.get("status", ""))
         if c_status == "REJECTED":
             # заявка отклонена брокером — сделки не было, в журнал не пишем
             out["orders"].append({"type": "limit_buy_rejected", "lots": lots,
-                                  "price": round(price, 2), "status": c_status})
+                                  "price": round(price, 2), "status": c_status,
+                                  "note": "postOnly: цена задела стакан — "
+                                          "вход только по расчётной цене"})
             return out
         exec_lots = int(confirm.get("lots_executed") or 0)
         exec_price = float(confirm.get("executed_price") or 0.0) or price
@@ -2878,6 +2906,13 @@ _FORECAST_CACHE: dict[str, tuple[float, dict]] = {}
 # повторный клик отдаётся мгновенно, прогноз в журнале не дублируется.
 _DEPTH_TTL_S = 3600.0
 _DEPTH_CACHE: dict[str, tuple[float, dict]] = {}
+
+# СВИНГ 1–3 ДНЯ — тоже прогнозная панель, кэш на час (30.12: включённая
+# автоторговля грузила CPU/API, /api/swing висел и «Микроколебания» показывали
+# «Считаю…» бесконечно). Голос дня в журнал пишется при первом расчёте за час —
+# дедуп «тикер+дата+голос» и так защищает от дублей.
+_SWING_TTL_S = 3600.0
+_SWING_CACHE: dict[str, tuple[float, dict]] = {}
 
 
 def _tech_forecast(raw: list, rank: float, regime_trend: str | None,
@@ -3431,8 +3466,15 @@ def swing_summary(ticker: str, days: int = 180, fee: float = 0.0005,
 
     Это отдельный режим от общего ансамбля: mean reversion на растущем рынке
     честно говорит «жди отката», а не «продавай позицию».
+    Кэш 1 час — как все прогнозные панели (правило 30.12: прогнозы раз в час,
+    кроме прогонов автоторговли).
     """
     tk = ticker.upper().strip()
+    cache_key = f"{tk}|{days}|{fee}|{max_hold_bars}|{stop_pct}|{take_pct}"
+    hit = _SWING_CACHE.get(cache_key)
+    now = _time.time()
+    if hit and now - hit[0] < _SWING_TTL_S:
+        return hit[1]
     raw, source = _fetch_candles(tk, days)
     vote = swing_vote(raw)
     # голос дня пишется в журнал свинг-сигналов (дедуп: тикер+дата+голос)
@@ -3462,11 +3504,13 @@ def swing_summary(ticker: str, days: int = 180, fee: float = 0.0005,
             "avg_hold_bars": r.get("avg_hold_bars"),
             "exit_reasons": r.get("exit_reasons"),
         })
-    return {"ticker": tk, "source": source, "bars": len(raw),
-            "fee_%": round(fee * 100, 3),
-            "params": {"max_hold_bars": max_hold_bars, "stop_pct": stop_pct,
-                       "take_pct": take_pct},
-            **vote, "backtests": backtests}
+    result = {"ticker": tk, "source": source, "bars": len(raw),
+              "fee_%": round(fee * 100, 3),
+              "params": {"max_hold_bars": max_hold_bars, "stop_pct": stop_pct,
+                         "take_pct": take_pct},
+              **vote, "backtests": backtests}
+    _SWING_CACHE[cache_key] = (now, result)
+    return result
 
 
 @app.get("/api/swing/accuracy")
