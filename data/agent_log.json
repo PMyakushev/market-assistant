@@ -1,5 +1,49 @@
 [
  {
+  "ts": "2026-12-30 18:07",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BYM000001818",
+    "kind": "buy",
+    "price": 101.0,
+    "score": 55.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 76.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 99.4591,
+    "atr_pct": 1.02,
+    "micro_chg": 1.12,
+    "micro_trend": "за 30 мин: +1.12%",
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "error": "list index out of range"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "error": "list index out of range"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 18:02",
   "trigger": "auto",
   "advice": [
