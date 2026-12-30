@@ -1919,14 +1919,17 @@ def test_gpt_skip_is_visible(monkeypatch):
     m._GPT_SKIP_LOG_TS.clear()
 
 
-def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):
-    """30.12 (владелец: «обязательно всегда задавай промпт и спрашивай у GPT
-    платного»): боевой вопрос задаётся ЗАНОВО на каждом прогоне — никакого
-    кэша/кулдауна; единственная пауза — 15 мин после СБОЯ Merlin."""
+def test_gpt_consult_no_repeat_within_hour(tmp_path, monkeypatch):
+    """30.12 вечер (владелец: «задаёт один и тот же вопрос по одной и той же
+    акции — что за хрень»): свежий ответ по паре тикер|действие живёт ЧАС —
+    заново не спрашиваем, берём сохранённый вердикт. Другая бумага — спросим.
+    (Старое правило «всегда спрашивай заново» владелец отменил.)"""
     import app.main as m
     from app import gpt_advisor as ga
     _sandbox_db(tmp_path, monkeypatch)
     m._GPT_ERR_TS.clear()
+    m._GPT_ASKED.clear()
+    monkeypatch.setattr(m, "_GPT_ASKED_PATH", tmp_path / "gpt_asked.json")
     monkeypatch.setattr(ga, "available", lambda: True)
     monkeypatch.setattr(ga, "status", lambda: {"logged_in": True})
     monkeypatch.setattr(m, "fetch_news", lambda feeds=None, **kw: [])
@@ -1947,14 +1950,16 @@ def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):
     assert not r1.get("cached") and len(asks) == 1
     # задание «ЧТО ПРОВЕРИТЬ» достаётся из advisor_qa (переживает рестарт)
     assert m._gpt_task_for("SBER") == "динамику объёмов за неделю"
-    # второй вызов сразу — вопрос задаётся ЗАНОВО (правило «всегда спрашивать»)
+    # второй вызов по ТОЙ ЖЕ паре в тот же час — заново НЕ спрашиваем,
+    # возвращаем сохранённый вердикт (анти-дубль вопросов)
     r2 = m._gpt_consult("SBER", "BUY", adv, "flat")
-    assert r2 and r2["verdict"] == "BUY" and not r2.get("cached")
-    assert len(asks) == 2
-    # другая бумага — тоже задаётся
+    assert r2 and r2["verdict"] == "BUY" and r2.get("cached")
+    assert len(asks) == 1
+    # другая бумага — спрашивается
     r3 = m._gpt_consult("GAZP", "BUY", adv, "flat")
-    assert r3 and not r3.get("cached") and len(asks) == 3
+    assert r3 and not r3.get("cached") and len(asks) == 2
     m._GPT_ERR_TS.clear()
+    m._GPT_ASKED.clear()
 
 
 def test_gpt_consult_error_short_retry(tmp_path, monkeypatch):
@@ -1965,6 +1970,8 @@ def test_gpt_consult_error_short_retry(tmp_path, monkeypatch):
     from app import gpt_advisor as ga
     _sandbox_db(tmp_path, monkeypatch)
     m._GPT_ERR_TS.clear()
+    m._GPT_ASKED.clear()
+    monkeypatch.setattr(m, "_GPT_ASKED_PATH", tmp_path / "gpt_asked.json")
     monkeypatch.setattr(ga, "available", lambda: True)
     monkeypatch.setattr(ga, "status", lambda: {"logged_in": True})
     monkeypatch.setattr(m, "fetch_news", lambda feeds=None, **kw: [])
