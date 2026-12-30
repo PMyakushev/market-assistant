@@ -1519,11 +1519,10 @@ def _sandbox_db(tmp_path, monkeypatch):
     conn.close()
 
 
-def test_gpt_consult_cooldown_asks_once(tmp_path, monkeypatch):
-    """Кулдаун 3 часа на тикер: время последнего вопроса читается из
-    advisor_qa (переживает рестарт), повторный вызов возвращает сохранённый
-    вердикт, окно Merlin не долбится тем же вопросом каждые 5 минут
-    (жалоба владельца 29.12)."""
+def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):
+    """30.12 (владелец: «обязательно всегда задавай промпт и спрашивай у GPT
+    платного»): боевой вопрос задаётся ЗАНОВО на каждом прогоне — никакого
+    кэша/кулдауна; единственная пауза — 15 мин после СБОЯ Merlin."""
     import app.main as m
     from app import gpt_advisor as ga
     _sandbox_db(tmp_path, monkeypatch)
@@ -1548,14 +1547,13 @@ def test_gpt_consult_cooldown_asks_once(tmp_path, monkeypatch):
     assert not r1.get("cached") and len(asks) == 1
     # задание «ЧТО ПРОВЕРИТЬ» достаётся из advisor_qa (переживает рестарт)
     assert m._gpt_task_for("SBER") == "динамику объёмов за неделю"
-    # второй вызов сразу — из кэша, вопрос не повторяется
+    # второй вызов сразу — вопрос задаётся ЗАНОВО (правило «всегда спрашивать»)
     r2 = m._gpt_consult("SBER", "BUY", adv, "flat")
-    assert r2 and r2["verdict"] == "BUY" and r2.get("cached") is True
-    assert len(asks) == 1
-    assert "не повторяю" in r2["answer"]
-    # другая бумага — вопрос задаётся
+    assert r2 and r2["verdict"] == "BUY" and not r2.get("cached")
+    assert len(asks) == 2
+    # другая бумага — тоже задаётся
     r3 = m._gpt_consult("GAZP", "BUY", adv, "flat")
-    assert r3 and not r3.get("cached") and len(asks) == 2
+    assert r3 and not r3.get("cached") and len(asks) == 3
     m._GPT_ERR_TS.clear()
 
 
