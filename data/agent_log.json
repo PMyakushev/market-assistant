@@ -1,5 +1,119 @@
 [
  {
+  "ts": "2026-12-30 13:16",
+  "trigger": "manual",
+  "advice": [
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.53,
+    "score": 57.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 7.0494,
+    "atr_pct": 4.22,
+    "micro_chg": 7.82,
+    "micro_chg_1h": 3.04,
+    "micro_trend": "за 325 мин: +7.82%, последний час: +3.04%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Бумага находится в зоне технического оттока, рынок в целом движется вниз. Новости нейтральные, но есть риск санкций.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Свободных денег недостаточно для покупки.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 863.0,
+    "score": 54.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 34.1,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 847.2071,
+    "atr_pct": 1.22,
+    "micro_chg": 0.49,
+    "micro_chg_1h": -0.07,
+    "micro_trend": "за 305 мин: +0.49%, последний час: -0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу и нейтральный тон новостей. Свиг-сигнал SELL имеет высокую согласие.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 12:06",
   "trigger": "auto",
   "advice": [
@@ -11268,148 +11382,6 @@
     "micro_chg": -0.45,
     "micro_chg_1h": -0.06,
     "micro_trend": "за 145 мин: -0.45%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:19",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.03,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 145 мин: +0.03%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.43,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 150 мин: -0.43%, последний час: -0.06%",
     "hot_words": [
      "авария",
      "санкции",
