@@ -128,7 +128,7 @@ function hhmm(ts: string): string {
 }
 
 export default function Dashboard() {
-  const [ticker, setTicker] = useState('SBER');
+  const [ticker, setTicker] = useState('OZON');
   const [health, setHealth] = useState<Health | null>(null);
   const [data, setData] = useState<CandlesResponse | null>(null);
   const [decision, setDecision] = useState<AnalyzeResponse | null>(null);
