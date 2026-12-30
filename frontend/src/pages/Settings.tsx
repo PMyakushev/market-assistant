@@ -9,6 +9,7 @@ interface CollectStatus {
   runs: number;
   last_stats: Record<string, number>;
   db: { candles: number; news: number; deals: number };
+  market_candles?: { tickers: number; rows: number; last_date: string };
 }
 
 interface Stats {
@@ -539,7 +540,9 @@ export default function SettingsPage() {
         <p className="muted">
           Пока приложение открыто, фоновый сборщик каждые {collect?.interval_min ?? 30} мин
           сохраняет свечи по списку {collect?.watchlist?.join(', ') ?? '—'} и новости в базу
-          (SQLite). Чем дольше работает — тем больше истории для анализа.
+          (SQLite). Кроме того, копилка «market_candles» накапливает дневные свечи ВСЕГО
+          рынка: каждую бумагу, которую автотрейдер посмотрел при сканах, — история для
+          анализа и обучения LLM растёт сама.
         </p>
         {collect && (
           <div className="kv">
@@ -547,6 +550,10 @@ export default function SettingsPage() {
             <span className="k">Новостей в базе</span><span>{collect.db.news}</span>
             <span className="k">Решений в журнале</span><span>{collect.db.deals}</span>
             <span className="k">Проходов сбора</span><span>{collect.runs}</span>
+            <span className="k" title="Копилка дневных свечей всего рынка: всё, что автотрейдер посмотрел при сканах, остаётся в базе навсегда">Копилка рынка</span>
+            <span>{collect.market_candles
+              ? `${collect.market_candles.tickers} бумаг · ${collect.market_candles.rows} свечей${collect.market_candles.last_date ? ` · до ${collect.market_candles.last_date}` : ''}`
+              : '—'}</span>
           </div>
         )}
         {stats && stats.evaluated > 0 && (
