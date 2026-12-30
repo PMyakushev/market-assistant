@@ -167,10 +167,14 @@ def set_auto_executor(fn: Callable[[dict], list]) -> None:
 def set_auto(enabled: bool) -> None:
     """Включить/выключить автоторговлю: агент сам исполняет свои советы."""
     global _auto
+    changed = _auto != bool(enabled)
     _auto = bool(enabled)
     _save_state()
-    _log_act("switch", "⚡ автоторговля ВКЛЮЧЕНА — советы сами станут ордерами"
-             if _auto else "🛑 автоторговля выключена — агент только советует")
+    # урок 30.12: шесть «ВКЛЮЧЕНА» подряд от повторных кликов мусорят журнал —
+    # пишем только реальную смену состояния
+    if changed:
+        _log_act("switch", "⚡ автоторговля ВКЛЮЧЕНА — советы сами станут ордерами"
+                 if _auto else "🛑 автоторговля выключена — агент только советует")
     if _auto:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
 
@@ -385,11 +389,13 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
     рынка (чаще на сессии, реже ночью). Положительное число — фиксированный.
     """
     global _enabled, _interval_min
+    prev = (_enabled, _interval_min)
     _interval_min = max(0, int(interval_min)) if interval_min > 0 else 0
     _enabled = bool(enabled)
     _save_state()
-    _log_act("switch", "⏱ таймер включён (адаптивный интервал: сессия 5 мин, ночь 60 мин)"
-             if _enabled else "⏸ таймер выключен")
+    if (_enabled, _interval_min) != prev:   # лог только при реальной смене
+        _log_act("switch", "⏱ таймер включён (адаптивный интервал: сессия 5 мин, ночь 60 мин)"
+                 if _enabled else "⏸ таймер выключен")
     if _enabled:
         _enable.set()  # разбудить цикл, чтобы прогон начался сразу
     return status()
