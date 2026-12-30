@@ -1283,6 +1283,53 @@ def _gpt_corridor_for(ticker: str) -> str | None:
     return None
 
 
+# 3-ЛЕТНЯЯ ВЫЖИМКА ДЛЯ ВОПРОСА GPT (волна 27, владелец 30.12: «прокинь 3 года
+# в вопрос до покупки») — кэш на тикер, история меняется раз в день
+_DEPTH_CTX: dict[str, tuple[float, dict]] = {}
+_DEPTH_CTX_TTL = 6 * 3600.0
+
+
+def _depth_ctx(ticker: str) -> dict:
+    """Короткая выжимка 3-летней истории бумаги для вопроса GPT до сделки.
+
+    Возвращает {"season": "...текущий месяц за 3 года...", "depth3y": "...коридор,
+    доходность, просадка, по годам..."}; при нехватке истории — пустой dict.
+    Кэш 6 часов: свечи дневные, считать каждый прогон незачем.
+    """
+    key = str(ticker).upper()
+    hit = _DEPTH_CTX.get(key)
+    if hit and _time.time() - hit[0] < _DEPTH_CTX_TTL:
+        return hit[1]
+    out: dict = {}
+    try:
+        candles, _src = collect_history(_fetch_candles, key, days=1095)
+        if len(candles) >= 60:
+            st = depth_analysis(candles)
+            if not st.get("error"):
+                cur_month = datetime.now().month
+                row = st.get("current_month_stat") or {}
+                if row.get("years"):
+                    out["season"] = (f"месяц {cur_month:02d} за 3 года: средняя "
+                                     f"{row.get('avg_%')}%, винрейт "
+                                     f"{row.get('win_rate_%')}% "
+                                     f"({row.get('years')} лет наблюдений)")
+                rng = st.get("range_3y") or {}
+                yrs = st.get("years") or []
+                yr_line = ", ".join(
+                    f"{y.get('year')}: {y.get('return_%')}%"
+                    for y in yrs if y.get("return_%") is not None)
+                out["depth3y"] = (
+                    f"коридор 3 года {rng.get('low')}–{rng.get('high')} ₽ "
+                    f"(текущая цена в {rng.get('position_%')}% диапазона), "
+                    f"за 3 года {st.get('total_return_%')}%, макс. просадка "
+                    f"{st.get('max_dd_%')}%, волатильность {st.get('vol_annual_%')}%"
+                    + (f", по годам: {yr_line}" if yr_line else ""))
+    except Exception as exc:  # noqa: BLE001 — история не блокирует сделку
+        log.info("depth-контекст %s: %s", key, exc)
+    _DEPTH_CTX[key] = (_time.time(), out)
+    return out
+
+
 def _gpt_consult(ticker: str, action: str, adv: dict,
                  regime: str | None, background: bool = False) -> dict | None:
     """Симбиоз перед сделкой автопилота: локальная модель задаёт платному GPT
@@ -1303,7 +1350,8 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         return None
     pos = adv.get("position") or {}
     tone_n = adv.get("news_tone") or 0
-    market_conf = _market_situation_score(tone_n, regime)
+    market_conf = _market_situation_score(tone_n, regime,
+                                          news_count=int(adv.get("news_count") or 0))
     key = f"{str(ticker).upper()}|{action}"
     # КУЛДАУН: главный — по ответу в БД (3 ч), ошибочный — в памяти (15 мин)
     last_dt = _gpt_last_ask_dt(ticker)
@@ -1368,17 +1416,21 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
             for it in (econ.get("items") or [])[:5]]
     except Exception:  # noqa: BLE001 — макро-лента не блокирует сделку
         pass
-    # СЕЗОННОСТЬ + ПРОГНОЗНЫЙ КОНУС — каждая цифра вопроса подкреплена методом
+    # СЕЗОННОСТЬ (3 ГОДА) + 3-ЛЕТНИЙ КОНТЕКСТ — из _depth_ctx с кэшем 6 ч
+    # (волна 27: раньше сезонность считалась по 120 свечам ≈ 4 месяца, а
+    # подписывалась «3 года»; теперь честные 3 года ДО сделки, не только после)
+    try:
+        dctx = _depth_ctx(ticker)
+        if dctx.get("season"):
+            ctx["season"] = dctx["season"]
+        if dctx.get("depth3y"):
+            ctx["depth3y"] = dctx["depth3y"]
+    except Exception:  # noqa: BLE001 — история не блокирует сделку
+        pass
+    # ПРОГНОЗНЫЙ КОНУС на 3 дня — короткое окно, калибровка по журналу
     try:
         candles, _src = _fetch_candles(ticker, 120)
         if len(candles) >= 30:
-            cur_month = datetime.now().month
-            row = next((r for r in (monthly_seasonality(candles).get("months") or [])
-                        if r.get("month") == cur_month and r.get("years")), None)
-            if row:
-                ctx["season"] = (f"месяц {cur_month:02d}: средняя доходность "
-                                 f"{row.get('avg_%')}%, таких лет {row.get('years')} "
-                                 f"(винрейт {row.get('win_rate_%')}%)")
             cal = None
             try:
                 _conn2 = create_connection(str(config.DB_PATH))
@@ -2625,6 +2677,7 @@ def model_portfolio_gpt_check(body: PortfolioGptCheckIn) -> dict:
             news_lines, tone = digest_for_ticker(items_raw, t, hours=24)
             adv["news_items"] = [str(x) for x in news_lines[:3]]
             adv["news_tone"] = tone
+            adv["news_count"] = news_lines.count("\n") + (1 if news_lines.strip() else 0)
         except Exception:  # noqa: BLE001
             pass
         consult = _gpt_consult(t, "BUY", adv, regime)
@@ -3508,21 +3561,34 @@ def news_impact(hours: int = 24) -> dict:
 # модели — так локальная учится на чужих сильных вердиктах.
 
 
-def _market_situation_score(news_tone: int | None, regime: str | None) -> int:
+def _market_situation_score(news_tone: int | None, regime: str | None,
+                            news_count: int = 0) -> int:
     """Голос №2 «ситуация на рынке и новости» (0..100).
 
-    50 = нейтрально; тон новостей за сутки (±1) и тренд IMOEX-поводыря
-    сдвигают оценку. Это самостоятельный голос, а не примесь к технике:
-    математика может говорить «покупай», но негативный фон должен тянуть
-    итог вниз."""
-    s = 50
+    50 = нейтрально. Волна 26 — голос стал чувствительнее:
+    - тон новостей учитывается СИЛОЙ (tone −2..+2, а не только знак) и
+      объёмом: 1 негативный заголовок весит меньше, чем 5 (до ±11 за единицу
+      тона при полном наборе новостей);
+    - тренд индекса учитывается СИЛОЙ (trend_strength Калмана из кэша
+      market_regime): уверенный downtrend отнимает до 16 пунктов, слабый — 8.
+    Математика может говорить «покупай», но негативный фон должен тянуть
+    итог вниз — это самостоятельный голос, а не примесь к технике."""
+    s = 50.0
     if news_tone:
-        s += 12 if news_tone > 0 else -12
+        # digest_for_ticker даёт ≤5 заголовков: чем их больше, тем надёжнее тон
+        volume_boost = min(max(news_count, 0), 5) / 5.0
+        s += news_tone * (7.0 + 4.0 * volume_boost)
     r = (regime or "").lower()
-    if "up" in r or "рост" in r:
-        s += 8
-    elif "down" in r or "паден" in r:
-        s -= 8
+    if r and "не определён" not in r:
+        try:
+            info = _market_regime(days=90) or {}
+            strength = min(max(float(info.get("strength") or 0.0), 0.0), 1.0)
+        except Exception:  # noqa: BLE001 — режим не блокирует голос
+            strength = 0.0
+        if "up" in r or "рост" in r:
+            s += 8.0 + 8.0 * strength
+        elif "down" in r or "паден" in r:
+            s -= 8.0 + 8.0 * strength
     return int(max(0, min(100, s)))
 
 class AdvisorAskIn(BaseModel):

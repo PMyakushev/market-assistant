@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-from .analysis import kalman_adaptive
+from .analysis import kalman_adaptive, volatility_daily
 
 log = logging.getLogger("market-assistant.market-regime")
 
@@ -110,17 +110,47 @@ def _closes_from_db(days: int) -> dict[str, list[dict]]:
     return out
 
 
+# КЭШ РЕЖИМА (волна 26): market_regime() вызывается 6+ раз за прогон
+# (подборка, кабина, GPT-гейт, свинг-журнал) — без кэша каждый вызов ходит
+# в MOEX ISS или перечитывает SQLite. Режим меняется медленно (дневные
+# свечи), TTL 10 минут полностью безопасен.
+_REGIME_TTL_S = 600.0
+_REGIME_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+
+
 def market_regime(days: int = 40) -> dict[str, Any]:
     """Определяет режим рынка. Приоритет: IMOEX (ISS/SNDX) → композит
     по кэшу SQLite → None.
 
-    Возвращает {"trend": "up|down|flat|None", "source": "imoex|composite|none"}.
+    Возвращает {"trend": "up|down|flat|None", "source": "imoex|composite|none",
+                "strength": 0..1 — сила тренда Калмана (0 = нет данных),
+                "vol_%": годизованная волатильность индекса (0 = нет данных)}.
+
+    Волна 26: strength/vol нужны голосу №2 «рынок+новости» (сильный тренд
+    индекса должен весить больше слабого) и кэш 10 минут — 6+ вызовов за
+    прогон не должны каждый раз стучаться в сеть.
     """
+    import time as _time
+    now = _time.time()
+    cached = _REGIME_CACHE.get("data")
+    if cached is not None and now - float(_REGIME_CACHE.get("ts") or 0) < _REGIME_TTL_S:
+        return dict(cached)
+    out: dict[str, Any] = {"trend": None, "source": "none",
+                           "strength": 0.0, "vol_%": 0.0}
     candles = fetch_imoex_candles(days=days)
     if len(candles) >= 6:
-        return {"trend": trend_from_candles(candles), "source": "imoex"}
-    composite = composite_regime(_closes_from_db(days))
-    return {"trend": composite if composite else None, "source": "composite"}
+        k = kalman_adaptive([float(c["close"]) for c in candles])
+        out = {"trend": k.get("trend", "flat"), "source": "imoex",
+               "strength": float(k.get("trend_strength") or 0.0),
+               "vol_%": volatility_daily([float(c["close"]) for c in candles])}
+    else:
+        composite = composite_regime(_closes_from_db(days))
+        if composite:
+            out = {"trend": composite, "source": "composite",
+                   "strength": 0.0, "vol_%": 0.0}
+    _REGIME_CACHE["ts"] = now
+    _REGIME_CACHE["data"] = out
+    return dict(out)
 
 
 def long_penalty_points(trend: str | None) -> float:

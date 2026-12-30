@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import CandleChart from '../components/CandleChart';
 import DepthCharts from '../components/DepthCharts';
 import { shortForecast } from '../forecast';
@@ -103,6 +104,12 @@ const SWING_LABELS: Record<string, string> = {
   swing_zscore: 'Z-score провала',
   swing_pullback: 'Отскок в растущем',
   swing_breakout: 'Пробой с объёмом',
+};
+// простые объяснения «наверх» блоков (просьба владельца 30.12: понятным языком)
+const PLAIN_BOX: CSSProperties = {
+  border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px',
+  margin: '6px 0 10px', background: 'var(--bg-soft, rgba(127,127,127,.08))',
+  fontSize: 13, lineHeight: 1.5,
 };
 // модели торговли (стили): свинг / моментум / позиционная / долгосрочная
 interface StyleBt { trades: number; open?: boolean; "win_rate_%": number | null;
@@ -1802,6 +1809,15 @@ export default function Dashboard() {
                       title="Пересчитать свинг-сигналы и бэктесты по текущей бумаге (комиссия 0.05% — активный тариф, time-stop 3 дня, стоп −2%, тейк +3%)"
                       onClick={loadSwing} disabled={swingLoading}>{swingLoading ? '…' : '↻'}</button>
             </h2>
+            <div style={PLAIN_BOX}>
+              <b>Простыми словами:</b> бумага ходит качелями — упала заметно ниже
+              своей средней цены за последние дни, и чаще всего отскакивает обратно.
+              Этот блок ищет именно такой провал: три правила проверяют, не случился
+              ли он сейчас, а мини-бэктест показывает, сколько каждое правило
+              зарабатывало бы на истории этой бумаги. Вход — сегодня, выход —
+              максимум через 3 дня, либо раньше по стопу −2% / тейку +3%.
+              Подробнее — «📖 Что это за анализ» внизу блока.
+            </div>
             {swingLoading && !swing && <p className="muted">Считаю свинг-сигналы и бэктесты…</p>}
             {swing && !swing.error && (
               <>
@@ -1970,6 +1986,14 @@ export default function Dashboard() {
                       title="Пересчитать сигналы всех моделей и бэктест их правил по этой бумаге"
                       onClick={loadStyles} disabled={stylesLoading}>{stylesLoading ? '…' : '↻'}</button>
             </h2>
+            <div style={PLAIN_BOX}>
+              <b>Простыми словами:</b> это 4 разных «характера» торговли на выбор —
+              качели на 3 дня, погоня за импульсом на пару недель, спокойная позиция
+              на месяц-полтора и большой тренд на год. Каждая модель говорит свой
+              сигнал (купить/ждать/выходить) и честно показывает, сколько её правило
+              зарабатывало на истории именно этой бумаги. «Купить» у всех сразу —
+              не гарантия, это просто совпадение стилей.
+            </div>
             {!styles && !stylesLoading && <p className="muted">Сигналы моделей не считались — нажми «↻».</p>}
             {styles?.error && <p className="muted">{styles.error}</p>}
             {styles && !styles.error && (() => {
@@ -2211,6 +2235,12 @@ export default function Dashboard() {
 
           <div className="panel">
             <h2>🎯 Точность модели</h2>
+            <div style={PLAIN_BOX}>
+              <b>Простыми словами:</b> это счётчик честности — каждое «куплю/продам»
+              потом сверяется с реальной ценой. Проценты показывают, как часто
+              прогноз попадал: направление угадано хуже монеты (50%) — модель
+              уловила суть, хуже монеты — ей пока нельзя верить на слово.
+            </div>
             {/* Точность журнала прогнозов — данные уже пишутся постоянно */}
             {fcAcc && fcAcc.points_total > 0 && (
               <div style={{ marginBottom: llmStats?.evaluated ? 12 : 0 }}>
@@ -2262,6 +2292,13 @@ export default function Dashboard() {
                       title="Сверить все открытые прогнозы с фактическими свечами: пришла свеча за прогнозный день — ставим вердикт (попали ли в коридор, угадали ли направление). Также сверка идёт автоматически каждые 30 минут."
                       onClick={verifyForecasts} disabled={fjBusy}>{fjBusy ? '⏳' : '↻ сверить'}</button>
             </h2>
+            <div style={PLAIN_BOX}>
+              <b>Простыми словами:</b> дневник прогнозов. Каждый прогноз (конус
+              «куда пойдёт», свечи-призраки, мнение GPT) записывается в базу, а через
+              1–3 дня сверяется с реальной ценой: попали или нет. Копилка ошибок
+              нужна для самообучения — если коридор постоянно узкий, он сам
+              расширяется, если направление постоянно мимо — модель калибруется.
+            </div>
             {!fcAcc || fcAcc.points_total === 0 ? (
               <p className="muted">Журнал копится сам: каждый прогноз (свечи-призраки,
                 конус «Куда пойдёт», выручка позиций) записывается в базу, а через
