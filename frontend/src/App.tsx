@@ -11,6 +11,11 @@ import MarketClock from './MarketClock';
 type Tab = 'dashboard' | 'autotreader' | 'gpt' | 'news' | 'taxes' | 'settings';
 type Theme = 'dark' | 'dim' | 'ozon';
 
+// ВЕРСИЯ НА ЭКРАНЕ (30.12, владелец: «я всё обновил, всё равно крутится»):
+// по бейджу в шапке мгновенно видно, новая ли страница. Если бейдж не тот —
+// Ctrl+F5 не помогло бы молча; значит фронтенд не перечитал код.
+const APP_VERSION = 'v30.2 · 30.12';
+
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'dashboard', label: 'Анализ', title: 'Главная рабочая вкладка: график, кнопки КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ с разбором модели, портфель, подборка, автопилот, сделки, аналитика' },
   { id: 'autotreader', label: '🤖 Автотрейдер', title: 'Отдельная вкладка автопилота: живой пульс (работает/стоит, когда следующий прогон), тумблеры (сохраняются между сессиями), журнал прогонов с причинами «почему не купил» и журнал сделок. Адрес: localhost:5174/autotreader — можно в закладки' },
@@ -81,6 +86,8 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Market Assistant</h1>
+        <span className="muted" title="Версия интерфейса: если после git pull бейдж не поменялся — страница старая, жми Ctrl+F5 (или перезапусти ЗАПУСК.bat)"
+              style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>{APP_VERSION}</span>
         <nav>
           {TABS.map((t) => (
             <button

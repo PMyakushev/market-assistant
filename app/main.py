@@ -296,9 +296,15 @@ def _collector_loop() -> None:
 
 # ============================== status / settings ==============================
 
+# ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
+# (python-файлы меняются на диске, но в памяти живёт старый код). По health
+# видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
+APP_VERSION = "v30.2 (30.12: честный журнал сделок, один тумблер автоторговли, кэш прогнозов 1 ч)"
+
+
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "service": "market-assistant",
+    return {"ok": True, "service": "market-assistant", "version": APP_VERSION,
             "time_msk": datetime.now(_MSK).isoformat(), **config.as_dict()}
 
 
