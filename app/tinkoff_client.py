@@ -648,6 +648,30 @@ class TinkoffClient:
             "во вкладке «Настройки» (это ALLOW_REAL_ORDERS в .env), "
             "или используйте песочницу T_INVEST_SANDBOX=true.")
 
+    def _post_order(self, method: str, body: dict[str, Any]) -> Any:
+        """PostOrder с авторезолвом счёта (урок 30.12, отказ 30049 «Пользователь
+        не найден»): чаще всего это значит, что счёт не соответствует токену —
+        сбрасываем кэш, перерезолвливаем из GetAccounts и пробуем ещё раз.
+        Если отказ и после этого — объясняем человеку, что проверять."""
+        try:
+            return self._request(method, body)
+        except TinkoffError as exc:
+            if "30049" not in str(exc) or self._default_account is None:
+                raise
+            log.warning("PostOrder 30049: перерезолвливаю счёт из GetAccounts")
+            self._default_account = None
+            body["accountId"] = self._resolve_account(None)
+            try:
+                return self._request(method, body)
+            except TinkoffError as exc2:
+                if "30049" in str(exc2):
+                    raise TinkoffError(
+                        "Брокер отвечает 30049 «Пользователь не найден» даже после "
+                        "перерезолва счёта. Проверьте в Т-Инвестициях: счёт открыт "
+                        "и активен, в токене включены права «Сделки» (торговля), "
+                        "счёт не заблокирован/не закрыт.") from exc2
+                raise
+
     def post_market_order(self, figi: str, lots: int, operation: str,
                           broker_account_id: str | None = None) -> dict:
         """Рыночный ордер. operation: Buy | Sell. ТОЛЬКО DEMO/sandbox."""
@@ -664,7 +688,7 @@ class TinkoffClient:
             "orderType": "ORDER_TYPE_MARKET",
             "accountId": self._resolve_account(broker_account_id),
         }
-        data = self._request("OrdersService/PostOrder", body)
+        data = self._post_order("OrdersService/PostOrder", body)
         return {"demo": False, "orderId": data.get("orderId", ""),
                 "status": data.get("executionReportStatus", ""),
                 "requestedLots": lots, "operation": operation}
@@ -688,7 +712,7 @@ class TinkoffClient:
             "accountId": self._resolve_account(broker_account_id),
             "price": {"units": str(units), "nano": nano},
         }
-        data = self._request("OrdersService/PostOrder", body)
+        data = self._post_order("OrdersService/PostOrder", body)
         return {"demo": False, "orderId": data.get("orderId", ""),
                 "status": data.get("executionReportStatus", ""),
                 "requestedLots": lots, "operation": operation, "price": price}

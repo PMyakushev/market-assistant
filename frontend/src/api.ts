@@ -2,9 +2,21 @@
 // У каждого запроса есть таймаут (AbortController): зависший бэкенд не должен
 // крутить спиннер вечно — пользователь получает понятную ошибку через 3 минуты
 // (для тяжёлых /api/depth и вопросов GPT — 5 минут).
+// 30.12 (владелец: «выбрал режим — колёсико крутится бесконечно»): кнопки
+// управления (режимы, тумблеры, прогон, чёрный список) отвечают за миллисекунды —
+// им хватит 30 с; вечное колёсико = зависший бэкенд, ошибку показываем быстро.
 
 const DEFAULT_TIMEOUT_MS = 180_000;
 const SLOW_TIMEOUT_MS = 300_000;
+const CONTROL_TIMEOUT_MS = 30_000;
+
+function isControlPath(path: string): boolean {
+  return path.startsWith('/api/agent/mode')
+    || path.startsWith('/api/agent/schedule')
+    || path.startsWith('/api/agent/auto')
+    || path.startsWith('/api/agent/blacklist')
+    || path.startsWith('/api/agent/history-clear');
+}
 
 async function request<T>(path: string, options?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
   const ctrl = new AbortController();
@@ -44,7 +56,9 @@ export const api = {
   get: <T>(path: string) => request<T>(path, undefined, isSlowPath(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined },
-               isSlowPath(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
+               isSlowPath(path) ? SLOW_TIMEOUT_MS
+               : isControlPath(path) ? CONTROL_TIMEOUT_MS
+               : DEFAULT_TIMEOUT_MS),
 };
 
 // ---------- Типы данных API ----------
