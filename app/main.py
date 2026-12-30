@@ -424,7 +424,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.15 (30.12: ДВУХУРОВНЕВЫЙ прогон — полный скан всей биржи раз в 2 часа (выборка кэшируется в agent_shortlist.json), быстрые прогоны раз в 5 мин идут по выборке за 1–2 мин; фолбэк HOLD при сбое анализа позиции; фантомы пишут результат зачистки в журнал действий; ещё журнал и логи — сгружаем на гит и разбираем)"
+APP_VERSION = "v30.16 (30.12: ревизия воронки — отказ GPT больше не стирается 30-мин ротацией (4-часовая пауза живёт), пустая выборка при кассе 0 не перезапускает полный скан каждые 5 минут, анти-возня считает позицию в лотах (был баг ×lot), страховка «лот дороже кассы» при 2-часовой выборке)"
 
 
 @app.get("/api/health")
@@ -1181,7 +1181,9 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     micro_txt = "—"
     try:
         cl = _client()
-        figi = cl.get_instrument_by_ticker(ticker).get("figi", "")
+        inst = cl.get_instrument_by_ticker(ticker)
+        base["lot_size"] = int(inst.get("lot") or 1)
+        figi = inst.get("figi", "")
         if figi:
             now = datetime.now(timezone.utc)
             m5 = cl.get_candles(figi, now - timedelta(hours=6), now, interval="5min")
@@ -1419,7 +1421,9 @@ def _shortlist_load(cash: float) -> dict:
         if _SHORTLIST_PATH.exists():
             j = json.loads(_SHORTLIST_PATH.read_text(encoding="utf-8"))
             age = (_time.time() - float(j.get("ts") or 0)) / 60
-            if age < SHORTLIST_TTL_MIN and j.get("picks"):
+            # picks МОЖЕТ быть пустым законно (касса 0 — всё вложено): пустой
+            # список не повод пересобирать рынок с нуля каждые 5 минут
+            if age < SHORTLIST_TTL_MIN and isinstance(j.get("picks"), list):
                 return {"picks": j["picks"], "skipped": j.get("skipped") or [],
                         "scanned": j.get("scanned"),
                         "skipped_count": j.get("skipped_count"),
@@ -1527,6 +1531,9 @@ def _agent_cycle() -> dict:
                 why = f"недавно продана: {_sold_recently(tk)}"
             elif _snoozed(tk):
                 why = f"отложена: {_snoozed(tk)}"
+            elif float(p.get("lot_cost") or 0) > cash > 0:
+                # Выборке до 2 часов — цена уехала вверх, лот уже не по карману
+                why = f"лот дороже кассы (≈{round(float(p['lot_cost']))} ₽)"
             decisions.append({"ticker": tk, "decision": why or "кандидат"})
             if why:
                 continue
@@ -1545,9 +1552,12 @@ def _agent_cycle() -> dict:
                 entry["advice"].append(
                     _advice_for(p["ticker"], "buy", regime_trend, all_news,
                                 cash=cash, mode=entry["mode"]))
-                # короткая пауза ротации: GPT-отказ перезатрёт её 4-часовой
-                _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
-                            "анализирована в прогоне — ротация пула")
+                # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
+                # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
+                # (бумага возвращалась каждые полчаса, «по кругу одно и то же»)
+                if not _snoozed(p["ticker"]):
+                    _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
+                                "анализирована в прогоне — ротация пула")
             except Exception as exc:  # noqa: BLE001
                 entry["advice"].append({"ticker": p["ticker"], "kind": "buy",
                                         "error": str(exc)})
