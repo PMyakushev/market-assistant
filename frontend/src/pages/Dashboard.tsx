@@ -82,44 +82,12 @@ interface FcAccuracy {
   calibration: { global: FcCalib; tickers: Record<string, FcCalib> };
   correction_note?: string | null;
 }
-interface SwingSig { strategy: string; action: string; confidence: number; reasons: string[] }
-interface SwingBt {
-  strategy: string; "total_return_%": number | null;
-  "alpha_vs_risk_free_%": number | null; trades: number | null;
-  "win_rate_%": number | null; "max_drawdown_%": number | null;
-  avg_hold_bars: number | null; exit_reasons: Record<string, number>;
-}
-interface SwingResp {
-  ticker: string; vote: 'BUY' | 'SELL' | 'HOLD'; score: number; agree: number;
-  signals: SwingSig[]; backtests: SwingBt[]; "fee_%": number;
-  error?: string;
-}
-interface SwingAcc {
-  total: { n: number; win: number; loss: number; "win_rate_%": number | null };
-  pending: number;
-  weeks: { week: string; n: number; win: number; loss: number;
-           "win_rate_%": number; "avg_chg_%": number }[];
-}
-const SWING_LABELS: Record<string, string> = {
-  swing_zscore: 'Z-score провала',
-  swing_pullback: 'Отскок в растущем',
-  swing_breakout: 'Пробой с объёмом',
-};
 // простые объяснения «наверх» блоков (просьба владельца 30.12: понятным языком)
 const PLAIN_BOX: CSSProperties = {
   border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px',
   margin: '6px 0 10px', background: 'var(--bg-soft, rgba(127,127,127,.08))',
   fontSize: 13, lineHeight: 1.5,
 };
-// модели торговли (стили): свинг / моментум / позиционная / долгосрочная
-interface StyleBt { trades: number; open?: boolean; "win_rate_%": number | null;
-  "total_return_%": number | null; "avg_trade_%": number | null }
-interface StyleCard {
-  id: string; name: string; horizon: string; entry_rule: string; exit_rule: string;
-  action: 'BUY' | 'WAIT' | 'EXIT'; confidence: number; reasons: string[];
-  backtest: StyleBt;
-}
-interface StylesResp { items: StyleCard[]; error?: string }
 
 // Локальное время МСК для мини-новостей
 function hhmm(ts: string): string {
@@ -368,6 +336,7 @@ export default function Dashboard() {
     enabled: boolean; interval_min: number; adaptive?: boolean;
     effective_interval_min?: number; running: boolean; auto: boolean;
     last_run: string | null; last_error: string | null;
+    mode?: string; mode_title?: string;
   }
   const [agentSt, setAgentSt] = useState<AgentStatus | null>(null);
   const [agentHist, setAgentHist] = useState<AgentEntry[]>([]);
@@ -863,55 +832,6 @@ export default function Dashboard() {
   };
 
   const last = data?.last;
-
-  // ===== свинг-режим 1–3 дня: сигналы + мини-бэктесты трёх свинг-стратегий =====
-  const [swing, setSwing] = useState<SwingResp | null>(null);
-  const [swingLoading, setSwingLoading] = useState(false);
-  const [swingAcc, setSwingAcc] = useState<SwingAcc | null>(null);
-  const loadSwing = useCallback(() => {
-    setSwingLoading(true);
-    api.get<SwingResp>(`/api/swing?ticker=${encodeURIComponent(ticker)}`)
-      .then(setSwing)
-      .catch(() => setSwing(null))
-      .finally(() => setSwingLoading(false));
-    api.get<SwingAcc>('/api/swing/accuracy')
-      .then(setSwingAcc)
-      .catch(() => setSwingAcc(null));
-  }, [ticker]);
-  useEffect(() => { loadSwing(); }, [loadSwing]);   // пересчитать при смене бумаги
-
-  // ===== модели торговли (стили): свинг / моментум / позиционная / долгосрочная =====
-  const [styles, setStyles] = useState<StylesResp | null>(null);
-  const [stylesLoading, setStylesLoading] = useState(false);
-  const loadStyles = useCallback(() => {
-    setStylesLoading(true);
-    api.get<StylesResp>(`/api/styles?ticker=${encodeURIComponent(ticker)}`)
-      .then(setStyles)
-      .catch(() => setStyles(null))
-      .finally(() => setStylesLoading(false));
-  }, [ticker]);
-  useEffect(() => { loadStyles(); }, [loadStyles]);   // пересчитать при смене бумаги
-
-  // человеческий вывод по свингу: сигнал + согласие + что говорит история
-  const swingConclusion = useMemo(() => {
-    if (!swing || swing.error) return null;
-    const withTrades = swing.backtests.filter((b) => (b.trades ?? 0) >= 5);
-    const best = withTrades.length
-      ? withTrades.reduce((a, b) => ((b['total_return_%'] ?? -999) > (a['total_return_%'] ?? -999) ? b : a))
-      : null;
-    const parts: string[] = [];
-    if (swing.vote === 'BUY') parts.push('сигнал — покупка аномального провала, ставка на отскок к средней');
-    else if (swing.vote === 'SELL') parts.push('сигнал — колебание отработано, нового входа сейчас нет');
-    else parts.push('сигнал — цена внутри коридора, ждать');
-    parts.push(`согласие стратегий ${Math.round(swing.agree * 100)}% — ${swing.agree >= 0.5 ? 'высокое' : 'низкое (1 голос из 3)'}`);
-    if (best) {
-      const wr = best['win_rate_%'] ?? 0;
-      parts.push(`история: лучшая стратегия «${SWING_LABELS[best.strategy] ?? best.strategy}» даёт ${best['total_return_%']}% с винрейтом ${wr}% — преимущество ${wr >= 50 ? 'видно, но α к LQDT всё равно отрицательная' : 'НЕ видно (винрейт ниже монеты)'}`);
-    } else {
-      parts.push('история: сделок мало (<5) — преимущество на этой бумаге НЕ доказано, сигнал без размера');
-    }
-    return parts.join('. ') + '.';
-  }, [swing]);
 
   return (
     <>
@@ -1853,278 +1773,6 @@ export default function Dashboard() {
       {/* ===== 2. Кабина: сигнал слева, новости справа ===== */}
       <div className="cockpit">
         <div className="cockpit-main">
-          {/* ===== Свинг-режим 1–3 дня: колебания + мини-бэктесты ===== */}
-          <div className="panel swing-panel">
-            <h2>⟲ Свинг 1–3 дня: <b>{ticker}</b>
-              <span className="muted"> — ставка на возврат колебания; выход по time-stop / стопу / тейку</span>
-              <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
-                      title="Пересчитать свинг-сигналы и бэктесты по текущей бумаге (комиссия 0.05% — активный тариф, time-stop 3 дня, стоп −2%, тейк +3%)"
-                      onClick={loadSwing} disabled={swingLoading}>{swingLoading ? '…' : '↻'}</button>
-            </h2>
-            <div style={PLAIN_BOX}>
-              <b>Простыми словами:</b> бумага ходит качелями — упала заметно ниже
-              своей средней цены за последние дни, и чаще всего отскакивает обратно.
-              Этот блок ищет именно такой провал: три правила проверяют, не случился
-              ли он сейчас, а мини-бэктест показывает, сколько каждое правило
-              зарабатывало бы на истории этой бумаги. Вход — сегодня, выход —
-              максимум через 3 дня, либо раньше по стопу −2% / тейку +3%.
-              Подробнее — «📖 Что это за анализ» внизу блока.
-            </div>
-            {swingLoading && !swing && <p className="muted">Считаю свинг-сигналы и бэктесты…</p>}
-            {swing && !swing.error && (
-              <>
-                <div className="swing-verdict">
-                  <span className="muted">Общий свинг-вердикт по <b>{ticker}</b>:</span>{' '}
-                  <span className={`badge ${swing.vote === 'BUY' ? 'buy' : swing.vote === 'SELL' ? 'sell' : 'hold'}`}>
-                    {swing.vote === 'BUY' ? 'ВХОД В КОЛЕБАНИЕ' : swing.vote === 'SELL' ? 'КОЛЕБАНИЕ ОТРАБОТАЛО' : 'ЖДАТЬ КОЛЕБАНИЕ'}
-                  </span>
-                  <span className="muted" style={{ fontSize: 12 }}> · score {swing.score} · согласны {Math.round(swing.agree * 100)}% · комиссия {swing['fee_%']}%</span>
-                </div>
-                {swingConclusion && (
-                  <p className="swing-conclusion">
-                    <b>🔎 Вывод:</b> {swingConclusion}
-                  </p>
-                )}
-                <div className="swing-sig">
-                  {swing.signals.map((s) => (
-                    <div key={s.strategy} className={`swing-sig-item ${s.action.toLowerCase()}`} title={s.reasons.join('; ')}>
-                      <div className="swing-sig-name">{SWING_LABELS[s.strategy] ?? s.strategy}</div>
-                      <div className="swing-sig-act">
-                        <span className={`badge ${s.action === 'BUY' ? 'buy' : s.action === 'SELL' ? 'sell' : 'hold'}`}>{s.action}</span>
-                        <span className="muted"> {s.confidence}</span>
-                      </div>
-                      <div className="swing-sig-reason">{s.reasons[0] ?? '—'}</div>
-                    </div>
-                  ))}
-                </div>
-                <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
-                  Горизонт 1–3 дня — это time-stop модели: качели обычно отыгрываются за 1–3 сессии,
-                  поэтому дольше не держим. Каждый вердикт дня пишется в журнал свинг-сигналов и через
-                  3 торговых дня сверяется с фактом (см. «живые сигналы» под стрелкой) — так модель
-                  сама видит, попадает она или нет.
-                </p>
-                <details style={{ marginTop: 10 }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                    📖 Расчёты: бэктест 180 дней, живые сигналы и расшифровка всех слов
-                  </summary>
-                  <table className="deals swing-bt" style={{ marginTop: 10 }}>
-                    <thead>
-                      <tr>
-                        <th>Бэктест {ticker} · 180 дней</th><th>Доход</th><th>α к LQDT</th>
-                        <th>Сделок</th><th>Винрейт</th><th>Просадка</th><th>Выходы</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {swing.backtests.map((b) => (
-                        <tr key={b.strategy} title={SWING_LABELS[b.strategy] ?? b.strategy}>
-                          <td>{SWING_LABELS[b.strategy] ?? b.strategy}</td>
-                          <td className={(b['total_return_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
-                            {b['total_return_%'] == null ? '—' : `${b['total_return_%'] > 0 ? '+' : ''}${b['total_return_%']}%`}
-                          </td>
-                          <td className={(b['alpha_vs_risk_free_%'] ?? 0) > 0 ? 'tone-pos' : 'tone-neg'}>
-                            {b['alpha_vs_risk_free_%'] == null ? '—' : `${b['alpha_vs_risk_free_%'] > 0 ? '+' : ''}${b['alpha_vs_risk_free_%']}%`}
-                          </td>
-                          <td>{b.trades ?? '—'}</td>
-                          <td>{b['win_rate_%'] == null ? '—' : `${b['win_rate_%']}%`}</td>
-                          <td className="tone-neg">{b['max_drawdown_%'] == null ? '—' : `${b['max_drawdown_%']}%`}</td>
-                          <td className="muted" style={{ fontSize: 11 }}>
-                            {b.exit_reasons?.take ?? 0}тейк/{b.exit_reasons?.stop ?? 0}стоп/{b.exit_reasons?.time ?? 0}t/{b.exit_reasons?.signal ?? 0}с
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
-                    Свинг-режим — это ставка на <b>математические колебания</b>: покупаем аномальный
-                    провал, выходим на возврате к средней либо по time-stop 3 дня / стопу −2% / тейку +3%.
-                    Это НЕ общий ансамбль: на растущем тренде свинг честно ждёт отката, а не советует
-                    продавать позицию. Бэктест — по истории 180 дней с комиссией {swing['fee_%']}% (активный тариф).
-                  </p>
-                  {swingAcc && swingAcc.total.n > 0 && (
-                    <div className="swing-acc">
-                      <span className="muted">🧾 Живые сигналы:</span>{' '}
-                      <span className="tone-pos">{swingAcc.total.win} верных</span> ·{' '}
-                      <span className="tone-neg">{swingAcc.total.loss} неверных</span> ·{' '}
-                      <b>винрейт {swingAcc.total['win_rate_%']}%</b>
-                      {swingAcc.pending > 0 && <span className="muted"> · ждут сверки: {swingAcc.pending}</span>}
-                      <span className="muted" style={{ fontSize: 11 }}> (вход на след. открытии, выход через 3 дня; вердикт дня пишется в журнал автоматически)</span>
-                      {swingAcc.weeks.length > 0 && (
-                        <div className="swing-acc-weeks">
-                          {swingAcc.weeks.slice(-4).map((w) => (
-                            <span key={w.week} className="bucket-line" style={{ fontSize: 12 }}>
-                              <span>{w.week}</span>
-                              <span className={w['win_rate_%'] >= 50 ? 'tone-pos' : 'tone-neg'}>
-                                {w.win}/{w.n} · {w['win_rate_%']}% · ср. движение {w['avg_chg_%']}%
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {swingAcc && swingAcc.total.n === 0 && (
-                    <p className="muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
-                      🧾 Живые сигналы: сверённых пока нет{swingAcc.pending > 0
-                        ? ` — в журнале ${swingAcc.pending} сигнал(а/ов), первый вердикт появится через 3 торговых дня`
-                        : ' — каждый вердикт ВХОД/ВЫХОД дня записывается в журнал автоматически'}. Недельный винрейт появится здесь.
-                    </p>
-                  )}
-                </details>
-              </>
-            )}
-            {swing?.error && <p className="muted">{swing.error}</p>}
-            <details style={{ marginTop: 10 }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                📖 Что это за анализ и что значат все слова (расшифровка простым языком)
-              </summary>
-              <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, marginTop: 8 }}>
-                <p style={{ margin: '0 0 8px' }}>
-                  <b>Свинг 1–3 дня — что это.</b> Это ставка не на «куда бумага пойдёт в целом»,
-                  а на <b>обычные качели цены</b>: уходит вниз — вернётся к средней, пробила потолок —
-                  ещё пару дней ползёт вверх. Вход today, выход максимум через 3 дня (time-stop) —
-                  либо раньше, по стопу −2% или тейку +3%. Бэктест на истории 180 дней с комиссией
-                  показывает, окупалась бы такая игра на <b>этой</b> бумаге.
-                </p>
-                <p style={{ margin: '0 0 8px' }}>
-                  <b>1. «Z-score провала» — ловим аномальный провал.</b> Z (сигма) — это то,
-                  <b>насколько сильно цена отклонилась от своей средней</b> за последние 20 дней,
-                  измерено в «ширинах» обычных колебаний. Z = 0 — цена ровно на средней;
-                  Z = −1 — на одно обычное колебание ниже; <b>Z = −2 — провал, который случается
-                  редко</b> (примерно 2–3% дней). Правило: Z ≤ −1.5 → «провал аномальный, покупаем
-                  возврат к средней» (КУПИТЬ); Z ≥ 0 → «цена уже вернулась, качель отработана»
-                  (ПРОДАТЬ/не входить). Чем глубже провал (−2σ, −3σ), тем выше уверенность.
-                </p>
-                <p style={{ margin: '0 0 8px' }}>
-                  <b>2. «Отскок в растущем» (RSI) — провал покупаем только в бумаге с ростом.</b>
-                  RSI — «градусник перекупленности» от 0 до 100: сколько из последних 14 дней цена
-                  росла. RSI &lt; 30–35 — бумага <b>перепродана</b> (падала сильнее обычного, вероятен
-                  отскок); RSI &gt; 60–70 — <b>перекуплена</b> (разогналась, импульс выдыхается).
-                  Стратегия требует ещё и долгий тренд вверх (цена выше средней за 100 дней):
-                  «перепроданность в растущей бумаге» — это скидка, «перепроданность в падающей» —
-                  падающий нож, его не ловим.
-                </p>
-                <p style={{ margin: '0 0 8px' }}>
-                  <b>3. «Пробой с объёмом» — покупаем выход за потолок.</b> Если закрытие сегодня
-                  выше максимума последних 20 дней <b>и</b> объём торгов в ≥1.5 раза выше среднего —
-                  пробой настоящий: за ценой пришли большие деньги, движение обычно продолжается
-                  2–3 сессии. Пробой на маленьком объёме часто «ложный» — цена откатывается назад.
-                  Выход: закрытие ниже средней за 20 дней — пробой не удержался.
-                </p>
-                <p style={{ margin: '0 0 8px' }}>
-                  <b>Что значит вердикт сверху.</b> Три стратегии голосуют, их голоса сходятся в
-                  общий: <b>ВХОД В КОЛЕБАНИЕ</b> — большинство за покупку; <b>КОЛЕБАНИЕ ОТРАБОТАЛО</b> —
-                  нового входа сейчас нет; <b>ЖДАТЬ КОЛЕБАНИЕ</b> — цена посреди качели, интереснее
-                  дождаться края. «Согласие» — сколько стратегий голосуют вместе; 1 голос из 3 —
-                  слабый сигнал.
-                </p>
-                <p style={{ margin: 0 }}>
-                  <b>Что значит таблица бэктеста.</b> <b>Доход</b> — сколько % принесла бы стратегия
-                  за 180 дней на этой бумаге. <b>α к LQDT</b> — то же, но минус то, что дала бы
-                  просто денежная LQDT (плюс = умнее «денег под подушкой», минус = игра не окупает
-                  даже её). <b>Сделок</b> — сколько раз стратегия сработала; при &lt;5 преимущество
-                  не доказано. <b>Винрейт</b> — % прибыльных сделок. <b>Просадка</b> — худшая серия
-                  убытков подряд. <b>Выходы</b> — чем закрывались сделки: тейк / стоп / время (t) /
-                  по сигналу (с).
-                </p>
-              </div>
-            </details>
-          </div>
-
-          {/* ===== Модели торговли: 4 стиля с разными горизонтами и своим анализом ===== */}
-          <div className="panel">
-            <h2>🎯 Модели торговли: <b>{ticker}</b>
-              <span className="muted"> — от качелей на 3 дня до большого тренда на год</span>
-              <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
-                      title="Пересчитать сигналы всех моделей и бэктест их правил по этой бумаге"
-                      onClick={loadStyles} disabled={stylesLoading}>{stylesLoading ? '…' : '↻'}</button>
-            </h2>
-            <div style={PLAIN_BOX}>
-              <b>Простыми словами:</b> это 4 разных «характера» торговли на выбор —
-              качели на 3 дня, погоня за импульсом на пару недель, спокойная позиция
-              на месяц-полтора и большой тренд на год. Каждая модель говорит свой
-              сигнал (купить/ждать/выходить) и честно показывает, сколько её правило
-              зарабатывало на истории именно этой бумаги. «Купить» у всех сразу —
-              не гарантия, это просто совпадение стилей.
-            </div>
-            {!styles && !stylesLoading && <p className="muted">Сигналы моделей не считались — нажми «↻».</p>}
-            {styles?.error && <p className="muted">{styles.error}</p>}
-            {styles && !styles.error && (() => {
-              const buys = styles.items.filter((s) => s.action === 'BUY');
-              const exits = styles.items.filter((s) => s.action === 'EXIT');
-              const best = styles.items
-                .filter((s) => (s.backtest.trades ?? 0) >= 3 && s.backtest['total_return_%'] != null)
-                .sort((a, b) => (b.backtest['total_return_%'] ?? -999) - (a.backtest['total_return_%'] ?? -999))[0];
-              return (
-              <>
-                {/* Вывод на цифрах тикера — то, что видно без раскрытия */}
-                <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px', margin: '8px 0' }}>
-                  <div style={{ fontSize: 14 }}>
-                    <b>Вывод по {ticker}:</b>{' '}
-                    {buys.length > 0
-                      ? <b className="tone-pos">{buys.length} из {styles.items.length} моделей говорят «купить/держать»</b>
-                      : exits.length > 0
-                        ? <b className="tone-neg">входить сейчас не стоит — {exits.length} модель(и) дают «выход»</b>
-                        : <b>все модели в режиме «ждать» — интересного входа нет</b>}
-                    {' · по истории правил на этой бумаге '}
-                    {best && best.backtest['total_return_%'] != null
-                      ? <>лучшая «{best.name}» дала бы <b className={(best.backtest['total_return_%'] ?? 0) >= 0 ? 'tone-pos' : 'tone-neg'}>{best.backtest['total_return_%']! > 0 ? '+' : ''}{best.backtest['total_return_%']}%</b>
-                          {best.backtest['win_rate_%'] != null && <> с винрейтом {best.backtest['win_rate_%']}% ({best.backtest.trades} сделок)</>}</>
-                      : <>сделок мало — преимущество не доказано</>}
-                  </div>
-                  <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                    {styles.items.map((s) => (
-                      <span key={s.id} className="muted" style={{ fontSize: 12 }}>
-                        {s.name}: <b className={s.action === 'BUY' ? 'tone-pos' : s.action === 'EXIT' ? 'tone-neg' : ''}>
-                          {s.action === 'BUY' ? 'ВХОД' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}</b> ({s.horizon})
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <details style={{ marginTop: 4 }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                    📖 Разбор каждой модели: правила входа/выхода, уверенность и бэктест её правил
-                  </summary>
-                  <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'stretch', marginTop: 10 }}>
-                    {styles.items.map((s) => (
-                      <div key={s.id} className="swing-sig-item" style={{ flex: '1 1 260px', minWidth: 250 }}
-                           title={`${s.name}. Вход: ${s.entry_rule}. Выход: ${s.exit_rule}`}>
-                        <div className="swing-sig-name" style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                          <b>{s.name}</b>
-                          <span className="muted" style={{ fontSize: 11 }}>⏱ {s.horizon}</span>
-                        </div>
-                        <div className="swing-sig-act" style={{ marginTop: 4 }}>
-                          <span className={`badge ${s.action === 'BUY' ? 'buy' : s.action === 'EXIT' ? 'sell' : 'hold'}`}>
-                            {s.action === 'BUY' ? 'ВХОД СЕЙЧАС' : s.action === 'EXIT' ? 'ВЫХОД' : 'ЖДАТЬ'}
-                          </span>
-                          <span className="muted" style={{ fontSize: 12 }}> уверенность {s.confidence}</span>
-                        </div>
-                        <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Вход: {s.entry_rule}</div>
-                        <div className="muted" style={{ fontSize: 12 }}>Выход: {s.exit_rule}</div>
-                        {s.reasons.length > 0 && (
-                          <div style={{ fontSize: 12, marginTop: 4 }}>Сейчас: {s.reasons[0]}</div>
-                        )}
-                        <div className="muted" style={{ fontSize: 11, marginTop: 4, borderTop: '1px solid var(--border)', paddingTop: 4 }}>
-                          📊 История её правил: сделок {s.backtest.trades}{s.backtest.open && ' (последняя ещё открыта)'}
-                          {s.backtest['win_rate_%'] != null && <> · винрейт <b className={s.backtest['win_rate_%']! >= 50 ? 'tone-pos' : 'tone-neg'}>{s.backtest['win_rate_%']}%</b></>}
-                          {s.backtest['total_return_%'] != null && <> · итог <b className={s.backtest['total_return_%']! >= 0 ? 'tone-pos' : 'tone-neg'}>{s.backtest['total_return_%']! > 0 ? '+' : ''}{s.backtest['total_return_%']}%</b></>}
-                          {s.backtest['avg_trade_%'] != null && <> · средняя {s.backtest['avg_trade_%']! > 0 ? '+' : ''}{s.backtest['avg_trade_%']}%</>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
-                    Четыре популярные модели: <b>Свинг</b> — качели 1–3 дня (аномальный провал → возврат к средней);
-                    <b> Моментум</b> — покупка силы на 1–2 недели (тренд ускоряется с объёмом); <b>Позиционная</b> —
-                    тренд-следование на 1–3 месяца (цена над SMA50&gt;SMA200 у годового максимума); <b>Долгосрочная</b> —
-                    большой тренд над SMA200 на 6–12 месяцев. У каждой свой вход, свой выход (стоп/тейк/срок) и
-                    бэктест ИМЕННО её правил на истории этой бумаги — сравнивай итоги и выбирай, чей стиль тебе ближе.
-                  </p>
-                </details>
-              </>
-              );
-            })()}
-          </div>
-
           <div className="panel">
             <h2>График {period === '3Г' ? '3 года — сезонность' : period === '1Г' ? 'год' : '60 дней'}
               <span className="period-btns">
@@ -2218,9 +1866,13 @@ export default function Dashboard() {
           </div>
 
           <div className="panel">
-            <h2>🔮 Прогноз: 5 и 15 дней
+            {/* РЕЖИМ ОПРЕДЕЛЯЕТ ГОРИЗОНТ (владелец 30.12: «если работаю на
+            микроколебаниях — остальная инфа не нужна»): показываем ТОЛЬКО
+            горизонт активного режима — день/неделя → 5 дней, месяц → 15 дней. */}
+            <h2>🔮 Прогноз: {agentSt?.mode === 'month' ? 'месяц' : agentSt?.mode === 'week' ? 'неделя' : 'горизонт режима'}
+              <span className="muted"> · режим {agentSt?.mode_title || '⚡ микроколебания дня'}</span>
               <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
-                      title="Построить/обновить прогноз модели: ожидаемое движение цены через 5 и 15 торговых дней по ватчлисту. Это оценка, не гарантия."
+                      title="Построить/обновить прогноз модели: ожидаемое движение цены на горизонт активного режима по ватчлисту. Это оценка, не гарантия."
                       onClick={loadForecast} disabled={fcLoading}>
                 {fcLoading ? '⏳' : forecast ? '↻' : 'Построить'}
               </button>
@@ -2233,7 +1885,7 @@ export default function Dashboard() {
             )}
             {!forecast && !fcLoading && (
               <p className="muted">Модель смотрит моментум, стратегии и новости топ-5 бумаг
-                и оценивает, что вырастет через 5 и 15 торговых дней.</p>
+                и оценивает, что вырастет на {agentSt?.mode === 'month' ? '15 торговых дней (≈ месяц)' : '5 торговых дней'}.</p>
             )}
             {forecast && forecast.items.length === 0 && (
               <p className="muted">Пул пуст — прогноз не из чего строить.</p>
@@ -2244,8 +1896,15 @@ export default function Dashboard() {
                    style={{ cursor: 'pointer' }} title="Показать график и анализ">
                 <span style={{ minWidth: 64 }}><b>{f.ticker}</b></span>
                 <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                  <span className="muted" style={{ fontSize: 11 }}>5д</span>{pctBadge(f.change_pct_5d)}
-                  <span className="muted" style={{ fontSize: 11 }}>15д</span>{pctBadge(f.change_pct_15d)}
+                  {agentSt?.mode === 'month' ? (
+                    <>
+                      <span className="muted" style={{ fontSize: 11 }}>15д</span>{pctBadge(f.change_pct_15d)}
+                    </>
+                  ) : (
+                    <>
+                      <span className="muted" style={{ fontSize: 11 }}>5д</span>{pctBadge(f.change_pct_5d)}
+                    </>
+                  )}
                 </span>
               </div>
             ))}

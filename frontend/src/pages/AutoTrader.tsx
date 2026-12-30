@@ -71,6 +71,9 @@ export default function AutoTrader() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [now, setNow] = useState(Date.now());
+  // РАЗБОР ЖУРНАЛОВ МОДЕЛЬЮ (30.12, владелец: «сделай кнопку попросить
+  // модель или GPT разобрать журнал действий и журнал прогонов»)
+  const [review, setReview] = useState<{ runs?: string; activity?: string }>({});
 
   const reload = useCallback(async () => {
     try {
@@ -145,6 +148,17 @@ export default function AutoTrader() {
   const unblock = (t: string) =>
     act(`unblock-${t}`, () => api.post('/api/agent/blacklist/remove', { ticker: t }),
       `${t} разблокирован — агент снова может её анализировать и покупать.`);
+
+  // РАЗБОР ЖУРНАЛА ЛОКАЛЬНОЙ МОДЕЛЬЮ (Ollama): runs = журнал прогонов,
+  // activity = лента действий. Разбор занимает 1-2 минуты, ответ остаётся на экране.
+  const reviewJournal = (source: 'runs' | 'activity') =>
+    act(`review-${source}`, async () => {
+      const r = await api.post<{ text: string; source: string }>(
+        '/api/agent/journal-review', { source });
+      setReview((prev) => ({ ...prev, [source]: r.text }));
+    }, source === 'runs'
+      ? 'Модель разобрала журнал прогонов — разбор под панелью.'
+      : 'Модель разобрала журнал действий — разбор под панелью.');
 
   return (
     <div>
@@ -278,7 +292,22 @@ export default function AutoTrader() {
 
       {/* ===== ЖУРНАЛ ДЕЙСТВИЙ: что агент делает прямо сейчас, шаг за шагом ===== */}
       <div className="panel">
-        <h2>📜 Журнал действий <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(обновляется сам, каждые 5 с)</span></h2>
+        <h2>📜 Журнал действий <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(обновляется сам, каждые 5 с)</span>
+          <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
+                  disabled={busy !== ''}
+                  title="Попросить локальную модель (Ollama) разобрать журнал действий: где агент топтался, какие идеи отверг и справедливо ли, что поправить. Занимает 1–2 минуты."
+                  onClick={() => reviewJournal('activity')}>
+            {busy === 'review-activity' ? '⏳ читаю журнал…' : '🧠 Разобрать моделью'}
+          </button>
+        </h2>
+        {review.activity && (
+          <div style={{ background: 'var(--bg-soft, rgba(127,127,127,.08))', border: '1px solid var(--border)',
+                        borderRadius: 8, padding: '10px 12px', margin: '8px 0', fontSize: 13,
+                        whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+            <b>🧠 Разбор модели (журнал действий):</b>
+            {'\n'}{review.activity}
+          </div>
+        )}
         {!acts.length && (
           <p className="muted">Пока пусто. Включи автоторговлю (или нажми «⟳ Прогон сейчас») — и здесь построчно появится, что агент делает и чего ждёт.</p>
         )}
@@ -344,7 +373,22 @@ export default function AutoTrader() {
 
       {/* ===== Журнал прогонов ===== */}
       <div className="panel">
-        <h2>📓 Журнал прогонов (последние {history.length})</h2>
+        <h2>📓 Журнал прогонов (последние {history.length})
+          <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
+                  disabled={busy !== ''}
+                  title="Попросить локальную модель (Ollama) разобрать журнал прогонов: почему не покупал, какие предохранители срабатывают, что поправить в правилах. Занимает 1–2 минуты."
+                  onClick={() => reviewJournal('runs')}>
+            {busy === 'review-runs' ? '⏳ читаю журнал…' : '🧠 Разобрать моделью'}
+          </button>
+        </h2>
+        {review.runs && (
+          <div style={{ background: 'var(--bg-soft, rgba(127,127,127,.08))', border: '1px solid var(--border)',
+                        borderRadius: 8, padding: '10px 12px', margin: '8px 0', fontSize: 13,
+                        whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+            <b>🧠 Разбор модели (журнал прогонов):</b>
+            {'\n'}{review.runs}
+          </div>
+        )}
         {!history.length && <p className="muted">Прогонов ещё не было — нажми «⟳ Прогон сейчас».</p>}
         {history.map((e, i) => (
           <div key={i} style={{ borderTop: i ? '1px solid var(--border)' : 'none', padding: '10px 0' }}>

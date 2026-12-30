@@ -419,7 +419,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.11 (30.12: ежедневный пересчёт точности (сделки — главная метрика, советы и прогнозы — рядом) в 09:40 МСК + версия кода в каждой записи журнала + «Обновить» чинит гонку с журналом)"
+APP_VERSION = "v30.12 (30.12: анти-дубль GPT-вопросов — свежий ответ живёт час, не спрашиваем по одной бумаге заново; «💡 хочу купить X — не куплю: причина» в журнале действий; дневной режим = сделки 5 мин…4 часа; кнопки «🧠 Разобрать моделью» для журналов прогонов и действий; панели «Свинг 1–3 дня» и «Модели торговли» убраны; прогноз по горизонту режима; ЗАПУСК.bat сам тянет код с GitHub)"
 
 
 @app.get("/api/health")
@@ -1419,6 +1419,39 @@ agent.set_runner(_agent_cycle)
 GPT_ERR_COOLDOWN_S = 15 * 60.0
 _GPT_ERR_TS: dict[str, float] = {}   # "TICKER|ACTION" -> epoch последней ошибки
 
+# АНТИ-ДУБЛЬ ВОПРОСОВ (30.12, владелец: «задаёт один и тот же вопрос по одной
+# и той же акции — что за хрень»): если по паре тикер|действие GPT УЖЕ ответил
+# в последний час — заново не спрашиваем, берём сохранённый вердикт. Вопрос+
+# ответ в живом GPT занимают 1–3 минуты, а за час цены в дневном режиме меняются
+# мало. Кэш персистентный (data/gpt_asked.json) — рестарт бэкенда не сбрасывает.
+GPT_ASK_COOLDOWN_S = 60 * 60.0
+_GPT_ASKED_PATH = Path(__file__).resolve().parent.parent / "data" / "gpt_asked.json"
+_GPT_ASKED: dict[str, dict] = {}
+
+
+def _gpt_asked_load() -> None:
+    try:
+        if _GPT_ASKED_PATH.exists():
+            _GPT_ASKED.update(json.loads(_GPT_ASKED_PATH.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, OSError, ValueError):
+        pass  # битый кэш — просто спросим заново
+
+
+def _gpt_asked_save(key: str, rec: dict) -> None:
+    """Запомнить свежий ответ GPT (переживает рестарт)."""
+    _GPT_ASKED[key] = rec
+    try:
+        _GPT_ASKED_PATH.parent.mkdir(parents=True, exist_ok=True)
+        # держим только последние 200 пар, чтобы файл не рос вечно
+        keep = sorted(_GPT_ASKED.items(), key=lambda kv: kv[1].get("ts", 0))[-200:]
+        _GPT_ASKED_PATH.write_text(
+            json.dumps(dict(keep), ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass  # кэш не роняет сделку
+
+
+_gpt_asked_load()
+
 _GPT_SKIP_LOG_TS: dict[str, float] = {}   # причина -> epoch последней записи
 
 
@@ -1596,6 +1629,18 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         _gpt_log_skip(f"Merlin отказал по {ticker} {action} — пауза 15 минут "
                       "до ретрая, вопрос сейчас не отправляется.")
         return None   # Merlin только что отказался — ждём ретрая
+    # СВЕЖИЙ ОТВЕТ ЕСТЬ — НЕ СПРАШИВАЕМ ЗАНОВО (анти-дубль, см. блок выше):
+    # по этой паре GPT отвечал меньше часа назад, вердикт ещё живой
+    prev = _GPT_ASKED.get(key)
+    if prev and prev.get("verdict") and _time.time() - float(prev.get("ts", 0)) < GPT_ASK_COOLDOWN_S:
+        age = int((_time.time() - float(prev["ts"])) / 60)
+        _gpt_log_skip(f"по {ticker} {action} GPT уже отвечал {age} мин назад "
+                      f"({prev['verdict']} {prev.get('conf')}%) — использую тот "
+                      "вердикт, заново не спрашиваю")
+        return {"verdict": prev["verdict"], "confidence": prev.get("conf"),
+                "stop": prev.get("stop"), "take": prev.get("take"),
+                "answer": prev.get("answer"), "market_conf": market_conf,
+                "cached": True}
     pos = adv.get("position") or {}
     ctx = {
         "price": adv.get("price"),
@@ -1711,6 +1756,13 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         except Exception:  # noqa: BLE001 — журнал не критичен
             pass
         _GPT_ERR_TS.pop(key, None)   # успех — короткий ретрай-кулдаун не нужен
+        # запомнить ответ на час (анти-дубль вопросов) — переживает рестарт
+        try:
+            _gpt_asked_save(key, {"ts": _time.time(), "verdict": verdict,
+                                  "conf": conf, "stop": stop_l, "take": take_l,
+                                  "answer": answer})
+        except Exception:  # noqa: BLE001 — кэш не роняет сделку
+            pass
         return {"verdict": verdict, "confidence": conf,
                 "stop": stop_l, "take": take_l, "answer": answer,
                 "market_conf": market_conf}
@@ -2648,14 +2700,102 @@ def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = No
     return {"items": items, "summary": summary}
 
 
-@app.post("/api/agent/journal-review")
-def agent_journal_review() -> dict:
-    """Обзор журнала сделок: Ollama разбирает, как агент торгует, и советует.
+def _journal_review_journals(src: str) -> dict:
+    """Разбор ПРОГОНОВ или ДЕЙСТВИЙ моделью Ollama (кнопка во вкладке
+    Автотрейдер). Модель читает человеческий журнал и отвечает текстом:
+    что агент делал, почему не покупал, что поправить. Без Ollama —
+    техническая сводка (source=tech)."""
+    if src == "runs":
+        entries = agent.history(limit=30)
+        lines = ["Журнал ПРОГОНОВ автопилота (свежие сверху), последний месяц."]
+        for e in entries:
+            advs = e.get("advice") or []
+            acts: dict[str, int] = {}
+            for a in advs:
+                k = str(a.get("action") or ("error" if a.get("error") else "?"))
+                acts[k] = acts.get(k, 0) + 1
+            ex_txt = "; ".join(
+                f"{x.get('ticker')} {x.get('action')}: "
+                f"{'скип ' + str(x.get('skipped')) if x.get('skipped') else ''}"
+                f"{'ошибка ' + str(x.get('error')) if x.get('error') else ''}"
+                f"{str(len(x.get('orders') or [])) + ' ордер(ов)' if x.get('orders') else ''}"
+                for x in (e.get("executions") or [])[:5])
+            scan = e.get("scan") or {}
+            lines.append(
+                f"{e.get('ts')} ver={e.get('ver')} касса={e.get('cash')} "
+                f"режим={e.get('mode')} "
+                f"скан={'биржа ' + str(scan.get('scanned')) + ' бумаг, по кассе ' + str(scan.get('fit')) if scan else 'нет'} "
+                f"советы={acts or '{}'} "
+                f"исполнение={ex_txt or '—'}"
+                + (f" ОШИБКА: {e.get('error')}" if e.get("error") else ""))
+        title = "журнал прогонов автопилота"
+        prompt = ("Ты наставник частного инвестора на Московской бирже. Тебе дают "
+                  "журнал ПРОГОНОВ торгового агента: что он сканировал, какие давал "
+                  "советы и почему ничего не купил/не продал. Разбери: 1) почему "
+                  "сделок нет или так мало — какие предохранители срабатывают чаще "
+                  "всего; 2) какие тикеры повторяются и стоят ли они того; "
+                  "3) что конкретно поправить в правилах (касса, порог уверенности, "
+                  "режим, EV-гейт). Ответь кратко по-русски: 3-5 пунктов с цифрами "
+                  "из журнала.")
+    else:
+        acts_list = agent.activity(limit=120)
+        lines = ["Журнал ДЕЙСТВИЙ автопилота (свежие сверху)."]
+        for a in acts_list:
+            lines.append(f"{a.get('ts')} [{a.get('kind')}] {a.get('text')}")
+        title = "журнал действий автопилота"
+        prompt = ("Ты наставник частного инвестора на Московской бирже. Тебе дают "
+                  "ленту ДЕЙСТВИЙ торгового агента (что он делал по шагам: сканы, "
+                  "идеи, отказы, паузы, вопросы GPT). Разбери: 1) где агент топтался "
+                  "на месте и тратил время; 2) какие идеи были отвергнуты и справедливо "
+                  "ли; 3) что поправить в его поведении, чтобы торговать продуктивнее. "
+                  "Ответь кратко по-русски: 3-5 пунктов с конкретикой.")
+    user_text = "\n".join(lines[:140])
+    try:
+        answer = chat(prompt, user_text, fmt=None)
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            try:
+                add_journal_review(conn, datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                                   f"llm:{src}", answer, None)
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001 — сохранение не роняет разбор
+            log.warning("journal_reviews save (%s): %s", src, exc)
+        return {"text": answer, "source": f"llm:{src}"}
+    except LLMError as exc:
+        n = max(0, len(user_text.splitlines()) - 1)
+        text = (f"Разбор «{title}»: записей {n}. Ollama недоступна ({exc}) — "
+                "это техническая сводка без выводов; установите Ollama, "
+                "чтобы получать разбор от модели.")
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            try:
+                add_journal_review(conn, datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                                   f"tech:{src}", text, None)
+            finally:
+                conn.close()
+        except Exception as exc2:  # noqa: BLE001
+            log.warning("journal_reviews save (tech:%s): %s", src, exc2)
+        return {"text": text, "source": f"tech:{src}"}
 
-    Блок «под Ollama»: журнал наполняется автоматически (авто-/ручные сделки),
-    локальная модель читает его и отвечает текстом: что хорошо, что плохо,
-    что поправить. Без Ollama — честная техническая сводка (source=tech).
+
+@app.post("/api/agent/journal-review")
+def agent_journal_review(body: dict | None = None) -> dict:
+    """Разбор журнала моделью: что хорошо, что плохо, что поправить.
+
+    body={"source": ...} выбирает журнал (30.12, владелец: «сделай кнопку
+    попросить модель или GPT разобрать журнал действий и журнал прогонов»):
+    - "trades" (по умолчанию) — журнал СДЕЛОК из БД: как торгует агент;
+    - "runs" — журнал ПРОГОНОВ (agent_log.json): почему не купил, что мешает;
+    - "activity" — лента ДЕЙСТВИЙ (agent_activity.jsonl): что агент делал
+      и чего в этом не хватает.
+    Без Ollama — честная техническая сводка (source=tech).
     """
+    src = str((body or {}).get("source") or "trades")
+    if src not in ("trades", "runs", "activity"):
+        src = "trades"
+    if src in ("runs", "activity"):
+        return _journal_review_journals(src)
     conn = create_connection(str(config.DB_PATH))
     try:
         items = agent_trades_list(conn, limit=50)
