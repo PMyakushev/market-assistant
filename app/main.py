@@ -321,7 +321,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.4 (30.12: +кэш свечей/свинга — крутилки не висят при автоторговле; postOnly-входы)"
+APP_VERSION = "v30.5 (30.12: GPT-молчание видно в журнале — статус GPT в каждом прогоне)"
 
 
 @app.get("/api/health")
@@ -1208,6 +1208,17 @@ def _agent_cycle() -> dict:
     """Один прогон автопилота: портфель + подборка + совет по каждой бумаге."""
     entry: dict = {"cash": None, "market_trend": None, "advice": [],
                    "mode": agent.current_mode()}   # режим (волна 25)
+    # СТАТУС GPT В ПРОГОНЕ (30.12, владелец: «вопросы не уходят — в журнале
+    # пусто»): каждая строка прогона честно показывает, сможет ли прогон
+    # спросить GPT, а причины молчания пишет _gpt_log_skip.
+    if not config.GPT_ADVISOR_ENABLED:
+        entry["gpt"] = "выключен в Настройках (GPT_ADVISOR_ENABLED)"
+    elif not gpt_advisor.available():
+        entry["gpt"] = "недоступен (Selenium не установлен)"
+    elif not gpt_advisor.status().get("logged_in"):
+        entry["gpt"] = "не подключён — вопросы не уйдут (вкладка 🧠 GPT → Подключить)"
+    else:
+        entry["gpt"] = "подключён — при сделке спросит"
     try:
         pf = _client().get_portfolio()
         entry["cash"] = round(pf.get("available_cash_rub", 0.0), 2)
@@ -1287,6 +1298,21 @@ agent.set_runner(_agent_cycle)
 # упавшее окно браузера не долбим каждые 5 минут.
 GPT_ERR_COOLDOWN_S = 15 * 60.0
 _GPT_ERR_TS: dict[str, float] = {}   # "TICKER|ACTION" -> epoch последней ошибки
+
+_GPT_SKIP_LOG_TS: dict[str, float] = {}   # причина -> epoch последней записи
+
+
+def _gpt_log_skip(reason: str) -> None:
+    """Почему вопрос GPT НЕ отправлен — в ленту GPT (вкладка 🧠) и журнал
+    действий агента. Жалоба владельца 30.12: «вопросы не уходят, в журнале
+    пусто» — молчаливый скип неотличим от поломки. Троттлинг 10 минут на
+    причину: повторные прогоны не топят ленту одинаковыми строками."""
+    now = _time.time()
+    if now - _GPT_SKIP_LOG_TS.get(reason, 0) < 600:
+        return
+    _GPT_SKIP_LOG_TS[reason] = now
+    gpt_advisor.log_note(reason)
+    agent._log_act("gpt", f"🧠 GPT: {reason}")
 
 # САМООБУЧЕНИЕ «вопрос рождает вопрос» (владелец 29.12): каждый ответ GPT
 # содержит строку «ЧТО ПРОВЕРИТЬ» — задание локальной модели. Задание читаем
@@ -1421,9 +1447,20 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
     не ждёт своей очереди в окне Merlin — GPT занят боевым вопросом, уйдём
     в следующий прогон.
     None — GPT недоступен (нет браузера/логина): торгуем по локальному решению.
+    КАЖДАЯ причина молчания пишется в ленту GPT и журнал агента (30.12:
+    «в журнале нет ни запроса, ни ответа — и непонятно почему»): молчаливый
+    скип выглядит как поломка. Троттлинг — раз в 10 минут на причину.
     """
-    if not (gpt_advisor.available()
-            and gpt_advisor.status().get("logged_in")):
+    if not config.GPT_ADVISOR_ENABLED:
+        _gpt_log_skip("GPT_ADVISOR_ENABLED выключен в Настройках — вопросы GPT "
+                      "не отправляются. Включи тумблер на вкладке Настройки.")
+        return None
+    if not gpt_advisor.available():
+        _gpt_log_skip("Selenium не установлен — платный GPT недоступен.")
+        return None
+    if not gpt_advisor.status().get("logged_in"):
+        _gpt_log_skip("GPT не подключён (окно Merlin закрыто или вход слетел) — "
+                      "вопросы не отправляются. Вкладка 🧠 GPT → «Подключить GPT».")
         return None
     pos = adv.get("position") or {}
     tone_n = adv.get("news_tone") or 0
@@ -1436,7 +1473,9 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
     # после СБОЯ Merlin (ретрай-кулдаун), чтобы не долбить упавшее окно.
     err_ts = _GPT_ERR_TS.get(key)
     if err_ts and _time.time() - err_ts < GPT_ERR_COOLDOWN_S:
-        return None   # Merlin только что отказался — тихо ждём ретрая
+        _gpt_log_skip(f"Merlin отказал по {ticker} {action} — пауза 15 минут "
+                      "до ретрая, вопрос сейчас не отправляется.")
+        return None   # Merlin только что отказался — ждём ретрая
     pos = adv.get("position") or {}
     ctx = {
         "price": adv.get("price"),
@@ -2083,6 +2122,8 @@ def _gpt_history_review(ticker: str) -> None:
             pass
         if not (gpt_advisor.available()
                 and gpt_advisor.status().get("logged_in")):
+            _gpt_log_skip("фон-разбор истории: GPT не подключён — вопрос "
+                          "не отправлен (вкладка 🧠 GPT → «Подключить GPT»).")
             return
         question = gpt_advisor.build_history_question(ticker, stats,
                                                       news_items, world_news)

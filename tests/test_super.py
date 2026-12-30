@@ -1692,6 +1692,24 @@ def test_forecast_no_fact_is_safe(tmp_path):
     conn.close()
 
 
+def test_gpt_skip_is_visible(monkeypatch):
+    """30.12 (владелец: «вопросы не уходят, в журнале нет нихера»): молчание
+    GPT должно быть видимым — каждая причина «почему вопрос не отправлен»
+    попадает в ленту GPT. Троттлинг 10 минут на причину."""
+    import app.main as m
+    from app import gpt_advisor as ga
+    m._GPT_SKIP_LOG_TS.clear()
+    notes = []
+    monkeypatch.setattr(m.config, "GPT_ADVISOR_ENABLED", False)
+    monkeypatch.setattr(ga, "log_note", lambda t: notes.append(t))
+    monkeypatch.setattr(m.agent, "_log_act", lambda *a, **k: None)
+    r = m._gpt_consult("SBER", "BUY", {"confidence": 70}, "up")
+    assert r is None and notes and "GPT_ADVISOR_ENABLED" in notes[0]
+    m._gpt_consult("SBER", "BUY", {"confidence": 70}, "up")
+    assert len(notes) == 1          # повтор сразу — троттлинг, новой записи нет
+    m._GPT_SKIP_LOG_TS.clear()
+
+
 def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):
     """30.12 (владелец: «обязательно всегда задавай промпт и спрашивай у GPT
     платного»): боевой вопрос задаётся ЗАНОВО на каждом прогоне — никакого
