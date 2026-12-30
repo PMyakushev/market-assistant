@@ -1560,6 +1560,50 @@ def _sandbox_db(tmp_path, monkeypatch):
     conn.close()
 
 
+def test_forecast_cache_hourly(monkeypatch):
+    """30.12 (владелец: «все прогнозы — раз в час обновлять»): /api/forecast
+    отдаётся из кэша и не дёргает подборку/LLM чаще раза в час."""
+    import app.main as m
+    m._FORECAST_CACHE.clear()
+    calls = {"rec": 0}
+
+    def fake_rec(cash, days=90, universe="all"):
+        calls["rec"] += 1
+        return {"market_trend": "up", "picks": []}
+
+    monkeypatch.setattr(m, "_build_recommendation", fake_rec)
+    r1 = m.forecast(top=5)
+    r2 = m.forecast(top=5)
+    assert calls["rec"] == 1          # второй вызов — из кэша, подборка не считалась
+    assert r1 == r2
+    # истёкший кэш пересчитывается
+    key = "top5"
+    ts, _val = m._FORECAST_CACHE[key]
+    m._FORECAST_CACHE[key] = (ts - m._FORECAST_TTL_S - 1, _val)
+    m.forecast(top=5)
+    assert calls["rec"] == 2
+    m._FORECAST_CACHE.clear()
+
+
+def test_forecast_no_fact_is_safe(tmp_path):
+    """Сверка прогноза без факта (рынок не торговался) не падает и не закрывает прогноз."""
+    from app import forecast_journal as fj
+    from app.database import create_connection, init_db
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    base = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    fc = _fc(_test_candles(120, base, daily=0.005))
+    fid = fj.record_forecast(conn, "SBER", fc, source="test", horizon=3)
+    assert fid > 0
+    res = fj.verify_pending(conn, lambda tk, days: [],
+                            today=datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert res["checked_points"] == 0
+    from app.database import forecasts_list
+    row = forecasts_list(conn, 10)[0]
+    assert row["status"] == "open"
+    conn.close()
+
+
 def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):
     """30.12 (владелец: «обязательно всегда задавай промпт и спрашивай у GPT
     платного»): боевой вопрос задаётся ЗАНОВО на каждом прогоне — никакого

@@ -2857,6 +2857,15 @@ FORECAST_SYSTEM_PROMPT = (
 )
 
 
+# ПРОГНОЗЫ ОБНОВЛЯЮТСЯ РАЗ В ЧАС (30.12, владелец: «все прогнозы старайся
+# раз в час обновлять, кроме автоторговли»): /api/forecast (5 и 15 дней)
+# тяжёлый — свечи, новости и батч-промпт LLM на топ-N бумаг. Кэшируем ответ
+# на час: обновлять прогнозы чаще бессмысленно (дневные данные не меняются),
+# автоторговлю это не касается — у неё свой цикл по 5-минутным прогонам.
+_FORECAST_TTL_S = 3600.0
+_FORECAST_CACHE: dict[str, tuple[float, dict]] = {}
+
+
 def _tech_forecast(raw: list, rank: float, regime_trend: str | None,
                    tone: int) -> dict:
     """Экстраполяция без LLM: моментум с затуханием + поправки рынка/новостей."""
@@ -2887,7 +2896,14 @@ def forecast(top: int = 5) -> dict:
 
     LLM смотрит сводки (техника + стратегии + новости + рынок) и даёт ожидаемое
     изменение в %. Без LLM — честная экстраполяция моментума (advice_source=tech).
+
+    Ответ кэшируется на _FORECAST_TTL_S (час): обновлять 5/15-дневный прогноз
+    чаще бессмысленно, а пересчёт без кэша дёргал LLM и новости на каждый клик.
     """
+    cache_key = f"top{max(1, int(top))}"
+    cached = _FORECAST_CACHE.get(cache_key)
+    if cached and _time.time() - cached[0] < _FORECAST_TTL_S:
+        return cached[1]
     # подборка с огромным cash — берём весь ранжированный пул без фильтра лотов
     rec = _build_recommendation(1_000_000_000.0, days=60)
     picks = [p for p in rec["picks"] if p.get("rank") is not None][:max(1, int(top))]
@@ -2933,7 +2949,9 @@ def forecast(top: int = 5) -> dict:
                 r["advice_source"] = "tech"
     else:
         pass
-    return {"market_trend": regime_trend, "items": out}
+    result = {"market_trend": regime_trend, "items": out}
+    _FORECAST_CACHE[cache_key] = (_time.time(), result)
+    return result
 
 
 # ============================== market data ==============================
