@@ -289,7 +289,7 @@ def beta(closes: Iterable[float], index_closes: Iterable[float]) -> float | None
     if n < 20:
         return None
     ra, rm = np.diff(a[-n:]) / a[-n:-1], np.diff(m[-n:]) / m[-n:-1]
-    var_m = float(np.var(rm))
+    var_m = float(np.var(rm, ddof=1))   # ddof как у np.cov (иначе бета завышена)
     if var_m < 1e-12:
         return None
     return round(float(np.cov(ra, rm)[0, 1] / var_m), 2)
