@@ -226,6 +226,21 @@ def market_candles_stats(conn) -> dict:
     return {"tickers": row[0] or 0, "rows": row[1] or 0, "last_date": row[2] or ""}
 
 
+def load_market_candles(conn, ticker: str, days: int) -> list:
+    """Копилка -> свечи того же вида, что отдаёт _fetch_candles
+    ({ts, open, high, low, close, volume}), последние days дней, старые -> новые."""
+    try:
+        rows = conn.execute(
+            "SELECT d, open, high, low, close, volume FROM market_candles "
+            "WHERE ticker = ? ORDER BY d", (str(ticker).upper(),)).fetchall()
+    except sqlite3.Error:
+        return []
+    from datetime import date, timedelta
+    cutoff = (date.today() - timedelta(days=int(days))).isoformat()
+    return [{"ts": d, "open": o, "high": h, "low": l, "close": c, "volume": v}
+            for d, o, h, l, c, v in rows if d >= cutoff]
+
+
 def add_journal_review(conn, ts: str, source: str, text: str,
                        summary_json: str | None) -> int:
     """Разбор журнала моделью — в БД. Держим историю разбора (последний живёт

@@ -1733,6 +1733,94 @@ def test_gpt_check_top_six(monkeypatch):
     assert all(it.get("verdict") == "BUY" for it in res["items"])
 
 
+def test_history_ok_for_session():
+    """v30.9: копилку читаем вместо сети только при закрытом рынке и свежих
+    данных. Сессия (будни 10:00–18:50 МСК) — всегда сеть (свеча «живёт»)."""
+    import app.main as m
+    from datetime import datetime
+
+    wed_noon = datetime(2026, 12, 30, 12, 0)    # среда, сессия
+    wed_eve = datetime(2026, 12, 30, 20, 0)     # среда, рынок закрыт
+    sun_noon = datetime(2026, 12, 27, 12, 0)    # воскресенье
+    # будни, внутри сессии — сеть
+    assert m._history_ok_for_session("2026-12-30", wed_noon) is False
+    # будни, вечер после закрытия, данные сегодняшние — БД можно
+    assert m._history_ok_for_session("2026-12-30", wed_eve) is True
+    # будни, вечер, но данные 5-дневной давности — устарели, идём в сеть
+    assert m._history_ok_for_session("2026-12-25", wed_eve) is False
+    # выходные, данные за пятницу — БД можно
+    assert m._history_ok_for_session("2026-12-25", sun_noon) is True
+    # мусорная дата — безопасный отказ
+    assert m._history_ok_for_session("не дата", wed_eve) is False
+
+
+def test_fetch_candles_db_first(tmp_path, monkeypatch):
+    """v30.9: при закрытом рынке _fetch_candles отдаёт историю из копилки
+    (source='DB') и НЕ дёргает API; при отсутствии данных в БД — None."""
+    import app.main as m
+    from app.database import create_connection, init_db, upsert_market_candles
+
+    class FailC:
+        demo = False
+
+        def __getattr__(self, name):
+            raise AssertionError("API не должен вызываться, когда копилка свежая")
+
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "t.db"
+    m.candle_cache_clear()
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        upsert_market_candles(conn, "SBER", [
+            {"ts": "2026-12-29", "open": 250, "high": 251, "low": 249,
+             "close": 250, "volume": 1000},
+            {"ts": "2026-12-30", "open": 251, "high": 252, "low": 250,
+             "close": 251.5, "volume": 900}], "T-INVEST")
+        conn.close()
+        monkeypatch.setattr(m, "_history_ok_for_session", lambda last_d, now=None: True)
+        monkeypatch.setattr(m, "_client", lambda: FailC())
+        candles, source = m._fetch_candles("SBER", 90)
+        assert source == "DB" and len(candles) == 2
+        # нет данных в копилке -> DB-ветка отдаёт None (обычный путь)
+        assert m._db_candles_if_fresh("UNKNOWN", 30) is None
+    finally:
+        m.config.DB_PATH = old_db
+        m.candle_cache_clear()
+
+
+def test_backfill_run(tmp_path, monkeypatch):
+    """v30.9: заливка истории идёт по списку, ошибочные тикеры не роняют
+    проход, прогресс пишется в data/candles_backfill.json, резюм помнит
+    залитые тикеры."""
+    import app.candles_backfill as cb
+
+    def fetch_store(t):
+        if t == "BAD":
+            raise RuntimeError("нет свечей")
+        return {"ticker": t, "candles": 750, "source": "T-INVEST"}
+
+    saved: list[str] = []
+    monkeypatch.setattr(cb, "_save_state", lambda: saved.append("x"))
+    cb._run(lambda: ["AAA", "BAD", "BBB"], fetch_store, throttle_s=0)
+    st = cb.status()
+    assert st["running"] is False
+    assert st["done"] == 2 and st["candles"] == 1500   # BAD упал и не в done
+    assert st["failed"] == 1 and "BAD" in str(st["errors"])
+    assert {"AAA", "BBB"} <= cb._done_set and "BAD" not in cb._done_set
+    assert len(saved) > 0
+    # резюм: повторный прогон по тем же тикерам — done копится, fetch не нужен
+    calls = {"n": 0}
+
+    def fetch_store2(t):
+        calls["n"] += 1
+        return {"ticker": t, "candles": 0}
+
+    cb._run(lambda: ["AAA", "BBB"], fetch_store2, throttle_s=0)
+    assert calls["n"] == 0   # всё уже залито, сеть не трогаем
+    cb._done_set.clear()     # не мешать другим тестам
+
+
 def test_post_limit_order_post_only():
     """postOnly (из Т-Invest выжимки): вход в позицию — maker-заявка, флаг
     уходит в PostOrder; без параметра флага нет (SELL-выходы не ломаем)."""
