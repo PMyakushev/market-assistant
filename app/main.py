@@ -2871,6 +2871,14 @@ FORECAST_SYSTEM_PROMPT = (
 _FORECAST_TTL_S = 3600.0
 _FORECAST_CACHE: dict[str, tuple[float, dict]] = {}
 
+# ГЛУБИНА/ВЫБРОСЫ — тоже раз в час (30.12, владелец: «проклятые выбросы
+# крутятся как загрузка»): сбор 3 лет истории тянет свечи с биржи, считает
+# сезонность/выбросы/коридор и перестраивает 30-дневный конус — на каждый
+# клик это 10–40 с и повторная запись прогноза в журнал. Кэшируем на час:
+# повторный клик отдаётся мгновенно, прогноз в журнале не дублируется.
+_DEPTH_TTL_S = 3600.0
+_DEPTH_CACHE: dict[str, tuple[float, dict]] = {}
+
 
 def _tech_forecast(raw: list, rank: float, regime_trend: str | None,
                    tone: int) -> dict:
@@ -3231,40 +3239,48 @@ def depth(ticker: str, days: int = 1095, narrative: bool = True) -> dict:
     """Глубокий анализ истории: сезонность по месяцам, выбросы, коридор 3 лет.
 
     narrative=true — добавляет сухое текстовое резюме (код, без LLM, всегда быстро).
+
+    Результат кэшируется на _DEPTH_TTL_S (час): повторный клик по «выбросам»
+    отдаётся мгновенно, свечи и конус не пересчитываются, прогноз не дублируется.
     """
     ticker = ticker.upper().strip()
-    candles, source = collect_history(_fetch_candles, ticker, days=min(days, 1100))
-    stats = depth_analysis(candles)
-    stats["ticker"] = ticker
-    stats["source"] = source
-    if not stats.get("error"):
-        # самокоррекция по журналу прогнозов + запись нового прогноза в журнал
-        try:
-            conn = create_connection(str(config.DB_PATH))
-            if conn is not None:
-                try:
-                    cal = calibration_for(conn, ticker)
-                    if stats.get("forecast"):
-                        pts = stats["forecast"].get("points") or []
-                        if pts:
-                            stats["forecast"]["base_price"] = float(candles[-1]["close"])
-                            # переточек конуса с калибровкой (дрейф/ширина)
-                            fc = forecast_cone(candles, horizon=30, fit_days=120,
-                                               band_mult=cal.get("band_mult", 1.0),
-                                               drift_scale=cal.get("drift_scale", 1.0))
-                            if fc:
-                                stats["forecast"] = fc
-                            record_forecast(conn, ticker, stats["forecast"],
-                                            source="depth", horizon=30,
-                                            fit_days=120,
-                                            base_date=str(candles[-1]["ts"])[:10])
-                    note = correction_note(cal)
-                    if note:
-                        stats["forecast_correction"] = note
-                finally:
-                    conn.close()
-        except Exception as exc:  # noqa: BLE001 — журнал не роняет анализ
-            log.warning("forecast journal (depth %s): %s", ticker, exc)
+    cached = _DEPTH_CACHE.get(ticker)
+    if cached and _time.time() - cached[0] < _DEPTH_TTL_S:
+        stats = dict(cached[1])
+    else:
+        candles, source = collect_history(_fetch_candles, ticker, days=min(days, 1100))
+        stats = depth_analysis(candles)
+        stats["ticker"] = ticker
+        stats["source"] = source
+        if not stats.get("error"):
+            # самокоррекция по журналу прогнозов + запись нового прогноза в журнал
+            try:
+                conn = create_connection(str(config.DB_PATH))
+                if conn is not None:
+                    try:
+                        cal = calibration_for(conn, ticker)
+                        if stats.get("forecast"):
+                            pts = stats["forecast"].get("points") or []
+                            if pts:
+                                stats["forecast"]["base_price"] = float(candles[-1]["close"])
+                                # переточек конуса с калибровкой (дрейф/ширина)
+                                fc = forecast_cone(candles, horizon=30, fit_days=120,
+                                                   band_mult=cal.get("band_mult", 1.0),
+                                                   drift_scale=cal.get("drift_scale", 1.0))
+                                if fc:
+                                    stats["forecast"] = fc
+                                record_forecast(conn, ticker, stats["forecast"],
+                                                source="depth", horizon=30,
+                                                fit_days=120,
+                                                base_date=str(candles[-1]["ts"])[:10])
+                        note = correction_note(cal)
+                        if note:
+                            stats["forecast_correction"] = note
+                    finally:
+                        conn.close()
+            except Exception as exc:  # noqa: BLE001 — журнал не роняет анализ
+                log.warning("forecast journal (depth %s): %s", ticker, exc)
+        _DEPTH_CACHE[ticker] = (_time.time(), dict(stats))
     if narrative and not stats.get("error"):
         stats["narrative"] = narrative_text(stats)
     return stats
