@@ -1283,6 +1283,53 @@ def _gpt_corridor_for(ticker: str) -> str | None:
     return None
 
 
+# 3-ЛЕТНЯЯ ВЫЖИМКА ДЛЯ ВОПРОСА GPT (волна 27, владелец 30.12: «прокинь 3 года
+# в вопрос до покупки») — кэш на тикер, история меняется раз в день
+_DEPTH_CTX: dict[str, tuple[float, dict]] = {}
+_DEPTH_CTX_TTL = 6 * 3600.0
+
+
+def _depth_ctx(ticker: str) -> dict:
+    """Короткая выжимка 3-летней истории бумаги для вопроса GPT до сделки.
+
+    Возвращает {"season": "...текущий месяц за 3 года...", "depth3y": "...коридор,
+    доходность, просадка, по годам..."}; при нехватке истории — пустой dict.
+    Кэш 6 часов: свечи дневные, считать каждый прогон незачем.
+    """
+    key = str(ticker).upper()
+    hit = _DEPTH_CTX.get(key)
+    if hit and _time.time() - hit[0] < _DEPTH_CTX_TTL:
+        return hit[1]
+    out: dict = {}
+    try:
+        candles, _src = collect_history(_fetch_candles, key, days=1095)
+        if len(candles) >= 60:
+            st = depth_analysis(candles)
+            if not st.get("error"):
+                cur_month = datetime.now().month
+                row = st.get("current_month_stat") or {}
+                if row.get("years"):
+                    out["season"] = (f"месяц {cur_month:02d} за 3 года: средняя "
+                                     f"{row.get('avg_%')}%, винрейт "
+                                     f"{row.get('win_rate_%')}% "
+                                     f"({row.get('years')} лет наблюдений)")
+                rng = st.get("range_3y") or {}
+                yrs = st.get("years") or []
+                yr_line = ", ".join(
+                    f"{y.get('year')}: {y.get('return_%')}%"
+                    for y in yrs if y.get("return_%") is not None)
+                out["depth3y"] = (
+                    f"коридор 3 года {rng.get('low')}–{rng.get('high')} ₽ "
+                    f"(текущая цена в {rng.get('position_%')}% диапазона), "
+                    f"за 3 года {st.get('total_return_%')}%, макс. просадка "
+                    f"{st.get('max_dd_%')}%, волатильность {st.get('vol_annual_%')}%"
+                    + (f", по годам: {yr_line}" if yr_line else ""))
+    except Exception as exc:  # noqa: BLE001 — история не блокирует сделку
+        log.info("depth-контекст %s: %s", key, exc)
+    _DEPTH_CTX[key] = (_time.time(), out)
+    return out
+
+
 def _gpt_consult(ticker: str, action: str, adv: dict,
                  regime: str | None, background: bool = False) -> dict | None:
     """Симбиоз перед сделкой автопилота: локальная модель задаёт платному GPT
@@ -1369,17 +1416,21 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
             for it in (econ.get("items") or [])[:5]]
     except Exception:  # noqa: BLE001 — макро-лента не блокирует сделку
         pass
-    # СЕЗОННОСТЬ + ПРОГНОЗНЫЙ КОНУС — каждая цифра вопроса подкреплена методом
+    # СЕЗОННОСТЬ (3 ГОДА) + 3-ЛЕТНИЙ КОНТЕКСТ — из _depth_ctx с кэшем 6 ч
+    # (волна 27: раньше сезонность считалась по 120 свечам ≈ 4 месяца, а
+    # подписывалась «3 года»; теперь честные 3 года ДО сделки, не только после)
+    try:
+        dctx = _depth_ctx(ticker)
+        if dctx.get("season"):
+            ctx["season"] = dctx["season"]
+        if dctx.get("depth3y"):
+            ctx["depth3y"] = dctx["depth3y"]
+    except Exception:  # noqa: BLE001 — история не блокирует сделку
+        pass
+    # ПРОГНОЗНЫЙ КОНУС на 3 дня — короткое окно, калибровка по журналу
     try:
         candles, _src = _fetch_candles(ticker, 120)
         if len(candles) >= 30:
-            cur_month = datetime.now().month
-            row = next((r for r in (monthly_seasonality(candles).get("months") or [])
-                        if r.get("month") == cur_month and r.get("years")), None)
-            if row:
-                ctx["season"] = (f"месяц {cur_month:02d}: средняя доходность "
-                                 f"{row.get('avg_%')}%, таких лет {row.get('years')} "
-                                 f"(винрейт {row.get('win_rate_%')}%)")
             cal = None
             try:
                 _conn2 = create_connection(str(config.DB_PATH))

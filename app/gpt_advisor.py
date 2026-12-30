@@ -758,6 +758,14 @@ def build_question(ticker: str, action: str, local_ctx: dict) -> str:
     ]
     if local_ctx.get("season"):
         lines += [f"• Сезонность (3 года): {local_ctx['season']}"]
+    if local_ctx.get("depth3y"):
+        # ВОЛНА 27: 3-летний контекст ДО сделки (владелец 30.12) — коридор,
+        # положение цены, доходность по годам, макс. просадка
+        lines += [
+            "",
+            "ИСТОРИЯ 3 ГОДА (глубокий анализ, реши сам, как это меняет решение):",
+            f"• {local_ctx['depth3y']}",
+        ]
     if local_ctx.get("forecast"):
         lines += [f"• Прогнозный конус на 3 дня: {local_ctx['forecast']}"]
     lines += [
