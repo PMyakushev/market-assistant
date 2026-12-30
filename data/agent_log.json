@@ -1,5 +1,117 @@
 [
  {
+  "ts": "2026-12-30 14:25",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "EVRZ",
+    "kind": "buy",
+    "price": 46.0,
+    "score": 59.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 39.2,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 42.0839,
+    "atr_pct": 5.68,
+    "micro_chg": -1.08,
+    "micro_chg_1h": -0.33,
+    "micro_trend": "за 195 мин: -1.08%, последний час: -0.33%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы на продажу, негативный тон новостей и микро-тренд вниз.",
+    "stop_loss_price": 42.0839,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз. Сигналы стратегий и свинг-сигналов отсутствуют.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Тон новостей негативный, рынок в целом движется вниз. Сигналы стратегий и свинг-сигналы отсутствуют или противоречат покупке.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 13:23",
   "trigger": "auto",
   "advice": [
