@@ -2069,3 +2069,55 @@ def test_gpt_history_question_format():
     assert "ВЫБРОСЫ |z|>3" in q and "2026-11-07" in q
     assert "НОВОСТНОЙ КОРИДОР" in q
     assert "ВЕРДИКТ: КУПИТЬ или ПРОДАТЬ или ДЕРЖАТЬ" in q
+
+
+def test_blacklist_persist_and_remove(tmp_path, monkeypatch):
+    """Волна 29 (владелец 30.12): чёрный список персистентный; попадают только
+    автоматически (отказ брокера), убирает владелец вручную. После рестарта
+    блок живёт — агент не тратит ордер на тот же отказ."""
+    import app.main as m
+    path = tmp_path / "auto_blacklist.json"
+    monkeypatch.setattr(m, "_AUTO_BLOCK_PATH", path)
+    m._AUTO_BLOCK.clear()
+    try:
+        m._maybe_block_from_error("EVRZ", 'T-Invest 400 code 9: "Only for qualified investors" (90002)')
+        assert m._auto_blocked("EVRZ") is not None
+        # персист: файл записан, после "рестарта" (load) блок жив
+        assert path.exists()
+        m._AUTO_BLOCK.clear()
+        m._auto_block_load()
+        assert m._auto_blocked("EVRZ") is not None
+        # ручное удаление — единственный способ убрать
+        m._AUTO_BLOCK.pop("EVRZ", None)
+        m._auto_block_save()
+        m._AUTO_BLOCK.clear()
+        m._auto_block_load()
+        assert m._auto_blocked("EVRZ") is None
+        # битый файл — не роняет загрузку
+        path.write_text("{{битое", encoding="utf-8")
+        m._auto_block_load()
+    finally:
+        m._AUTO_BLOCK.clear()
+
+
+def test_api_agent_blacklist(monkeypatch):
+    """GET отдаёт активные блоки, POST remove убирает. Добавить вручную нельзя."""
+    from app import main as m
+    from fastapi.testclient import TestClient
+    import pathlib
+    monkeypatch.setattr(m, "_AUTO_BLOCK_PATH", pathlib.Path("/tmp/_t29_blacklist.json"))
+    monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
+    client = TestClient(m.app)
+    m._AUTO_BLOCK.clear()
+    try:
+        m._auto_block("EVRZ", "Only for qualified investors (90002)")
+        r = client.get("/api/agent/blacklist")
+        assert r.status_code == 200
+        items = r.json()["items"]
+        assert [i["ticker"] for i in items] == ["EVRZ"]
+        assert "qualified" in items[0]["reason"].lower()
+        r2 = client.post("/api/agent/blacklist/remove", json={"ticker": "evrz"})
+        assert r2.status_code == 200
+        assert client.get("/api/agent/blacklist").json()["items"] == []
+    finally:
+        m._AUTO_BLOCK.clear()
