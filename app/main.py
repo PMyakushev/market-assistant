@@ -1400,11 +1400,12 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         "local_reason": adv.get("reason"),
     }
     # НОВОСТИ по бумаге — в вопрос (просьба владельца: «интересуйся новостями,
-    # как компания справляется», а не сухой вопрос по цифрам)
+    # как компания справляется», а не сухой вопрос по цифрам; 30.12: новостей
+    # в вопросе стало больше — 6 по бумаге и 8 мировых)
     try:
         items = fetch_news(feeds=_parse_feeds())
         lines, _tone = digest_for_ticker(items, ticker, hours=24)
-        ctx["news_items"] = [str(x) for x in lines[:4]]
+        ctx["news_items"] = [str(x) for x in lines[:6]]
     except Exception:  # noqa: BLE001 — новости не блокируют сделку
         pass
     # КАРТИНА МИРА (просьба владельца 29.12: «GPT должен сам подумать —
@@ -1413,7 +1414,7 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         econ = econ_digest(hours=24, max_items=40)
         ctx["world_news"] = [
             f"{it.get('theme', '')}: {it.get('title', '')[:160]}"
-            for it in (econ.get("items") or [])[:5]]
+            for it in (econ.get("items") or [])[:8]]
     except Exception:  # noqa: BLE001 — макро-лента не блокирует сделку
         pass
     # СЕЗОННОСТЬ (3 ГОДА) + 3-ЛЕТНИЙ КОНТЕКСТ — из _depth_ctx с кэшем 6 ч
