@@ -71,14 +71,18 @@ export default function AutoTrader() {
 
   const reload = useCallback(async () => {
     try {
-      const [s, h, t, b] = await Promise.all([
+      const [s, h, t] = await Promise.all([
         api.get<AgentStatus>('/api/agent/status'),
         api.get<{ items: HistoryEntry[] }>('/api/agent/history?limit=25'),
         api.get<TradesResp>('/api/agent/trades'),
-        api.get<{ items: BlacklistEntry[] }>('/api/agent/blacklist'),
       ]);
       setSt(s); setHistory(h.items || []); setTrades({ ...t, trades: (t as { trades?: Trade[]; items?: Trade[] }).items || t.trades || [] });
-      setBlacklist(b.items || []);
+      // ЧЁРНЫЙ СПИСОК — отдельно от общего Promise.all: если бэкенд ещё не
+      // обновлён (нет /api/agent/blacklist → 404), страница не должна
+      // оставаться пустой («NOT FOUND всё», урок 30.12)
+      api.get<{ items: BlacklistEntry[] }>('/api/agent/blacklist')
+        .then((b) => setBlacklist(b.items || []))
+        .catch(() => setBlacklist([]));
     } catch (e) { setErr((e as Error).message); }
   }, []);
 
@@ -129,6 +133,27 @@ export default function AutoTrader() {
 
   return (
     <div>
+      {/* ===== ЧЁРНЫЙ СПИСОК (волна 29) — наверху страницы: попали
+           автоматически — убирает владелец; из анализа исключены ===== */}
+      <div className="panel">
+        <h2>🚫 Чёрный список <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(брокер не даёт купить — из анализа исключены)</span></h2>
+        {!blacklist.length && (
+          <p className="muted" style={{ marginTop: 0 }}>Пусто — брокер пока ни в чём не отказал. Бумага попадает сюда <b>сама</b> при отказе брокера (например «Only for qualified investors» у EVRZ) или запрете API-торговли, из анализа исключается; убирается <b>только вручную</b> — и сразу включается обратно в анализ.</p>
+        )}
+        {blacklist.map((b) => (
+          <div key={b.ticker} className="row" style={{ borderTop: '1px solid var(--border)', padding: '8px 0', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <span className="badge block">{b.ticker}</span>
+            <span style={{ flex: 1, minWidth: 200, fontSize: 13 }}>{b.reason}</span>
+            <span className="muted" style={{ fontSize: 12 }}>ещё {b.expires_in_days} дн</span>
+            <button className="secondary" disabled={busy !== ''}
+                    onClick={() => unblock(b.ticker)}
+                    title="Убрать из чёрного списка — бумага снова попадёт в анализ">
+              ✕ Разблокировать
+            </button>
+          </div>
+        ))}
+      </div>
+
       {/* ===== ЖИВОЙ ПУЛЬС: работает она или умерла — видно сразу ===== */}
       <div className="panel">
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -281,26 +306,6 @@ export default function AutoTrader() {
           </div>
         </div>
       )}
-
-      {/* ===== ЧЁРНЫЙ СПИСОК (волна 29): попали автоматически — убирает владелец ===== */}
-      <div className="panel">
-        <h2>🚫 Чёрный список <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(бумаги, которые брокер не даёт купить)</span></h2>
-        {!blacklist.length && (
-          <p className="muted" style={{ marginTop: 0 }}>Пусто — брокер пока ни в чём не отказал. Бумага попадает сюда <b>сама</b> при отказе брокера (например «Only for qualified investors» у EVRZ) или запрете API-торговли; убирается <b>только вручную</b> — крестиком справа.</p>
-        )}
-        {blacklist.map((b) => (
-          <div key={b.ticker} className="row" style={{ borderTop: '1px solid var(--border)', padding: '8px 0', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <span className="badge block">{b.ticker}</span>
-            <span style={{ flex: 1, minWidth: 200, fontSize: 13 }}>{b.reason}</span>
-            <span className="muted" style={{ fontSize: 12 }}>ещё {b.expires_in_days} дн</span>
-            <button className="secondary" disabled={busy !== ''}
-                    onClick={() => unblock(b.ticker)}
-                    title="Убрать из чёрного списка — агент снова сможет её покупать">
-              ✕ Разблокировать
-            </button>
-          </div>
-        ))}
-      </div>
 
       {/* ===== Журнал прогонов ===== */}
       <div className="panel">
