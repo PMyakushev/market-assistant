@@ -261,13 +261,22 @@ def _run_once(trigger: str) -> dict | None:
             n_buy = sum(1 for a in advs if str(a.get("action", "")).upper() == "BUY")
             n_sell = sum(1 for a in advs if str(a.get("action", "")).upper() == "SELL")
             n_hold = sum(1 for a in advs if str(a.get("action", "")).upper() == "HOLD")
-            _log_act("done", f"счёт просмотрен: {len(advs)} бумаг — "
-                             f"КУПИТЬ {n_buy}, ПРОДАТЬ {n_sell}, ДЕРЖАТЬ {n_hold}")
+            scan = result.get("scan") or {}
+            if scan.get("scanned"):
+                _log_act("done", f"скан биржи: {scan['scanned']} бумаг, "
+                                 f"по кассе {scan['fit']} — советов {len(advs)}: "
+                                 f"КУПИТЬ {n_buy}, ПРОДАТЬ {n_sell}, ДЕРЖАТЬ {n_hold}")
+            else:
+                _log_act("done", f"счёт просмотрен: {len(advs)} бумаг — "
+                                 f"КУПИТЬ {n_buy}, ПРОДАТЬ {n_sell}, ДЕРЖАТЬ {n_hold}")
             # СТАТУС GPT (30.12: «вопросы не уходят, в журнале пусто») —
             # в каждом прогоне видно, подключён ли GPT и почему молчит
             gs = str(result.get("gpt") or "")
             if gs:
                 _log_act("gpt", f"🧠 GPT: {gs}")
+            cn = str(result.get("cost_note") or "")
+            if cn:
+                _log_act("skip", f"💡 {cn}")
             # ПОЯСНЕНИЕ ЖУРНАЛА (владелец 30.12: «журнал показывает КУПИТЬ,
             # а Мой счёт пуст — дурит»): совет ≠ покупка. Если активные советы
             # есть, а автоторговля выключена — скажем об этом прямо, чтобы

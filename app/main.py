@@ -321,7 +321,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.5 (30.12: GPT-молчание видно в журнале — статус GPT в каждом прогоне)"
+APP_VERSION = "v30.6 (30.12: топ-6 бумаг в прогоне + строка «акции не влезают в кассу» с ближайшими ценами)"
 
 
 @app.get("/api/health")
@@ -930,7 +930,8 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
     fit.sort(key=lambda r: -r["rank"])
     skipped.sort(key=lambda r: r["lot_cost"])
     return {"cash": cash, "market_trend": regime_trend, "universe": universe,
-            "picks": fit, "skipped": skipped[:8], "skipped_count": len(skipped)}
+            "picks": fit, "skipped": skipped[:8], "skipped_count": len(skipped),
+            "scanned": len(rows)}
 
 
 @app.get("/api/universe")
@@ -1245,6 +1246,23 @@ def _agent_cycle() -> dict:
         # Дешёвая касса — не приговор: наверх всплывают дешёвые волатильные
         # бумаги за счёт бонуса размаха в ранге.
         rec = _build_recommendation(cash, days=90, universe="all")
+        # ПРОЗРАЧНОСТЬ СКАНА (30.12, владелец: «почему всего 3 бумаги?») —
+        # скан идёт по ВСЕЙ бирже, но в совет попадают топ-3 кандидата,
+        # которые ещё и по карману (лот ≤ свободная касса). Цифры — в прогон.
+        entry["scan"] = {"scanned": int(rec.get("scanned") or 0),
+                         "fit": len(rec.get("picks") or []),
+                         "skipped": int(rec.get("skipped_count") or 0)}
+        # ПОЧЕМУ АКЦИЙ НЕТ В СОВЕТАХ (владелец 30.12: «только золото и валютные
+        # пары»): дело не во времени прогона, а в кассе — акция с лот-стоимостью
+        # выше кассы физически не купится. Показываем самые дешёвые из «дорогих»,
+        # чтобы было видно, сколько нужно денег до первой акции.
+        expensive = [r for r in (rec.get("skipped") or [])
+                     if not r.get("skip") and float(r.get("lot_cost") or 0) > cash]
+        if expensive:
+            ex = ", ".join(f"{r['ticker']} (лот ≈{round(float(r['lot_cost']))} ₽)"
+                           for r in expensive[:3])
+            entry["cost_note"] = (f"акции не влезают в кассу {round(cash)} ₽ — "
+                                  f"ближайшие по цене: {ex}")
         # УЖЕ КУПЛЕННЫЕ в кандидаты на покупку не берём: без этого агент
         # каждый прогон пытался докупить бумагу, которая уже в портфеле
         # (30042 «Not enough assets» — деньги-то на неё уже потрачены).
@@ -1261,9 +1279,9 @@ def _agent_cycle() -> dict:
             if _sold_recently(p["ticker"]):
                 continue
             candidates.append(p)
-            if len(candidates) >= 3:
+            if len(candidates) >= 6:
                 break
-        for p in candidates:   # топ-3 кандидата на покупку
+        for p in candidates:   # топ-6 кандидата на покупку
             try:
                 entry["advice"].append(
                     _advice_for(p["ticker"], "buy", regime_trend, all_news,
