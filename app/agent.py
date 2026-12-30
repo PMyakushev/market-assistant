@@ -236,6 +236,16 @@ def _append_entry(entry: dict) -> None:
         pass  # журнал не должен ронять агент
 
 
+def _ver() -> str:
+    """Версия кода для журнала прогонов: берём из main.APP_VERSION без
+    циклического импорта (main импортирует agent)."""
+    try:
+        from .main import APP_VERSION
+        return str(APP_VERSION).split(" ")[0]
+    except Exception:  # noqa: BLE001 — версия не должна ломать прогон
+        return "?"
+
+
 def _run_once(trigger: str) -> dict | None:
     """Один прогон: вызывает runner и пишет результат в журнал."""
     global _running, _last_run, _last_error
@@ -244,8 +254,13 @@ def _run_once(trigger: str) -> dict | None:
             return None
         _running = True
     entry: dict = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                   "trigger": trigger, "advice": []}
-    _log_act("run", f"прогон начался ({'автоторговля' if trigger == 'auto' else 'таймер' if trigger == 'timer' else 'вручную'}) — сканирую счёт, стратегии и новости")
+                   "trigger": trigger, "advice": [],
+                   # ВЕРСИЯ КОДА (30.12, владелец гонял вечер по старой версии
+                   # и получал «счёт просмотрен: 3 бумаг» — теперь по журналу
+                   # сразу видно, каким кодом написана запись)
+                   "ver": _ver()}
+    _log_act("run", f"прогон начался ({'автоторговля' if trigger == 'auto' else 'таймер' if trigger == 'timer' else 'вручную'}, "
+                    f"{_ver()}) — сканирую счёт, стратегии и новости")
     try:
         result = _runner()
         if isinstance(result, dict):

@@ -30,6 +30,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+import app.accuracy as accuracy_mod  # noqa: E402  — ежедневный пересчёт точности
 from .analysis import analysis_summary
 from .depth import (collect_history, depth_analysis, forecast_cone,   # noqa: F401
                     llm_narrative_prompt, monthly_seasonality, narrative_text)
@@ -90,6 +91,15 @@ def _init_db() -> None:
              config.COLLECT_INTERVAL_MIN, config.WATCHLIST)
     agent.start()  # автопилот: поток спит, пока не включат в UI
     log.info("Автопилот готов (включается в UI)")
+    # ТОЧНОСТЬ МОДЕЛИ — пересчёт КАЖДЫЙ ДЕНЬ (v30.11, владелец: «точность
+    # модели и журнал прогонов пересчитывай каждый день... или лучше от
+    # сделок»): сразу при старте + ежедневно в 09:40 МСК, снапшот один на дату
+    try:
+        accuracy_mod.recalc(str(config.DB_PATH))
+        accuracy_mod.start(lambda: str(config.DB_PATH))
+        log.info("Ежедневный пересчёт точности запущен (09:40 МСК)")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("daily accuracy: %s", exc)
 
 
 # ============================== helpers ==============================
@@ -409,7 +419,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.9 (30.12: заливка истории 3 года по ВСЕЙ бирже в копилку + автоподбор читает историю из БД при закрытом рынке + юниверс скана 400 бумаг + сборщик качает историю по позициям счёта)"
+APP_VERSION = "v30.11 (30.12: ежедневный пересчёт точности (сделки — главная метрика, советы и прогнозы — рядом) в 09:40 МСК + версия кода в каждой записи журнала + «Обновить» чинит гонку с журналом)"
 
 
 @app.get("/api/health")
@@ -4502,10 +4512,28 @@ def git_pull_restart() -> dict:
     _git_journals_add()
     _, staged = _git(["diff", "--cached", "--name-only"])
     parts: list[str] = []
+    msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
     if staged.strip():
-        msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
         parts.append(_git_or_400(["commit", "-m", msg]))
-    parts.append(_git_or_400(["pull", "--no-rebase", "-X", "ours"]))
+    # ГОНКА С ЖУРНАЛОМ (30.12, у владельца «Обновить» молча не доезжала):
+    # сборщик дописывает data/*.jsonl МЕЖДУ коммитом и pull — merge падает
+    # («Please commit your changes») и обновление не происходит. Повторяем:
+    # докоммитить подросшие журналы и потянуть снова; с третьей попытки —
+    # stash журналов (пара строк не стоит срыва обновления).
+    pull_code, pull_out = _git(["pull", "--no-rebase", "-X", "ours"])
+    if pull_code != 0:
+        parts.append(f"ретрай pull: {pull_out}")
+        _git_journals_add()
+        _git(["commit", "-m", msg])
+        pull_code, pull_out = _git(["pull", "--no-rebase", "-X", "ours"])
+    if pull_code != 0:
+        parts.append(f"pull не удался ({pull_out}) — stash журналов и обновление кода")
+        _git(["stash", "push", "-m", "auto-upgrade", "--", "data"])
+        pull_code, pull_out = _git(["pull", "--no-rebase", "-X", "ours"])
+        if pull_code != 0:
+            raise HTTPException(400, f"git pull не удался даже после stash: {pull_out}")
+        _git(["stash", "pop"])   # вернём журналы — процесс всё равно перезапускается
+    parts.append(pull_out)
     if staged.strip():
         code, push_out = _git(["push"])
         if code == 0 and push_out and "up-to-date" not in push_out.lower():
@@ -4700,6 +4728,18 @@ def candles_backfill_status() -> dict:
 def candles_backfill_stop() -> dict:
     """Остановить заливку (прогресс сохранён, продолжится с места)."""
     return candles_backfill.stop()
+
+
+@app.get("/api/accuracy")
+def accuracy_daily() -> dict:
+    """Точность модели по дням (v30.11): снапшот один на дату.
+
+    deals — реальные закрытые сделки (главная метрика, честный winrate с
+    комиссиями); advice — гипотетический винрейт советов LLM; forecast —
+    точность прогнозных панелей 5/15 дней.
+    """
+    hist = accuracy_mod.history()
+    return {"latest": hist[-1] if hist else None, "history": hist}
 
 
 @app.get("/api/collect/status")
