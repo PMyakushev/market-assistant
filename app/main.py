@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import threading
 import time as _time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -38,8 +38,9 @@ from .config import config
 from .database import (add_agent_trade, add_journal_review, agent_trades_list,
                        agent_trades_summary, create_connection, create_deal,
                        create_news, forecasts_list, init_db,
-                       last_journal_review, market_candles_stats,
-                       save_llm_answer, store_candles, upsert_market_candles)
+                       last_journal_review, load_market_candles,
+                       market_candles_stats, save_llm_answer, store_candles,
+                       upsert_market_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
                                calibration as forecast_calibration,
                                calibration_for, correction_note,
@@ -121,6 +122,45 @@ def candle_cache_clear() -> None:
     _CANDLE_CACHE.clear()
 
 
+def _history_ok_for_session(last_d: str, now: datetime | None = None) -> bool:
+    """Копилку используем вместо сети, когда рынок закрыт и данные свежие.
+
+    Во время торговой сессии дневная свеча «живёт» (меняется до закрытия) —
+    решения принимаем только по данным из API. А вечером/ночью/в выходные
+    последняя свеча уже не изменится, и БД — полная замена перекачке истории
+    (v30.9, владелец: «всю историю за 3 года по каждому тикеру — и
+    анализировать её при прогоне»).
+    """
+    try:
+        now = now or datetime.now(timezone.utc) + timedelta(hours=3)   # МСК
+        wd, hm = now.weekday(), now.hour * 100 + now.minute
+        if wd < 5 and 950 <= hm < 1905:   # сессия МосБиржи ~10:00–18:50
+            return False
+        age_days = (now.date() - date.fromisoformat(last_d)).days
+        return age_days <= 3
+    except (ValueError, TypeError):
+        return False
+
+
+def _db_candles_if_fresh(tk: str, days: int) -> list[dict] | None:
+    """История за окно из копилки market_candles, если она свежая и рынок
+    закрыт. Иначе None — идём в сеть по обычному пути."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        if conn is None:
+            return None
+        try:
+            rows = load_market_candles(conn, tk, days)
+        finally:
+            conn.close()
+        if not rows:
+            return None
+        return rows if _history_ok_for_session(str(rows[-1]["ts"])[:10]) else None
+    except Exception as exc:  # noqa: BLE001 — копилка не блокирует торговлю
+        log.debug("копилка чтение %s: %s", tk, exc)
+        return None
+
+
 def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     """Свечи по тикеру: T-Invest (или DEMO), при ошибке — MOEX ISS.
 
@@ -133,6 +173,15 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     now = _time.time()
     if hit and now - hit[0] < _CANDLE_TTL_S:
         return hit[1]
+    # КОПИЛКА ПЕРВЕЕ СЕТИ (v30.9, владелец: «всю историю за 3 года по каждому
+    # тикеру — и анализировать её при прогоне»): пока рынок закрыт, свежая
+    # история из market_candles полная замена перекачке из API — экономим
+    # лимиты и время прогона. Во время сессии — только живые данные из API.
+    db_rows = _db_candles_if_fresh(tk, days)
+    if db_rows:
+        result = (db_rows, "DB")
+        _CANDLE_CACHE[(tk, days)] = (now, result)
+        return result
     c = _client()
     try:
         inst = c.get_instrument_by_ticker(ticker)
@@ -254,22 +303,42 @@ def _store_news(items: list[dict]) -> int:
 
 
 def _collect_pass() -> dict:
-    """Один проход сбора: свечи по watchlist + новости. Пишет в SQLite."""
+    """Один проход сбора: история свечей по ватчлисту + ПОЗИЦИЯМ СЧЁТА
+    (v30.9, владелец: «пусть фоновый сборщик всегда подкачивает свечи-историю
+    по всем позициям») + новости. Пишет в SQLite (таблица candles + копилка
+    market_candles)."""
     if _collector_state["collecting"]:
         return {"skipped": "предыдущий проход ещё идёт"}  # защита от параллельных проходов
     _collector_state["collecting"] = True
     stats = {"tickers": 0, "candles": 0, "news_new": 0, "errors": 0}
-    for t in _watchlist():
+    tickers = _watchlist()
+    try:   # позиции счёта анализируем с той же глубиной, что и ватчлист
+        tickers += [str(p.get("ticker")).upper()
+                    for p in (_client().get_portfolio().get("positions", []))
+                    if p.get("ticker")]
+    except Exception as exc:  # noqa: BLE001 — счёт не обязателен для сбора
+        log.warning("collect portfolio tickers: %s", exc)
+    for t in dict.fromkeys(tickers):   # без дублей, порядок сохранён
         try:
-            raw, source = _fetch_candles(t, days=60)
+            # ИСТОРИЯ, а не хвост 60 дней (v30.9): кусками до 3 лет; повторный
+            # проход почти бесплатный — upsert по (тикер, дата), а при закрытом
+            # рынке история читается из копилки, сеть не дёргается
+            raw, source = collect_history(_fetch_candles, t, days=1095)
             _store_candles(t, raw, source)
             stats["tickers"] += 1
             stats["candles"] += len(raw)
         except Exception as exc:  # noqa: BLE001 — один тикер не должен ронять проход
-            stats["errors"] += 1
-            _collector_state["errors"].append(f"{t}: {exc}")
-            _collector_state["errors"] = _collector_state["errors"][-10:]
-            log.warning("collect %s: %s", t, exc)
+            # фолбэк на короткое окно: пусть хоть хвост долетит
+            try:
+                raw, source = _fetch_candles(t, days=60)
+                _store_candles(t, raw, source)
+                stats["tickers"] += 1
+                stats["candles"] += len(raw)
+            except Exception:  # noqa: BLE001
+                stats["errors"] += 1
+                _collector_state["errors"].append(f"{t}: {exc}")
+                _collector_state["errors"] = _collector_state["errors"][-10:]
+                log.warning("collect %s: %s", t, exc)
     try:
         items = fetch_news(feeds=_parse_feeds())
         stats["news_new"] = _store_news(items)
@@ -340,7 +409,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.8 (30.12: копилка свечей всего рынка в market_candles + подборка автосогласуется с GPT (топ-6) + топ-8 кандидатов в прогоне + понятная ошибка, если скан не прошёл)"
+APP_VERSION = "v30.9 (30.12: заливка истории 3 года по ВСЕЙ бирже в копилку + автоподбор читает историю из БД при закрытом рынке + юниверс скана 400 бумаг + сборщик качает историю по позициям счёта)"
 
 
 @app.get("/api/health")
@@ -833,8 +902,10 @@ def recommend(cash: float = 0.0, days: int = 90, universe: str = "watch") -> dic
 _REC_CACHE: dict[tuple, tuple[float, list[dict], str | None]] = {}
 _REC_CACHE_TTL = 900          # 15 минут
 # волна 28 (владелец 30.12: «анализируй всё, что есть — акции, валюты, металы,
-# историю 3 года, все свечи»): из всей биржи берём до 150 тикеров за прогон
-_REC_ALL_EXTRA = 150
+# историю 3 года, все свечи»), расширено в v30.9 («автоподбор ограниченный»):
+# 400 тикеров за прогон; после заливки истории в копилку прогон читает её из
+# БД (мгновенно), а не перекачивает из API
+_REC_ALL_EXTRA = 400
 _REC_DAYS = 1095              # глубина свечей для анализа: 3 года
 
 
@@ -4579,6 +4650,57 @@ def llm_answers_export() -> dict:
 
 
 # ============================== накопленное ==============================
+
+# ---------------- заливка истории 3 года по всей бирже (v30.9) ----------------
+# Просьба владельца: «Давай все таки всю историю скачаем за 3 года по каждому
+# тикеру и будем её всё анализировать при прогоне». Объём ~1.9 млн строк
+# (150–200 МБ) — в 2 ГБ влезает с запасом.
+from . import candles_backfill  # noqa: E402
+
+
+def _backfill_get_tickers() -> list[str]:
+    """Весь рынок для заливки: ватчлист и голубой список первыми, далее все
+    классы (акции → фонды → валюты → фьючерсы → облигации), БЕЗ квот."""
+    head: list[str] = []
+    for t in _watchlist() + [s.strip().upper() for s in CANDIDATE_UNIVERSE.split(",")
+                             if s.strip()]:
+        if t and t not in head:
+            head.append(t)
+    try:
+        uni = get_universe(_client())
+    except Exception as exc:  # noqa: BLE001 — справочник мог не ответить
+        log.warning("backfill universe: %s — зальём то, что есть", exc)
+        return head
+    rank = {"share": 0, "etf": 1, "currency": 2, "future": 3, "bond": 4}
+    rest = sorted((i for i in uni if i["ticker"] not in head),
+                  key=lambda i: (rank.get(i["type"], 9), i["ticker"]))
+    return head + [i["ticker"] for i in rest]
+
+
+def _backfill_one(ticker: str) -> dict:
+    """Залить один тикер: 3 года кусками через collect_history -> в копилку."""
+    raw, source = collect_history(_fetch_candles, ticker, days=1095)
+    _store_candles(ticker, raw, source)
+    return {"ticker": ticker, "candles": len(raw), "source": source}
+
+
+@app.post("/api/candles/backfill/start")
+def candles_backfill_start() -> dict:
+    """Запустить заливку истории (фон, вежливый темп, резюм после рестарта)."""
+    return candles_backfill.start(_backfill_get_tickers, _backfill_one)
+
+
+@app.get("/api/candles/backfill")
+def candles_backfill_status() -> dict:
+    """Прогресс заливки: сколько тикеров готово/осталось, текущий, ошибки."""
+    return candles_backfill.status()
+
+
+@app.post("/api/candles/backfill/stop")
+def candles_backfill_stop() -> dict:
+    """Остановить заливку (прогресс сохранён, продолжится с места)."""
+    return candles_backfill.stop()
+
 
 @app.get("/api/collect/status")
 def collect_status() -> dict:

@@ -12,6 +12,12 @@ interface CollectStatus {
   market_candles?: { tickers: number; rows: number; last_date: string };
 }
 
+interface BackfillStatus {
+  running: boolean; total: number; done: number; candles: number;
+  failed: number; current: string; started: string; finished: string;
+  errors?: string[]; skipped_done?: number;
+}
+
 interface Stats {
   decisions: number;
   evaluated: number;
@@ -36,6 +42,7 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [collect, setCollect] = useState<CollectStatus | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [backfill, setBackfill] = useState<BackfillStatus | null>(null);
   // Git-синк: журналы автоторговли едут через GitHub между ПК
   const [gitSt, setGitSt] = useState<GitStatus | null>(null);
   const [gitLog, setGitLog] = useState('');
@@ -125,6 +132,37 @@ export default function SettingsPage() {
       setBusy('');
     }
   };
+
+  // ===== Заливка истории 3 года по всей бирже (v30.9) =====
+  const loadBackfill = () => {
+    api.get<BackfillStatus>('/api/candles/backfill').then(setBackfill).catch(() => {});
+  };
+  const backfillStart = async () => {
+    setBusy('backfill');
+    try {
+      await api.post('/api/candles/backfill/start');
+      setMessage('Заливка истории запущена — идёт фоном, можно закрыть вкладку. Прогресс — в этой карточке.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+      loadBackfill();
+    }
+  };
+  const backfillStop = async () => {
+    try { await api.post('/api/candles/backfill/stop'); } catch { /* уже стоит */ }
+    loadBackfill();
+  };
+  useEffect(() => {
+    loadBackfill();
+    // пока заливка идёт — опрашиваем прогресс каждые 5 с
+    const id = setInterval(() => {
+      api.get<BackfillStatus>('/api/candles/backfill')
+        .then((b) => { setBackfill(b); return b; })
+        .catch(() => null);
+    }, 5000);
+    return () => clearInterval(id);
+  }, []);
 
   const save = async () => {
     setBusy('save'); setMessage(''); setError('');
@@ -564,10 +602,39 @@ export default function SettingsPage() {
         )}
         <div className="row" style={{ marginTop: 10 }}>
           <button className="secondary" onClick={collectNow} disabled={busy !== ''}
-                  title="Запустить фоновый сбор прямо сейчас, не дожидаясь таймера: свечи по бумагам ватчлиста + свежие новости всех лент сохраняются в базу SQLite. Чем больше истории накоплено — тем точнее анализ.">
+                  title="Запустить фоновый сбор прямо сейчас, не дожидаясь таймера: история свечей по бумагам ватчлиста и позициям счёта + свежие новости всех лент сохраняются в базу SQLite.">
             {busy === 'collect' ? 'Сбор...' : 'Собрать сейчас'}
           </button>
+          <button className="secondary" onClick={backfillStart} disabled={busy !== ''}
+                  title="Одноразовая заливка истории за 3 года по ВСЕЙ бирже (~2500 тикеров, ~150–200 МБ) в копилку market_candles. Идёт фоном в вежливом темпе, после рестарта продолжается с места. После заливки автотрейдер и подборки читают историю из базы мгновенно.">
+            {busy === 'backfill' ? 'Запускаю…' : '⤓ Скачать историю 3 года · весь рынок'}
+          </button>
+          {backfill?.running && (
+            <button className="secondary" onClick={backfillStop}
+                    title="Остановить заливку — прогресс сохранится, продолжится с места">
+              ⏹ Стоп
+            </button>
+          )}
         </div>
+        {backfill && (backfill.running || backfill.total > 0) && (
+          <div className="kv" style={{ marginTop: 8 }}>
+            <span className="k">Заливка истории</span>
+            <span>
+              {backfill.running
+                ? `⏳ ${backfill.done}/${backfill.total} · сейчас: ${backfill.current || '—'}`
+                : `✅ готово: ${backfill.done}/${backfill.total}`}
+              {` · свечей: ${backfill.candles}`}
+              {backfill.failed ? ` · ошибок: ${backfill.failed}` : ''}
+              {backfill.skipped_done ? ` · с прошлого раза: ${backfill.skipped_done}` : ''}
+            </span>
+            {backfill.errors && backfill.errors.length > 0 && (
+              <><span className="k">Последние ошибки</span>
+                <span className="muted" style={{ fontSize: 11 }}>
+                  {backfill.errors.slice(-3).join('; ')}
+                </span></>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="panel">
