@@ -1,5 +1,869 @@
 [
  {
+  "ts": "2026-12-30 13:14",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.04,
+    "score": 50.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7807,
+    "atr_pct": 2.03,
+    "micro_chg": -0.37,
+    "micro_chg_1h": 0.13,
+    "micro_trend": "за 360 мин: -0.37%, последний час: +0.13%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.82,
+    "micro_chg": -0.41,
+    "micro_chg_1h": 0.07,
+    "micro_trend": "за 360 мин: -0.41%, последний час: +0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 13:09",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.98,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7207,
+    "atr_pct": 2.03,
+    "micro_chg": -0.48,
+    "micro_chg_1h": -0.02,
+    "micro_trend": "за 365 мин: -0.48%, последний час: -0.02%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.82,
+    "micro_chg": -0.38,
+    "micro_chg_1h": -0.14,
+    "micro_trend": "за 360 мин: -0.38%, последний час: -0.14%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 13:04",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.94,
+    "score": 50.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.6807,
+    "atr_pct": 2.03,
+    "micro_chg": -0.54,
+    "micro_chg_1h": 0.06,
+    "micro_trend": "за 365 мин: -0.54%, последний час: +0.06%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.82,
+    "micro_chg": -0.44,
+    "micro_chg_1h": -0.21,
+    "micro_trend": "за 365 мин: -0.44%, последний час: -0.21%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:57",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.98,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7207,
+    "atr_pct": 2.03,
+    "micro_chg": -0.32,
+    "micro_chg_1h": 0.15,
+    "micro_trend": "за 365 мин: -0.32%, последний час: +0.15%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.82,
+    "micro_chg": 0.1,
+    "micro_chg_1h": -0.14,
+    "micro_trend": "за 365 мин: +0.10%, последний час: -0.14%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:52",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.98,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7207,
+    "atr_pct": 2.03,
+    "micro_chg": -0.32,
+    "micro_chg_1h": 0.02,
+    "micro_trend": "за 360 мин: -0.32%, последний час: +0.02%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.83,
+    "micro_chg": 0.0,
+    "micro_chg_1h": -0.17,
+    "micro_trend": "за 360 мин: +0.00%, последний час: -0.17%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:47",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.9,
+    "score": 50.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.6407,
+    "atr_pct": 2.03,
+    "micro_chg": -0.39,
+    "micro_chg_1h": 0.09,
+    "micro_trend": "за 355 мин: -0.39%, последний час: +0.09%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.055,
+    "atr_pct": 3.82,
+    "micro_chg": 0.1,
+    "micro_chg_1h": 0.17,
+    "micro_trend": "за 355 мин: +0.10%, последний час: +0.17%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:41",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.04,
+    "score": 50.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7807,
+    "atr_pct": 2.03,
+    "micro_chg": -0.26,
+    "micro_chg_1h": 0.32,
+    "micro_trend": "за 350 мин: -0.26%, последний час: +0.32%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": 0.24,
+    "micro_chg_1h": 0.45,
+    "micro_trend": "за 345 мин: +0.24%, последний час: +0.45%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:39",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.04,
+    "score": 50.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7807,
+    "atr_pct": 2.03,
+    "micro_chg": -0.26,
+    "micro_chg_1h": 0.22,
+    "micro_trend": "за 345 мин: -0.26%, последний час: +0.22%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": 0.24,
+    "micro_chg_1h": 0.45,
+    "micro_trend": "за 345 мин: +0.24%, последний час: +0.45%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 12:29",
   "trigger": "auto",
   "advice": [
@@ -10240,1128 +11104,6 @@
     ],
     "hot_score": -8,
     "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 04:09",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.07,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 100 мин: +0.07%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.15,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 105 мин: -0.15%, последний час: -0.06%",
-    "hot_words": [
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -8,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 04:03",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.07,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 105 мин: +0.07%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.15,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 110 мин: -0.15%, последний час: -0.06%",
-    "hot_words": [
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -8,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:58",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.03,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 110 мин: +0.03%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.24,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 115 мин: -0.24%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:52",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.07,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 115 мин: +0.07%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.26,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 120 мин: -0.26%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:47",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.03,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 120 мин: +0.03%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.28,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 125 мин: -0.28%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:41",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.0,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 125 мин: +0.00%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.41,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 130 мин: -0.41%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:36",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.03,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 130 мин: +0.03%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.37,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 135 мин: -0.37%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:30",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": -0.14,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 135 мин: -0.14%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.35,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 140 мин: -0.35%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
      {
       "word": "санкции",
       "tone": -3,
