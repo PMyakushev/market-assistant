@@ -91,6 +91,11 @@ def _init_db() -> None:
              config.COLLECT_INTERVAL_MIN, config.WATCHLIST)
     agent.start()  # автопилот: поток спит, пока не включат в UI
     log.info("Автопилот готов (включается в UI)")
+    # ДИАГНОСТИКА «ДВУХ БЭКЕНДОВ» (30.12): два старта в журнале подряд без
+    # остановки = живёт старый процесс, API бьётся о не ту версию. Журнал
+    # едет в гит — разбираем вместе.
+    agent._log_act("start", f"▶ Бэкенд запущен: {APP_VERSION} "
+                            f"(PID {os.getpid()}, порт 8920)")
     # ТОЧНОСТЬ МОДЕЛИ — пересчёт КАЖДЫЙ ДЕНЬ (v30.11, владелец: «точность
     # модели и журнал прогонов пересчитывай каждый день... или лучше от
     # сделок»): сразу при старте + ежедневно в 09:40 МСК, снапшот один на дату
@@ -419,7 +424,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.14 (30.12: разбор Gemini-отчёта — комиссии съели +14.5 ₽ грязного плюса: стоп/тейк дневного режима 1.2/3.0 ATR (Р/Р 2.5, один тейк покрывает стоп+комиссии), микро-минус до −1.5% без плохих новостей не продаётся (анти-возня), фантомы зачищаются кнопкой «🧹 Зачистить фантомы» (v30.13) — бэкенд должен быть перезапущен)"
+APP_VERSION = "v30.15 (30.12: ДВУХУРОВНЕВЫЙ прогон — полный скан всей биржи раз в 2 часа (выборка кэшируется в agent_shortlist.json), быстрые прогоны раз в 5 мин идут по выборке за 1–2 мин; фолбэк HOLD при сбое анализа позиции; фантомы пишут результат зачистки в журнал действий; ещё журнал и логи — сгружаем на гит и разбираем)"
 
 
 @app.get("/api/health")
@@ -1333,12 +1338,15 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                                    f"тон новостей {tone}.")
         if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
             base["stop_loss_price"] = atr14.get("stop_long_1_5x")
-        # GPT-МОЗГ (просьба владельца 28.12 «деньги для теста — пусть работают»;
-        # 30.12: «обязательно всегда задавай промпт и спрашивай у GPT платного»):
-        # локальной модели нет, а платный GPT подключён — спрашиваем ЕГО по
-        # КАЖДОЙ бумаге в каждом прогоне, без гейтов по техскору. Если техника
-        # говорит HOLD, но GPT уверен (≥60), его вердикт становится решением.
-        if (gpt_advisor.available()
+        # GPT-МОЗГ (алгоритм владельца 30.12: «смотрим, что ИНТЕРЕСНО купить —
+        # затем спрашиваем у GPT, покупаем или нет»): вопрос задаётся только по
+        # бумагам, которые локальная модель сочла интересными (BUY) или по
+        # позициям с сигналом продажи (SELL). По скучным HOLD-кандидатам GPT
+        # не дёргаем — вопрос+ответ занимают 1–3 минуты живого GPT, а прогон
+        # должен укладываться в пару минут. Если GPT уверен против техники —
+        # его вердикт становится решением.
+        if (base["action"] in ("BUY", "SELL")
+                and gpt_advisor.available()
                 and gpt_advisor.status().get("logged_in")):
             consult = _gpt_consult(ticker, "BUY" if kind == "buy" else "HAVE",
                                    base, regime_trend)
@@ -1395,6 +1403,45 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     return base
 
 
+# --- ДВУХУРОВНЕВЫЙ ПРОГОН (30.12, владелец: «может каждые 2 часа делать
+# долгий прогон с 0, а в промежутках работать с выборкой?»). Да, так лучше:
+# долгий скан всей биржи (~440 бумаг) с нуля — раз в 2 часа, результат
+# (короткий список до 40 бумаг) сохраняется в data/agent_shortlist.json;
+# быстрые прогоны раз в 5 минут работают ПО ВЫБОРКЕ без пересчёта рынка —
+# 1–2 минуты вместо получаса. Выборка всегда свежее 2 часов. ---
+_SHORTLIST_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_shortlist.json"
+SHORTLIST_TTL_MIN = 120
+
+
+def _shortlist_load(cash: float) -> dict:
+    """Выборка кандидатов: свежая — из файла, протухшая — полный скан с 0."""
+    try:
+        if _SHORTLIST_PATH.exists():
+            j = json.loads(_SHORTLIST_PATH.read_text(encoding="utf-8"))
+            age = (_time.time() - float(j.get("ts") or 0)) / 60
+            if age < SHORTLIST_TTL_MIN and j.get("picks"):
+                return {"picks": j["picks"], "skipped": j.get("skipped") or [],
+                        "scanned": j.get("scanned"),
+                        "skipped_count": j.get("skipped_count"),
+                        "source": f"выборка (свежесть {int(age)} мин)"}
+    except (json.JSONDecodeError, OSError, ValueError, TypeError):
+        pass  # битая выборка — пересоберём
+    rec = _build_recommendation(cash, days=90, universe="all")
+    try:
+        _SHORTLIST_PATH.write_text(json.dumps(
+            {"ts": _time.time(), "scanned": rec.get("scanned"),
+             "picks": (rec.get("picks") or [])[:40],
+             "skipped": (rec.get("skipped") or [])[:20],
+             "skipped_count": rec.get("skipped_count")},
+            ensure_ascii=False, default=str), encoding="utf-8")
+    except OSError:
+        pass  # кэш не роняет прогон
+    return {"picks": rec.get("picks") or [], "skipped": rec.get("skipped") or [],
+            "scanned": rec.get("scanned"),
+            "skipped_count": rec.get("skipped_count"),
+            "source": "ПОЛНЫЙ скан всей биржи (пересборка)"}
+
+
 def _agent_cycle() -> dict:
     """Один прогон автопилота: портфель + подборка + совет по каждой бумаге."""
     entry: dict = {"cash": None, "market_trend": None, "advice": [],
@@ -1433,17 +1480,20 @@ def _agent_cycle() -> dict:
     cash = entry.get("cash") or 0.0
     owned = {p.get("ticker") for p in pf.get("positions", []) if p.get("ticker")}
     try:
-        # ВСЯ БИРЖА, а не ватчлист (владелец 29.12: «неужели мало акций?»):
-        # ликвидный срез справочника InstrumentsService (кэш 15 мин) + ватчлист.
+        # ВСЯ БИРЖА, а не ватчлист (владелец 29.12: «неужели мало акций?»).
+        # ДВУХУРОВНЕВЫЙ ПРОГОН (владелец 30.12): полный скан раз в 2 часа —
+        # дальше быстрые прогоны работают по выборке из data/agent_shortlist.json.
         # Дешёвая касса — не приговор: наверх всплывают дешёвые волатильные
         # бумаги за счёт бонуса размаха в ранге.
-        rec = _build_recommendation(cash, days=90, universe="all")
+        rec = _shortlist_load(cash)
         # ПРОЗРАЧНОСТЬ СКАНА (30.12, владелец: «почему всего 3 бумаги?») —
         # скан идёт по ВСЕЙ бирже, но в совет попадают топ-3 кандидата,
         # которые ещё и по карману (лот ≤ свободная касса). Цифры — в прогон.
         entry["scan"] = {"scanned": int(rec.get("scanned") or 0),
                          "fit": len(rec.get("picks") or []),
-                         "skipped": int(rec.get("skipped_count") or 0)}
+                         "skipped": int(rec.get("skipped_count")
+                                        or len(rec.get("skipped") or [])),
+                         "source": str(rec.get("source") or "")}
         # ПОЧЕМУ АКЦИЙ НЕТ В СОВЕТАХ (владелец 30.12: «только золото и валютные
         # пары»): дело не во времени прогона, а в кассе — акция с лот-стоимостью
         # выше кассы физически не купится. Показываем самые дешёвые из «дорогих»,
@@ -1512,8 +1562,12 @@ def _agent_cycle() -> dict:
                 _advice_for(pos["ticker"], "have", regime_trend, all_news,
                             cash=cash, position=pos, mode=entry["mode"]))
         except Exception as exc:  # noqa: BLE001
+            # ФОЛБЭК HOLD (30.12: AEH7/AFRMPERPA «list index out of range» —
+            # совет падал целиком, позиция оставалась без вердикта).
             entry["advice"].append({"ticker": pos.get("ticker"), "kind": "have",
-                                    "error": str(exc)})
+                                    "action": "HOLD", "confidence": 0,
+                                    "advice_source": "fallback",
+                                    "reason": f"анализ не удался ({exc}) — держим"})
     # ТРЕЙС «ВСЕГО И ВСЯ»: полная решающая цепочка прогона одним JSON-рядом
     # (скан, судьба каждого кандидата, советы, GPT-вердикты — см. _trace_run)
     _trace_run({
@@ -2838,6 +2892,7 @@ def agent_trades_close_phantoms() -> dict:
     неттинг журнала сходится с брокером. История сделок не удаляется.
     """
     # пересчитать расхождение так же, как это делает /api/agent/trades
+    from .agent import _log_act  # журнал действий — в гит, разбираем вместе
     mismatch: list[dict] = []
     conn = create_connection(str(config.DB_PATH))
     try:
@@ -2849,7 +2904,8 @@ def agent_trades_close_phantoms() -> dict:
         pf = None
         try:
             pf = _portfolio_with_retry()
-        except Exception:  # noqa: BLE001 — сверка переживает недоступность
+        except Exception as exc:  # noqa: BLE001 — сверка переживает недоступность
+            _log_act("error", f"🧹 фантомы: брокер недоступен ({exc}) — повтори позже")
             return {"ok": False, "closed": 0,
                     "message": "брокер недоступен — зачистку повтори позже"}
         bpos = {str(p.get("ticker") or ""): int(float(p.get("lots") or 0))
@@ -2861,10 +2917,28 @@ def agent_trades_close_phantoms() -> dict:
     finally:
         conn.close()
     if not mismatch:
-        return {"ok": True, "closed": 0,
-                "message": "расхождений нет — зачищать нечего"}
+        # Журнал не расходится в ПЛЮС, но расходиться может и в МИНУС:
+        # фантомных SELL больше, чем факта (жали кнопку дважды или журнал
+        # из старого счёта). Это не чинится компенсирующим SELL — честно
+        # объясняем в журнал.
+        conn2 = create_connection(str(config.DB_PATH))
+        try:
+            rows2 = conn2.execute(
+                "SELECT ticker, SUM(CASE WHEN action='BUY' THEN lots "
+                "ELSE -lots END) AS net FROM agent_trades GROUP BY ticker "
+                "HAVING net < 0").fetchall()
+            neg = ", ".join(f"{r[0]} (−{abs(int(r[1] or 0))})" for r in rows2[:6])
+        finally:
+            conn2.close()
+        msg = "расхождений в плюс нет — зачищать нечего"
+        if neg:
+            msg += (f"; но есть избыток SELL (журнал меньше счёта): {neg} — "
+                    "это следы другого счёта, компенсировать нечем")
+        _log_act("skip", f"🧹 фантомы: {msg}")
+        return {"ok": True, "closed": 0, "message": msg}
     conn = create_connection(str(config.DB_PATH))
     closed = 0
+    closed_tks: list[str] = []
     try:
         now = datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S")
         for m in mismatch:
@@ -2873,8 +2947,11 @@ def agent_trades_close_phantoms() -> dict:
                             None, "фантом закрыт вручную: следы старого счёта/"
                             "неисполненной заявки — сверка журнала с брокером")
             closed += int(m["excess"])
+            closed_tks.append(f"{m['ticker']} −{m['excess']}")
     finally:
         conn.close()
+    _log_act("exec", f"🧹 фантомы закрыты ({closed} лот): "
+                     f"{', '.join(closed_tks)} — сверка журнала с брокером сойдётся")
     return {"ok": True, "closed": closed,
             "message": f"закрыто фантомных лотов: {closed} — сверка сходится"}
 
