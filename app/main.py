@@ -58,9 +58,10 @@ from . import lessons as lessons_mod  # блокнот самосовершен�
 from .news import (add_gpt_keywords, digest_for_ticker, direction_digest,
                    direction_summary_prompt, extract_gpt_keywords,
                    DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
-                   hot_words_for, hot_words_text, load_gpt_keywords,
+                   hot_words_for, hot_words_text, impact_of, load_gpt_keywords,
                    match_ticker_detail, news_gpt_prompt, news_tone,
-                   normalize_direction, TICKER_KEYWORDS, WEIGHT_COMPANY)
+                   normalize_direction, prune_noise as news_prune_noise,
+                   TICKER_KEYWORDS, WEIGHT_COMPANY)
 from .prompt_builder import build_user_prompt, load_system_prompt
 from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
 from . import gpt_advisor
@@ -404,9 +405,20 @@ def _collect_pass() -> dict:
 def _collector_loop() -> None:
     """Фоновый поток: каждый COLLECT_INTERVAL_MIN минут — проход сбора."""
     interval = max(5, config.COLLECT_INTERVAL_MIN) * 60
+    last_prune = 0.0
     while True:
         try:
             stats = _collect_pass()
+            # ЧИСТКА ШУМА (владелец 30.12: «всё что не касается — можно чистить
+            # через 2 дня»): раз в час выкидываем новости без макро/биржи/
+            # триггеров старше 2 суток — пул остаётся только про рынок
+            if _time.time() - last_prune > 3600:
+                last_prune = _time.time()
+                conn = create_connection(str(config.DB_PATH))
+                try:
+                    stats["pruned"] = news_prune_noise(conn)
+                finally:
+                    conn.close()
             _collector_state["last_run"] = datetime.now(timezone.utc).isoformat()
             _collector_state["runs"] += 1
             _collector_state["last_stats"] = stats
@@ -426,7 +438,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.18 (30.12: РАЗГОН — параллельный скан рынка 8 потоков и параллельный анализ кандидатов/позиций по 3 потока (полный скан быстрее в 3-4 раза, быстрый прогон 30-60 сек); GPT-вопросы остались в очереди, snooze под замком)"
+APP_VERSION = "v30.19 (30.12: КВАНТ-ПРОФИЛЬ — волатильность Янга-Чжана/Паркинсона, Хёрст R/S, VWAP с полосами в каждом анализе; ВЕС НОВОСТЕЙ 0-10 (макро/биржа/компания/шум) + чистка шума старше 2 суток; шпаргалка «что значит каждая цифра» (вкладка 📖); выгрузка датасета для дообучения LLM (scripts/export_trainset.py)"
 
 
 @app.get("/api/health")
@@ -1195,6 +1207,7 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         atr14 = {}
     # микро-тренд: 5-минутные свечи за последние 6 часов (отыгрыш на колебаниях)
     micro_txt = "—"
+    m5_list: list[dict] = []
     try:
         cl = _client()
         inst = cl.get_instrument_by_ticker(ticker)
@@ -1203,7 +1216,8 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         if figi:
             now = datetime.now(timezone.utc)
             m5 = cl.get_candles(figi, now - timedelta(hours=6), now, interval="5min")
-            px = [c["close"] for c in m5 if c.get("close")]
+            m5_list = [c for c in m5 if c.get("close")]
+            px = [c["close"] for c in m5_list]
             if len(px) >= 2:
                 chg_all = (px[-1] / px[0] - 1) * 100
                 chg_1h = (px[-1] / px[-13] - 1) * 100 if len(px) >= 13 else None
@@ -1215,6 +1229,18 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     except Exception:  # noqa: BLE001
         pass
     base["micro_trend"] = micro_txt
+    # ЦИФРОВОЙ ПРОФИЛЬ (консилиум Gemini 30.12): волатильность Янга-Чжана,
+    # Хёрст (отскоки или тренд), VWAP с полосами — «чтобы работа была
+    # более прогнозированна». Модель видит характер бумаги, а не только ATR.
+    try:
+        from .quant import quant_profile, profile_text
+        qp = quant_profile(raw, m5_list)
+        base["quant"] = qp
+        qp_txt = profile_text(qp)
+        if qp_txt:
+            base["quant_text"] = qp_txt
+    except Exception:  # noqa: BLE001 — профиль не роняет совет
+        pass
     # «горячие слова»: новостные триггеры, которые реально двигают цену
     hw = hot_words_for(all_news, ticker)
     if hw:
@@ -1246,6 +1272,7 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         f"или начала пробой, SELL = колебание отработало.",
         f"Новости за 24 ч: тон {tone_word} ({tone}).",
         f"Микро-тренд внутридня (5-мин свечи): {micro_txt}.",
+        *([qp_txt] if qp_txt else []),   # цифровой профиль (Янг-Чжан/Хёрст/VWAP)
         f"ATR(14): {atr14.get('atr', '—')}; "
         f"технический стоп для лонга (1.5 ATR): {atr14.get('stop_long_1_5x', '—')}.",
         # РЕЖИМ ТОРГОВЛИ (волна 25): горизонт и ширина целей — от режима
@@ -3727,12 +3754,19 @@ def news(limit: int = 40) -> dict:
         pass
     for it in items:
         title = it.get("title", "")
+        # ВЕС НОВОСТИ (владелец 30.12: «хочу понимать, влияет ли на рынок»):
+        # impact 0–10 + класс (macro/exchange/company/noise) на каждую новость
+        imp, bucket = impact_of(title)
+        it["impact"] = imp
+        it["impact_kind"] = bucket
         tags = []
         for tk in universe:
             ok, _how, w = match_ticker_detail(title, tk)
             if ok and w >= WEIGHT_COMPANY:
                 tags.append({"ticker": tk, "tone": news_tone(title)})
         it["tickers"] = tags
+    # сверху — то, что реально двигает: макро/биржа/сильные триггеры
+    items.sort(key=lambda x: -int(x.get("impact") or 0))
     return {"count": len(items), "news": items}
 
 
@@ -5325,6 +5359,13 @@ def _latest_closes(conn) -> dict[str, float]:
         except Exception:  # noqa: BLE001 — таблицы может ещё не быть
             conn.rollback()
     return out
+
+
+@app.get("/api/glossary")
+def glossary_endpoint() -> dict:
+    """Шпаргалка «для чайника»: что значит каждая цифра в анализе."""
+    from .quant import RU_EXPLAIN
+    return {"items": RU_EXPLAIN}
 
 
 @app.get("/api/stats")

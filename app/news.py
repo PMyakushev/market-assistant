@@ -141,6 +141,61 @@ NEGATIVE_WORDS = [
     "falls", "slides", "tumbles", "declines", "weakens", "plunges", "dips",
 ]
 
+# --- ВЕС НОВОСТИ: влияет / не влияет (владелец 30.12: «хочу понимать, если
+# в новости что-то влияет хоть как-то на рынок, биржу, позицию») -------------
+# Оценка 0–10: биржа/макро с триггером — 8–10, макро без триггера — 5–7,
+# компания из ленты — по силе триггера, остальное — шум (0–2), такие чистим.
+EXCHANGE_WORDS = ["мосбирж", "moex", "бирж", "торг", "лимит цен", "отсечка",
+                  "дивидендный гэп", "приостановк", "сплит", "ипо", "байбэк"]
+
+
+def _hot_strong() -> set[str]:
+    """Маркеры весом ≥3 (санкции, дэфолты, дивиденд-гэпы) — после HOT_WORDS."""
+    return {frag for frag, _lbl, weight in HOT_WORDS if abs(weight) >= 3}
+
+
+def impact_of(title: str) -> tuple[int, str]:
+    """Вес новости 0–10 и класс (macro/exchange/company/noise).
+
+    macro  = двигает весь рынок (ставка, санкции, курс, индекс)
+    exchange = про саму биржу/торги (приостановки, отсечки, IPO)
+    company = новость конкретной компании, найден триггер
+    noise  = не влияет ни на что (спорт, культура, погода, «интересное»)
+    """
+    t = _clean(title)
+    if not t:
+        return 0, "noise"
+    strong = _hot_strong()
+    if any(w in t for w in MACRO_WORDS):
+        return (9 if any(h in t for h in strong) else 6), "macro"
+    if any(w in t for w in EXCHANGE_WORDS):
+        return (8 if any(h in t for h in strong) else 6), "exchange"
+    hits = hot_words_for([{"title": title, "ts": "", "source": ""}], "", hours=24 * 30)
+    if hits:
+        power = max(abs(h["tone"]) for h in hits)
+        return min(7, 3 * power), "company"
+    # известные компании/отрасли из лент (не пустой шум) — слабый вес
+    return 1, "noise"
+
+
+def prune_noise(conn, keep_hours: int = 48) -> int:
+    """Чистка пула: шум (без триггеров, без макро, без биржи) старше 2 суток.
+
+    Владелец 30.12: «всё что не касается — можно чистить через 2 дня».
+    Возвращает число удалённых строк; вызывается коллектором раз в час.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=keep_hours)) \
+        .strftime("%Y-%m-%dT%H:%M:%S")
+    rows = conn.execute(
+        "SELECT id, title FROM news WHERE ts < ?", (cutoff,)).fetchall()
+    ids = [r[0] for r in rows if impact_of(str(r[1]))[0] <= 2]
+    if ids:
+        conn.executemany("DELETE FROM news WHERE id = ?",
+                         [(i,) for i in ids])
+        conn.commit()
+    return len(ids)
+
+
 # ==================== «Горячие слова» — новостные триггеры ====================
 # Словарь маркеров, которые реально двигают цены на МосБирже. Каждый маркер —
 # (фрагмент в заголовке, человекочитаемая метка, вес: +позитив / −негатив).

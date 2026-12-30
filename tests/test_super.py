@@ -2574,3 +2574,59 @@ def test_lessons_memo_block_empty(monkeypatch, tmp_path):
     monkeypatch.setattr(les, "_LESSONS_PATH", tmp_path / "нет_файла.json")
     assert les.memo_block() == ""
     assert les.lessons_for("SBER") == []
+
+
+# ---------------- Квант-методы поверх OHLCV (quant.py, 30.12) ----------------
+
+def test_quant_yang_zhang_and_parkinson():
+    """OHLC-волатильности положительны и в разумном диапазоне на тренде."""
+    from app.quant import parkinson, yang_zhang
+    candles = _trend_candles(60)
+    yz = yang_zhang(candles)
+    pk = parkinson(candles)
+    assert yz is not None and 1.0 < yz < 400.0
+    assert pk is not None and 1.0 < pk < 400.0
+    assert parkinson(candles[:10]) is None or parkinson(candles[:10]) > 0
+
+
+def test_quant_hurst_detects_trend_and_flats():
+    """Персистентные доходности H>0.55, антиперсистентные H<0.5, шум ~0.5."""
+    from app.quant import hurst_exponent
+
+    def ar1(phi, seed):
+        rng = np.random.RandomState(seed)
+        out, e = [], 0.0
+        for _ in range(1200):
+            e = phi * e + rng.randn() * 0.01
+            out.append(0.0002 + e)
+        return list(100 + np.cumsum(out))
+
+    assert hurst_exponent(ar1(0.6, 11)) > 0.55   # трендовый режим
+    assert hurst_exponent(ar1(-0.6, 12)) < 0.5   # возврат к среднему
+    assert hurst_exponent(list(100 + np.cumsum(
+        np.random.RandomState(9).randn(300)))) < 0.75
+
+
+def test_quant_vwap_bands_position():
+    """VWAP внутри диапазона, sigma_pos растёт к верхней границе."""
+    from app.quant import vwap_bands
+    candles = [{"open": 100, "high": 101, "low": 99, "close": 100, "volume": 10}
+               for _ in range(10)]
+    vb = vwap_bands(candles)
+    assert vb["vwap"] == 100.0
+    assert abs(vb["sigma_pos"]) < 1.0
+    # цена улетела вверх — sigma_pos >= 2
+    candles2 = candles + [{"open": 100, "high": 110, "low": 109, "close": 110,
+                           "volume": 10}]
+    vb2 = vwap_bands(candles2)
+    assert vb2["sigma_pos"] >= 2.0
+
+
+def test_quant_profile_text_russian():
+    """Сводный профиль даёт русский текст для промпта модели."""
+    from app.quant import quant_profile, profile_text
+    qp = quant_profile(_trend_candles(60))
+    assert "hurst" in qp
+    txt = profile_text(qp)
+    assert txt and "Цифровой профиль" in txt
+    assert profile_text({}) is None

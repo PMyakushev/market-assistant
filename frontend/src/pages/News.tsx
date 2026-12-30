@@ -17,6 +17,7 @@ interface AdviceItem {
 interface DirectionItem {
   ts: string; source: string; title: string; link: string;
   theme: string; impact: string; tone: number;
+  impact_kind?: string;
   affects?: { companies: string[]; sectors: string[]; macro: boolean };
 }
 
@@ -362,12 +363,21 @@ export default function News() {
                   <ul className="news-list">
                     {news.map((n, i) => {
                       const aff = affectsLabel(n.affects);
+                      const imp = Number(n.impact ?? 0);
+                      const kindRu: Record<string, string> = {
+                        macro: 'макро', exchange: 'биржа',
+                        company: 'компания', noise: 'шум' };
                       return (
                         <li key={i}>
                           <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
                           <div className="news-meta">
                             {n.source} · {n.ts.slice(11, 16)}
                             {' '}<span className={toneClass(n.tone)}>{n.tone > 0 ? '▲' : n.tone < 0 ? '▼' : '—'}</span>
+                            {imp > 0 && (
+                              <span title={`Вес новости ${imp}/10 (${kindRu[n.impact_kind ?? ''] ?? n.impact_kind}) — влияет на рынок/биржу/компанию`}>
+                                {' '}· ⚡{imp} {kindRu[n.impact_kind ?? ''] ?? n.impact_kind}
+                              </span>
+                            )}
                           </div>
                           {aff && (
                             <div className="muted" style={{ fontSize: 11, marginTop: 2 }}

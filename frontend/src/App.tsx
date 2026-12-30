@@ -6,15 +6,16 @@ import Settings from './pages/Settings';
 import AutoTrader from './pages/AutoTrader';
 import GptAdvisorPage from './pages/GptAdvisor';
 import TaxesPage from './pages/Taxes';
+import Glossary from './pages/Glossary';
 import MarketClock from './MarketClock';
 
-type Tab = 'dashboard' | 'autotreader' | 'gpt' | 'news' | 'taxes' | 'settings';
+type Tab = 'dashboard' | 'autotreader' | 'gpt' | 'news' | 'taxes' | 'settings' | 'glossary';
 type Theme = 'dark' | 'dim' | 'ozon';
 
 // ВЕРСИЯ НА ЭКРАНЕ (30.12, владелец: «я всё обновил, всё равно крутится»):
 // по бейджу в шапке мгновенно видно, новая ли страница. Если бейдж не тот —
 // Ctrl+F5 не помогло бы молча; значит фронтенд не перечитал код.
-const APP_VERSION = 'v30.18 · 30.12';
+const APP_VERSION = 'v30.19 · 30.12';
 
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'dashboard', label: 'Анализ', title: 'Главная рабочая вкладка: график, кнопки КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ с разбором модели, портфель, подборка, автопилот, сделки, аналитика' },
@@ -23,12 +24,13 @@ const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'news', label: 'Новости', title: 'Новости: влияние на твои позиции, разбор позиций моделью, направления (макро/нефтегаз/банки…) и все ленты блоками' },
   { id: 'taxes', label: '🧾 Налоги', title: 'НДФЛ с торговли: реализованная прибыль по годам, налог и «чистыми», калькулятор сделки. Автопилот вычитает налог из ожидаемой прибыли наравне с комиссией. Адрес: localhost:5174/taxes' },
   { id: 'settings', label: 'Настройки', title: 'Токен T-Invest, локальная LLM (Ollama) с выбором модели, встроенные промпты анализа, накопление данных, риск-лимиты и Git-синк журналов' },
+  { id: 'glossary', label: '📖 Шпаргалка', title: 'Что значит каждая цифра в анализе — по-человечески: техскор, ATR, Хёрст, VWAP, EV, уверенность. Для тех, кто не силён в математике' },
 ];
 
 // адрес вкладки: /autotreader, /news, /settings — deep link и закладки
 const TAB_PATHS: Record<Tab, string> = {
   dashboard: '/', autotreader: '/autotreader', gpt: '/gpt', news: '/news',
-  taxes: '/taxes', settings: '/settings',
+  taxes: '/taxes', settings: '/settings', glossary: '/glossary',
 };
 const tabFromPath = (): Tab => {
   const p = window.location.pathname.replace(/\/+$/, '').toLowerCase();
@@ -37,6 +39,7 @@ const tabFromPath = (): Tab => {
   if (p.startsWith('/news')) return 'news';
   if (p.startsWith('/taxes')) return 'taxes';
   if (p.startsWith('/settings')) return 'settings';
+  if (p.startsWith('/glossary')) return 'glossary';
   return 'dashboard';
 };
 
@@ -166,6 +169,7 @@ export default function App() {
         {tab === 'gpt' && <GptAdvisorPage />}
         {tab === 'news' && <News />}
         {tab === 'taxes' && <TaxesPage />}
+        {tab === 'glossary' && <Glossary />}
         {tab === 'settings' && <Settings />}
       </main>
     </div>
