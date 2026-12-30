@@ -1,5 +1,119 @@
 [
  {
+  "ts": "2026-12-30 13:03",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.52,
+    "score": 57.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 7.0414,
+    "atr_pct": 4.23,
+    "micro_chg": 7.71,
+    "micro_chg_1h": 2.9,
+    "micro_trend": "за 310 мин: +7.71%, последний час: +2.90%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Бумага находится в зоне технического оттока, а также имеет высокую долговую нагрузку без явных драйверов роста.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной тон нейтральные, но рынок в целом движется вниз. Свежие новости о санкциях противоречат покупке.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 863.6,
+    "score": 54.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 33.9,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 847.8071,
+    "atr_pct": 1.22,
+    "micro_chg": 0.56,
+    "micro_chg_1h": 0.07,
+    "micro_trend": "за 295 мин: +0.56%, последний час: +0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу и нейтральный тон новостей. Свиг-сигнал SELL имеет высокую согласие.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 12:37",
   "trigger": "auto",
   "advice": [
@@ -10170,65 +10284,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.5
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:15",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 7.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 50 мин: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.42
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 240 мин: -0.15%, последний час: +0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 7.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.42
    }
   ],
   "executions": []
