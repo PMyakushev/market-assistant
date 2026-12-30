@@ -1,1 +1,1 @@
-{"enabled": false, "interval_min": 60, "auto": true, "mode": "day"}
+{"enabled": false, "interval_min": 0, "auto": true, "mode": "day"}

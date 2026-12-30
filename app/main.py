@@ -741,7 +741,10 @@ def recommend(cash: float = 0.0, days: int = 90, universe: str = "watch") -> dic
 # кассы НЕ влияет на скоринг — она отфильтровывает готовые строки, поэтому кэш общий.
 _REC_CACHE: dict[tuple, tuple[float, list[dict], str | None]] = {}
 _REC_CACHE_TTL = 900          # 15 минут
-_REC_ALL_EXTRA = 60           # сколько тикеров сверх ватчлиста брать из всей биржи
+# волна 28 (владелец 30.12: «анализируй всё, что есть — акции, валюты, металы,
+# историю 3 года, все свечи»): из всей биржи берём до 150 тикеров за прогон
+_REC_ALL_EXTRA = 150
+_REC_DAYS = 1095              # глубина свечей для анализа: 3 года
 
 
 def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
@@ -776,7 +779,15 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         rows = []
         for t in tickers:
             try:
-                raw, source = _fetch_candles(t, days)
+                # ВОЛНА 28: вся вселенная — со свечами за 3 года (по кускам);
+                # при сбое кусочного сбора — откат на короткое окно days
+                if universe == "all":
+                    try:
+                        raw, source = collect_history(_fetch_candles, t, days=min(_REC_DAYS, 1100))
+                    except Exception:  # noqa: BLE001
+                        raw, source = _fetch_candles(t, days)
+                else:
+                    raw, source = _fetch_candles(t, days)
                 card = instrument_score(raw, market_trend=regime_trend)
                 ens = ensemble(raw)
                 _, tone = digest_for_ticker(all_news, t)
@@ -1400,11 +1411,12 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         "local_reason": adv.get("reason"),
     }
     # НОВОСТИ по бумаге — в вопрос (просьба владельца: «интересуйся новостями,
-    # как компания справляется», а не сухой вопрос по цифрам)
+    # как компания справляется», а не сухой вопрос по цифрам; 30.12: новостей
+    # в вопросе стало больше — 6 по бумаге и 8 мировых)
     try:
         items = fetch_news(feeds=_parse_feeds())
         lines, _tone = digest_for_ticker(items, ticker, hours=24)
-        ctx["news_items"] = [str(x) for x in lines[:4]]
+        ctx["news_items"] = [str(x) for x in lines[:6]]
     except Exception:  # noqa: BLE001 — новости не блокируют сделку
         pass
     # КАРТИНА МИРА (просьба владельца 29.12: «GPT должен сам подумать —
@@ -1413,7 +1425,7 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         econ = econ_digest(hours=24, max_items=40)
         ctx["world_news"] = [
             f"{it.get('theme', '')}: {it.get('title', '')[:160]}"
-            for it in (econ.get("items") or [])[:5]]
+            for it in (econ.get("items") or [])[:8]]
     except Exception:  # noqa: BLE001 — макро-лента не блокирует сделку
         pass
     # СЕЗОННОСТЬ (3 ГОДА) + 3-ЛЕТНИЙ КОНТЕКСТ — из _depth_ctx с кэшем 6 ч
