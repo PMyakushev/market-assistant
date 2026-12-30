@@ -90,6 +90,15 @@ def test_effective_interval_follows_mode(tmp_path, monkeypatch):
     from app import agent as ag
     monkeypatch.setattr(ag, "_STATE_PATH", tmp_path / "agent_state.json")
     monkeypatch.setattr(ag, "_ACT_PATH", tmp_path / "agent_activity.jsonl")
+
+    # УРОК 30.12: тест был time-dependent — без мока часов падал днём в сессию
+    # (сейчас 120 вместо off 360). Замокали часы: суббота 12:00 UTC = рынок закрыт.
+    class FakeDT(ag.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return ag.datetime(2026, 12, 26, 12, 0, tzinfo=ag.timezone.utc)  # суббота
+
+    monkeypatch.setattr(ag, "datetime", FakeDT)
     try:
         ag.schedule(False, 0)   # адаптивный интервал
         ag.set_mode("month")

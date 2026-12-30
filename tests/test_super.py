@@ -1148,7 +1148,18 @@ def test_swing_journal_cycle(tmp_path, monkeypatch):
     conn = db.create_connection(str(db_path))
     db.init_db(conn)
 
-    base = datetime(2026, 12, 28)  # после «сегодня» — сигнал дня датирован реальным today
+    base = datetime(2026, 12, 28, 12, 0)
+    # УРОК 30.12: тест был time-dependent — record_swing датировал сигнал
+    # реальным «сегодня», и когда календарь уехал за base, вход съезжал
+    # с дня 1 на день 3 (рост кончился) → LOSS вместо WIN. Замокали часы.
+    import app.swing_journal as _sj_mod
+
+    class FakeDT(_sj_mod.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)  # день 0
+
+    monkeypatch.setattr(_sj_mod, "datetime", FakeDT)
     candles = []
     price = 100.0
     for i in range(12):

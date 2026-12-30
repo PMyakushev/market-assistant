@@ -741,7 +741,10 @@ def recommend(cash: float = 0.0, days: int = 90, universe: str = "watch") -> dic
 # кассы НЕ влияет на скоринг — она отфильтровывает готовые строки, поэтому кэш общий.
 _REC_CACHE: dict[tuple, tuple[float, list[dict], str | None]] = {}
 _REC_CACHE_TTL = 900          # 15 минут
-_REC_ALL_EXTRA = 60           # сколько тикеров сверх ватчлиста брать из всей биржи
+# волна 28 (владелец 30.12: «анализируй всё, что есть — акции, валюты, металы,
+# историю 3 года, все свечи»): из всей биржи берём до 150 тикеров за прогон
+_REC_ALL_EXTRA = 150
+_REC_DAYS = 1095              # глубина свечей для анализа: 3 года
 
 
 def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
@@ -776,7 +779,15 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         rows = []
         for t in tickers:
             try:
-                raw, source = _fetch_candles(t, days)
+                # ВОЛНА 28: вся вселенная — со свечами за 3 года (по кускам);
+                # при сбое кусочного сбора — откат на короткое окно days
+                if universe == "all":
+                    try:
+                        raw, source = collect_history(_fetch_candles, t, days=min(_REC_DAYS, 1100))
+                    except Exception:  # noqa: BLE001
+                        raw, source = _fetch_candles(t, days)
+                else:
+                    raw, source = _fetch_candles(t, days)
                 card = instrument_score(raw, market_trend=regime_trend)
                 ens = ensemble(raw)
                 _, tone = digest_for_ticker(all_news, t)

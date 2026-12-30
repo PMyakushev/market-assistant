@@ -1,5 +1,220 @@
 [
  {
+  "ts": "2026-12-30 12:06",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.98,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7207,
+    "atr_pct": 2.03,
+    "micro_chg": -0.32,
+    "micro_chg_1h": -0.3,
+    "micro_trend": "за 315 мин: -0.32%, последний час: -0.30%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.9,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": 0.31,
+    "micro_chg_1h": 0.27,
+    "micro_trend": "за 315 мин: +0.31%, последний час: +0.27%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 12:04",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 46.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 59.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": 0.24,
+    "micro_chg_1h": 0.34,
+    "micro_trend": "за 310 мин: +0.24%, последний час: +0.34%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 50.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 106.9,
+    "score": 47.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 14.1,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.6407,
+    "atr_pct": 2.03,
+    "micro_chg": -0.39,
+    "micro_chg_1h": -0.43,
+    "micro_trend": "за 310 мин: -0.39%, последний час: -0.43%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 12:37",
   "trigger": "auto",
   "advice": [
@@ -11275,1949 +11490,6 @@
   "cash": 1274.7,
   "market_trend": "flat",
   "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:14",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": -0.03,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 155 мин: -0.03%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.43,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 160 мин: -0.43%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:08",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.0,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 160 мин: +0.00%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.3,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 165 мин: -0.30%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 03:03",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.17,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 165 мин: +0.17%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.04,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 170 мин: -0.04%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 02:57",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.1,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 170 мин: +0.10%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.09,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 175 мин: -0.09%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 02:52",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.21,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 175 мин: +0.21%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.13,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 180 мин: -0.13%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   }
-  ],
-  "cash": 1274.7,
-  "market_trend": "flat",
-  "positions": [],
-  "executions": []
- },
- {
-  "ts": "2026-12-30 02:46",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "FEES",
-    "kind": "buy",
-    "price": 0.06,
-    "score": 63.6,
-    "ensemble_vote": "BUY",
-    "ensemble_score": 59.2,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.67,
-    "atr_stop_recommended": 0.055,
-    "atr_pct": 3.87,
-    "micro_chg": 0.07,
-    "micro_chg_1h": -0.1,
-    "micro_trend": "за 180 мин: +0.07%, последний час: -0.10%",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "BRZ6",
-    "kind": "buy",
-    "price": 95.62,
-    "score": 60.9,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 9.7,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "swing_vote": "SELL",
-    "swing_agree": 0.68,
-    "atr_stop_recommended": 91.2132,
-    "atr_pct": 3.07,
-    "micro_trend": "—",
-    "hot_words": [
-     "санкции",
-     "санкции"
-    ],
-    "hot_score": -6,
-    "hot_details": [
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 50
-   },
-   {
-    "ticker": "GMKN",
-    "kind": "buy",
-    "price": 107.26,
-    "score": 60.7,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.9,
-    "news_tone": -1,
-    "source": "T-INVEST",
-    "swing_vote": "HOLD",
-    "swing_agree": 0.0,
-    "atr_stop_recommended": 103.9771,
-    "atr_pct": 2.04,
-    "micro_chg": -0.11,
-    "micro_chg_1h": -0.06,
-    "micro_trend": "за 185 мин: -0.11%, последний час: -0.06%",
-    "hot_words": [
-     "авария",
-     "санкции",
-     "авария",
-     "санкции"
-    ],
-    "hot_score": -10,
-    "hot_details": [
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "В Южно-Сахалинске из-за аварии без воды остались 16 домов",
-      "source": "ТАСС"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Ким Чен Ын призвал США снять санкции и блокаду с Кубы",
-      "source": "РИА"
-     },
-     {
-      "word": "авария",
-      "tone": -2,
-      "title": "Более 60 улиц Краснодара остались без света из-за аварии",
-      "source": "Интерфакс"
-     },
-     {
-      "word": "санкции",
-      "tone": -3,
-      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
-      "source": "Ъ-Бизнес"
-     }
-    ],
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.94,
-    "score": 65.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 12.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.54
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 345 мин: -0.11%, последний час: +0.09%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.54
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:53",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 90 мин: +0.00%, последний час: -0.06%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.54
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 340 мин: -0.11%, последний час: +0.09%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.54
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:47",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.4
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 80 мин: +0.12%, последний час: -0.02%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.24
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 335 мин: -0.22%, последний час: -0.02%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.4
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.24
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:42",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.52
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 330 мин: -0.12%, последний час: -0.02%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.52
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:36",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.53
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 320 мин: -0.12%, последний час: -0.02%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.53
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:30",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.55
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 320 мин: -0.11%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.55
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:24",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.53
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 310 мин: -0.12%, последний час: -0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.53
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:19",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 3.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 75 мин: +0.06%, последний час: -0.57%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.52
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 300 мин: -0.12%, последний час: +0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 3.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.52
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:13",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.6
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 70 мин: +0.14%, последний час: +0.20%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.54
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 300 мин: -0.11%, последний час: +0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.6
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.54
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:07",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 65 мин: +0.16%, последний час: +0.16%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.54
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 295 мин: -0.11%, последний час: +0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.54
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 07:01",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 65 мин: +0.16%, последний час: +0.16%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.29
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 290 мин: -0.20%, последний час: -0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.29
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:56",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 60 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.56
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 285 мин: -0.10%, последний час: +0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.56
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:50",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.0
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 60 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.29
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 275 мин: -0.20%, последний час: -0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.0
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.29
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:44",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.0
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 55 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.57
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 270 мин: -0.10%, последний час: +0.05%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.0
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.57
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:38",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.0
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 55 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.27
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 265 мин: -0.21%, последний час: +0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.0
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.27
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:32",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.0
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 55 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.58
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 260 мин: -0.10%, последний час: +0.13%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.0
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.58
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:26",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 4.0
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 55 мин: +0.08%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.32
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 255 мин: -0.19%, последний час: -0.04%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 4.0
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.32
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:21",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 7.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 50 мин: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.5
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 250 мин: -0.13%, последний час: +0.03%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 7.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.5
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 06:15",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 7.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 50 мин: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.42
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 240 мин: -0.15%, последний час: +0.10%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 7.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.42
-   }
-  ],
   "executions": []
  }
 ]
