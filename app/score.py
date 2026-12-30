@@ -10,12 +10,13 @@ from typing import Any
 
 import numpy as np
 
-from .analysis import bollinger, drawdown, momentum, rsi, volatility_daily
+from .analysis import beta, bollinger, drawdown, momentum, rsi, volatility_daily
 from .market_regime import long_penalty_points
 from .strategies import ensemble
 
 
-def instrument_score(candles: list[dict], market_trend: str | None = None) -> dict[str, Any]:
+def instrument_score(candles: list[dict], market_trend: str | None = None,
+                     index_closes: list[float] | None = None) -> dict[str, Any]:
     """Оценка 0..100 + компоненты. 50 = нейтрально; >65 технически сильна;
     <35 технически слаба. Компоненты с весами:
 
@@ -60,6 +61,15 @@ def instrument_score(candles: list[dict], market_trend: str | None = None) -> di
     score = round(0.35 * c_trend + 0.20 * c_rsi + 0.20 * c_mom
                   + 0.15 * c_bb + 0.10 * c_dd, 1)
     penalty = long_penalty_points(market_trend)
+    # Волна 26: бета-усиление штрафа. Бумага с beta > 1 на падающем рынке
+    # падает сильнее индекса — «защитная» beta < 1 штрафуется мягче.
+    if penalty and index_closes:
+        try:
+            b = beta(closes, index_closes)
+        except Exception:  # noqa: BLE001 — бета не должна ломать карточку
+            b = None
+        if b is not None:
+            penalty = round(penalty * max(0.6, min(1.4, b)), 1)
     if penalty:
         score = round(max(0.0, score - penalty), 1)
     if score >= 65:

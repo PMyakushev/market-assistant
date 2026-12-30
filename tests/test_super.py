@@ -1087,11 +1087,11 @@ def test_swing_vote_shape_and_independence():
     sv = swing_vote(candles)
     assert sv["vote"] in ("BUY", "SELL", "HOLD")
     assert -100 <= sv["score"] <= 100
-    assert len(sv["signals"]) == 3          # только свинги, не 8 стратегий
+    assert len(sv["signals"]) == 3          # только свинги, не 9 стратегий
     assert {s["strategy"] for s in sv["signals"]} == {
         "swing_zscore", "swing_pullback", "swing_breakout"}
     en = ensemble(candles)
-    assert len(en["signals"]) == 5          # ансамбль по-прежнему без свингов
+    assert len(en["signals"]) == 6          # ансамбль без свингов (волна 26: +MACD)
     assert len(en["signals"]) + len(sv["signals"]) == len(STRATEGIES)
     # мало свечей — честная ошибка, а не падение
     short = swing_vote(candles[:5])

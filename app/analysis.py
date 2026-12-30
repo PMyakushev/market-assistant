@@ -179,6 +179,122 @@ def atr(candles: list[dict], period: int = 14) -> dict[str, float]:
             "stop_long_2x": round(close - 2.0 * a, 4)}
 
 
+# ===================== Волна 26: MACD, паттерны, уровни, бета =====================
+
+def macd(closes: Iterable[float], fast: int = 12, slow: int = 26,
+         signal: int = 9) -> dict[str, float]:
+    """MACD: EMA(fast) − EMA(slow), сигнальная EMA(signal) и гистограмма.
+
+    Возвращает {macd, signal_line, hist, prev_hist}. hist > 0 и растёт —
+    импульс вверх; пересечение нуля снизу — классический сигнал покупки.
+    """
+    arr = np.asarray([float(c) for c in closes], dtype=float)
+    if arr.size < slow + signal:
+        return {"macd": 0.0, "signal_line": 0.0, "hist": 0.0, "prev_hist": 0.0}
+    ema_fast = arr[0]
+    ema_slow = arr[0]
+    k_f = 2.0 / (fast + 1.0)
+    k_s = 2.0 / (slow + 1.0)
+    macd_line = np.empty_like(arr)
+    for i, v in enumerate(arr):
+        ema_fast = ema_fast + k_f * (v - ema_fast)
+        ema_slow = ema_slow + k_s * (v - ema_slow)
+        macd_line[i] = ema_fast - ema_slow
+    k_sig = 2.0 / (signal + 1.0)
+    sig = macd_line[0]
+    hist = np.empty_like(macd_line)
+    for i, m in enumerate(macd_line):
+        sig = sig + k_sig * (m - sig)
+        hist[i] = m - sig
+    price = float(arr[-1]) or 1.0
+    return {"macd": round(float(macd_line[-1]), 4),
+            "signal_line": round(float(sig), 4),
+            "hist": round(float(hist[-1]) / price * 100.0, 4),   # в % цены
+            "prev_hist": round(float(hist[-2]) / price * 100.0, 4)}
+
+
+def candle_patterns(candles: list[dict]) -> list[str]:
+    """Простые свечные паттерны на последних 2–3 свечах (по-русски, для промпта).
+
+    Распознаём только надёжную классику с подтверждением телом/объёмом:
+    бычье/медвежье поглощение, молот, падающая звезда, доджи.
+    Возвращает список русских названий ([] = паттернов нет).
+    """
+    if len(candles) < 2:
+        return []
+    c1, c0 = candles[-2], candles[-1]          # c1 — предыдущая, c0 — последняя
+    o0, c_0 = float(c0["open"]), float(c0["close"])
+    h0, l0 = float(c0["high"]), float(c0["low"])
+    o1, c_1 = float(c1["open"]), float(c1["close"])
+    body0 = abs(c_0 - o0)
+    range0 = max(h0 - l0, 1e-9)
+    body1 = abs(c_1 - o1)
+    out: list[str] = []
+    # Доджи: тело < 10% диапазона — рынок в нерешительности
+    if body0 < 0.1 * range0:
+        out.append("доджи (нерешительность рынка)")
+    # Молот: длинная нижняя тень, тело вверху диапазона, после падения
+    lower_wick = min(o0, c_0) - l0
+    upper_wick = h0 - max(o0, c_0)
+    if body0 > 0 and lower_wick > 2 * body0 and upper_wick < body0 \
+            and c_1 < o1:
+        out.append("молот (отскок после падения)")
+    # Падающая звезда: длинная верхняя тень после роста
+    if body0 > 0 and upper_wick > 2 * body0 and lower_wick < body0 \
+            and c_1 > o1:
+        out.append("падающая звезда (усталость роста)")
+    # Поглощение: тело последней свечи перекрывает тело предыдущей
+    if body0 > body1 * 1.2 and body1 > 0:
+        if c_0 > o0 and c_1 < o1 and c_0 >= o1 and o0 <= c_1:
+            out.append("бычье поглощение (разворот вверх)")
+        elif c_0 < o0 and c_1 > o1 and o0 >= c_1 and c_0 <= o1:
+            out.append("медвежье поглощение (разворот вниз)")
+    return out
+
+
+def support_resistance(closes: Iterable[float], n: int = 60,
+                       pivot: int = 3) -> dict[str, list[float]]:
+    """Уровни поддержки/сопротивления по локальным экстремумам последних n свечей.
+
+    Локальный минимум/максимум в окне ±pivot свечей = разворотный уровень.
+    Возвращает ближайшие 2 уровня снизу (support) и сверху (resistance)
+    от текущей цены. Мало данных → пустые списки.
+    """
+    arr = np.asarray([float(c) for c in closes], dtype=float)
+    if arr.size < 2 * pivot + 3:
+        return {"support": [], "resistance": []}
+    w = arr[-n:]
+    price = float(w[-1])
+    lows, highs = [], []
+    for i in range(pivot, w.size - pivot):
+        win = w[i - pivot:i + pivot + 1]
+        if w[i] == win.min():
+            lows.append(float(w[i]))
+        if w[i] == win.max():
+            highs.append(float(w[i]))
+    sup = sorted({round(v, 4) for v in lows if v < price}, reverse=True)[:2]
+    res = sorted({round(v, 4) for v in highs if v > price})[:2]
+    return {"support": sup, "resistance": res}
+
+
+def beta(closes: Iterable[float], index_closes: Iterable[float]) -> float | None:
+    """Бета бумаги к индексу: cov(r_i, r_m) / var(r_m) по дневным доходностям.
+
+    beta > 1 — бумага двигается сильнее рынка (усиливает и рост, и падение);
+    beta < 1 — защитная. None = мало данных или нулевая дисперсия рынка.
+    """
+    a = np.asarray([float(c) for c in closes], dtype=float)
+    m = np.asarray([float(c) for c in index_closes], dtype=float)
+    n = min(a.size, m.size)
+    if n < 20:
+        return None
+    ra, rm = np.diff(a[-n:]) / a[-n:-1], np.diff(m[-n:]) / m[-n:-1]
+    var_m = float(np.var(rm))
+    if var_m < 1e-12:
+        return None
+    return round(float(np.cov(ra, rm)[0, 1] / var_m), 2)
+
+
 def analysis_summary(candles: list[dict]) -> dict[str, Any]:
     """Сводка для LLM-промпта по списку свечей [{ts, open, high, low, close, volume}].
 
@@ -204,4 +320,20 @@ def analysis_summary(candles: list[dict]) -> dict[str, Any]:
     out["momentum_%"] = momentum(closes)
     out["volume_vs_avg"] = volume_anomaly(volumes)
     out["atr_14"] = atr(candles)
+    # Волна 26: MACD, свечные паттерны и уровни — LLM видит картину целиком,
+    # а не только Калман/RSI/Боллинджер
+    try:
+        out["macd_12_26_9"] = macd(closes)
+    except Exception:
+        pass
+    try:
+        pats = candle_patterns(candles)
+        if pats:
+            out["candle_patterns"] = pats
+    except Exception:
+        pass
+    try:
+        out["levels"] = support_resistance(closes)
+    except Exception:
+        pass
     return out

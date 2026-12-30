@@ -199,9 +199,25 @@ def test_blend_weights():
     assert round((70 + 50 + 50) / 3) == 57
     # голос рынка: нейтральные новости + боковик = 50
     assert m._market_situation_score(0, "flat") == 50
-    # позитивные новости + рост = 50+12+8 = 70; негатив + падение = 30
-    assert m._market_situation_score(1, "up") == 70
-    assert m._market_situation_score(-1, "down") == 30
+    # ВОЛНА 26: тон учитывается силой (±7), режим — с силой тренда Калмана
+    # (8 при strength=0). Детерминированно: рыночный режим замокан.
+    import pytest
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("app.main._market_regime",
+                        lambda days=90: {"trend": "up", "source": "imoex",
+                                         "strength": 0.0, "vol_%": 0.0})
+    try:
+        # позитивные новости + слабый рост = 50+7+8 = 65;
+        # полный набор новостей (5) усиливает тон до ±11 → 69
+        assert m._market_situation_score(1, "up") == 65
+        assert m._market_situation_score(1, "up", news_count=5) == 69
+        monkeypatch.setattr("app.main._market_regime",
+                            lambda days=90: {"trend": "down", "source": "imoex",
+                                             "strength": 1.0, "vol_%": 0.0})
+        # негативный тон + сильный downtrend = 50-7-16 = 27
+        assert m._market_situation_score(-1, "down") == 27
+    finally:
+        monkeypatch.undo()
     # границы: клампится в 0..100
     assert 0 <= m._market_situation_score(None, None) <= 100
 

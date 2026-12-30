@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .analysis import bollinger, kalman_adaptive, rsi, volatility_daily
+from .analysis import bollinger, kalman_adaptive, macd, rsi, volatility_daily
 
 
 def _as_arrays(candles: list[dict]) -> tuple[np.ndarray, np.ndarray]:
@@ -214,6 +214,36 @@ def strategy_swing_breakout(candles: list[dict], n: int = 20,
     return _sig("swing_breakout", "HOLD", 30, ["внутри диапазона"])
 
 
+def strategy_macd_cross(candles: list[dict]) -> Signal:
+    """MACD-гистограмма (12/26/9): пересечение нуля = импульс тренда.
+
+    Классика, которой не хватало ансамблю: hist пересёк 0 снизу вверх —
+    BUY, сверху вниз — SELL; растущая гистограмма подтверждает импульс.
+    """
+    closes, _ = _as_arrays(candles)
+    m = macd(closes)
+    if m["macd"] == 0.0 and m["hist"] == 0.0 and m["prev_hist"] == 0.0 \
+            and closes.size < 35:
+        return _sig("macd_cross", "HOLD", 0, ["мало свечей для MACD"])
+    h, h_prev = m["hist"], m["prev_hist"]
+    if h > 0 and h_prev <= 0:
+        return _sig("macd_cross", "BUY", 65,
+                    [f"MACD-гистограмма пересекла ноль снизу вверх ({h:.2f}% цены) — "
+                     f"импульс вверх"])
+    if h < 0 and h_prev >= 0:
+        return _sig("macd_cross", "SELL", 65,
+                    [f"MACD-гистограмма пересекла ноль сверху вниз ({h:.2f}% цены) — "
+                     f"импульс вниз"])
+    if h > 0 and h > h_prev:
+        return _sig("macd_cross", "BUY", 55,
+                    [f"MACD-гистограмма выше нуля и растёт ({h:.2f}%) — импульс продолжается"])
+    if h < 0 and h < h_prev:
+        return _sig("macd_cross", "SELL", 55,
+                    [f"MACD-гистограмма ниже нуля и падает ({h:.2f}%) — давление продолжается"])
+    return _sig("macd_cross", "HOLD", 35,
+                [f"MACD-гистограмма затухает ({h:.2f}% против {h_prev:.2f}% ранее)"])
+
+
 SWING_STRATEGIES: dict[str, Callable[..., Signal]] = {
     "swing_zscore": strategy_swing_zscore,
     "swing_pullback": strategy_swing_pullback,
@@ -226,6 +256,7 @@ STRATEGIES: dict[str, Callable[..., Signal]] = {
     "bollinger_bounce": strategy_bollinger_bounce,
     "kalman_trend": strategy_kalman_trend,
     "volume_spike": strategy_volume_spike,
+    "macd_cross": strategy_macd_cross,
     **SWING_STRATEGIES,
 }
 

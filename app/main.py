@@ -1303,7 +1303,8 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         return None
     pos = adv.get("position") or {}
     tone_n = adv.get("news_tone") or 0
-    market_conf = _market_situation_score(tone_n, regime)
+    market_conf = _market_situation_score(tone_n, regime,
+                                          news_count=int(adv.get("news_count") or 0))
     key = f"{str(ticker).upper()}|{action}"
     # КУЛДАУН: главный — по ответу в БД (3 ч), ошибочный — в памяти (15 мин)
     last_dt = _gpt_last_ask_dt(ticker)
@@ -2625,6 +2626,7 @@ def model_portfolio_gpt_check(body: PortfolioGptCheckIn) -> dict:
             news_lines, tone = digest_for_ticker(items_raw, t, hours=24)
             adv["news_items"] = [str(x) for x in news_lines[:3]]
             adv["news_tone"] = tone
+            adv["news_count"] = news_lines.count("\n") + (1 if news_lines.strip() else 0)
         except Exception:  # noqa: BLE001
             pass
         consult = _gpt_consult(t, "BUY", adv, regime)
@@ -3508,21 +3510,34 @@ def news_impact(hours: int = 24) -> dict:
 # модели — так локальная учится на чужих сильных вердиктах.
 
 
-def _market_situation_score(news_tone: int | None, regime: str | None) -> int:
+def _market_situation_score(news_tone: int | None, regime: str | None,
+                            news_count: int = 0) -> int:
     """Голос №2 «ситуация на рынке и новости» (0..100).
 
-    50 = нейтрально; тон новостей за сутки (±1) и тренд IMOEX-поводыря
-    сдвигают оценку. Это самостоятельный голос, а не примесь к технике:
-    математика может говорить «покупай», но негативный фон должен тянуть
-    итог вниз."""
-    s = 50
+    50 = нейтрально. Волна 26 — голос стал чувствительнее:
+    - тон новостей учитывается СИЛОЙ (tone −2..+2, а не только знак) и
+      объёмом: 1 негативный заголовок весит меньше, чем 5 (до ±11 за единицу
+      тона при полном наборе новостей);
+    - тренд индекса учитывается СИЛОЙ (trend_strength Калмана из кэша
+      market_regime): уверенный downtrend отнимает до 16 пунктов, слабый — 8.
+    Математика может говорить «покупай», но негативный фон должен тянуть
+    итог вниз — это самостоятельный голос, а не примесь к технике."""
+    s = 50.0
     if news_tone:
-        s += 12 if news_tone > 0 else -12
+        # digest_for_ticker даёт ≤5 заголовков: чем их больше, тем надёжнее тон
+        volume_boost = min(max(news_count, 0), 5) / 5.0
+        s += news_tone * (7.0 + 4.0 * volume_boost)
     r = (regime or "").lower()
-    if "up" in r or "рост" in r:
-        s += 8
-    elif "down" in r or "паден" in r:
-        s -= 8
+    if r and "не определён" not in r:
+        try:
+            info = _market_regime(days=90) or {}
+            strength = min(max(float(info.get("strength") or 0.0), 0.0), 1.0)
+        except Exception:  # noqa: BLE001 — режим не блокирует голос
+            strength = 0.0
+        if "up" in r or "рост" in r:
+            s += 8.0 + 8.0 * strength
+        elif "down" in r or "паден" in r:
+            s -= 8.0 + 8.0 * strength
     return int(max(0, min(100, s)))
 
 class AdvisorAskIn(BaseModel):
