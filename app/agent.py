@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 _LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_log.json"
+_ARCHIVE_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_log_archive.jsonl"
 _STATE_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_state.json"
 _ACT_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_activity.jsonl"
 _MAX_ENTRIES = 100
@@ -216,6 +217,14 @@ def _append_entry(entry: dict) -> None:
             except (json.JSONDecodeError, OSError):
                 entries = []
         entries.insert(0, entry)
+        # 30.12 (урок владельца: «логи делаем для обучения, копим
+        # информацию»): всё, что вылетает из окна 100 записей, НЕ
+        # выбрасываем, а складываем в вечный append-архив
+        evicted = entries[_MAX_ENTRIES:]
+        if evicted:
+            with open(_ARCHIVE_PATH, "a", encoding="utf-8") as f:
+                for e in reversed(evicted):   # хронологический порядок
+                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
         _LOG_PATH.write_text(
             json.dumps(entries[:_MAX_ENTRIES], ensure_ascii=False, indent=1),
             encoding="utf-8")
@@ -421,9 +430,21 @@ def history(limit: int = 20) -> list:
 
 
 def clear_history() -> dict:
-    """Очистить журнал прогонов (сделки в БД не трогаем)."""
+    """Очистить журнал прогонов (сделки в БД не трогаем).
+
+    30.12: НЕ unlink — сначала всё содержимое уходит в вечный архив
+    agent_log_archive.jsonl («логи для обучения, копим информацию»)."""
     try:
-        _LOG_PATH.unlink(missing_ok=True)
+        if _LOG_PATH.exists():
+            try:
+                entries = json.loads(_LOG_PATH.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                entries = []
+            if entries:
+                with open(_ARCHIVE_PATH, "a", encoding="utf-8") as f:
+                    for e in reversed(entries):   # хронологический порядок
+                        f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        _LOG_PATH.write_text("[]", encoding="utf-8")
         return {"ok": True}
     except OSError as exc:
         return {"ok": False, "error": str(exc)}

@@ -20,6 +20,10 @@ class FakeInstrumentsClient:
                 {"ticker": "HYDR", "figi": "F2", "name": "РусГидро",
                  "classCode": "TQBR", "currency": "rub", "lot": 10,
                  "apiTradeAvailableFlag": True},
+                {"ticker": "EVRZ", "figi": "F9", "name": "Евраз ГДР",
+                 "classCode": "TQBR", "currency": "rub", "lot": 1,
+                 "apiTradeAvailableFlag": True,
+                 "forQualInvestorFlag": True},       # только для квалов — мимо
                 {"ticker": "USD123", "figi": "F3", "name": "Иностранные",
                  "classCode": "TQBR", "currency": "usd", "lot": 1,
                  "apiTradeAvailableFlag": True},   # не рубль — отфильтруется
@@ -59,6 +63,7 @@ def test_universe_filters_and_dedup():
     assert "BRZ6" in tickers and "SU26238RMFS4" in tickers
     assert "USD123" not in tickers          # не рубль
     assert "USD000UTSTOM" not in tickers    # api_trade_available_flag = False
+    assert "EVRZ" not in tickers            # урок 30.12: только для квалов
     assert all(set(i) >= {"ticker", "figi", "type", "lot"} for i in items)
     assert len(tickers) == len(set(tickers))          # дедуп
     types = {i["ticker"]: i["type"] for i in items}

@@ -36,6 +36,10 @@ interface TradesResp {
 
 const actionBadge = (a?: string) =>
   a === 'BUY' ? 'buy' : a === 'SELL' ? 'sell' : 'hold';
+
+// Чёрный список автопилота (волна 29): добавление только автоматическое
+// (отказ брокера / квал-флаг), удаление — только вручную отсюда
+interface BlacklistEntry { ticker: string; reason: string; until_ts: number; expires_in_days: number; }
 const actionRu = (a?: string, kind?: string) => {
   if (a === 'BUY') return 'КУПИТЬ';
   if (a === 'SELL') return kind === 'have' ? 'ПРОДАТЬ' : 'НЕ ПОКУПАТЬ';
@@ -59,6 +63,7 @@ export default function AutoTrader() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [acts, setActs] = useState<ActEvent[]>([]);
+  const [blacklist, setBlacklist] = useState<BlacklistEntry[]>([]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -66,12 +71,14 @@ export default function AutoTrader() {
 
   const reload = useCallback(async () => {
     try {
-      const [s, h, t] = await Promise.all([
+      const [s, h, t, b] = await Promise.all([
         api.get<AgentStatus>('/api/agent/status'),
         api.get<{ items: HistoryEntry[] }>('/api/agent/history?limit=25'),
         api.get<TradesResp>('/api/agent/trades'),
+        api.get<{ items: BlacklistEntry[] }>('/api/agent/blacklist'),
       ]);
       setSt(s); setHistory(h.items || []); setTrades({ ...t, trades: (t as { trades?: Trade[]; items?: Trade[] }).items || t.trades || [] });
+      setBlacklist(b.items || []);
     } catch (e) { setErr((e as Error).message); }
   }, []);
 
@@ -114,6 +121,11 @@ export default function AutoTrader() {
   const switchMode = (m: string) =>
     act('mode', () => api.post('/api/agent/mode', { mode: m }),
       st?.modes[m] ? `Режим «${st.modes[m].title}» включён.` : 'Режим переключён.');
+
+  // Ручное снятие с ручника (единственный способ убрать из чёрного списка)
+  const unblock = (t: string) =>
+    act(`unblock-${t}`, () => api.post('/api/agent/blacklist/remove', { ticker: t }),
+      `${t} разблокирован — агент снова может её анализировать и покупать.`);
 
   return (
     <div>
@@ -269,6 +281,26 @@ export default function AutoTrader() {
           </div>
         </div>
       )}
+
+      {/* ===== ЧЁРНЫЙ СПИСОК (волна 29): попали автоматически — убирает владелец ===== */}
+      <div className="panel">
+        <h2>🚫 Чёрный список <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(бумаги, которые брокер не даёт купить)</span></h2>
+        {!blacklist.length && (
+          <p className="muted" style={{ marginTop: 0 }}>Пусто — брокер пока ни в чём не отказал. Бумага попадает сюда <b>сама</b> при отказе брокера (например «Only for qualified investors» у EVRZ) или запрете API-торговли; убирается <b>только вручную</b> — крестиком справа.</p>
+        )}
+        {blacklist.map((b) => (
+          <div key={b.ticker} className="row" style={{ borderTop: '1px solid var(--border)', padding: '8px 0', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <span className="badge block">{b.ticker}</span>
+            <span style={{ flex: 1, minWidth: 200, fontSize: 13 }}>{b.reason}</span>
+            <span className="muted" style={{ fontSize: 12 }}>ещё {b.expires_in_days} дн</span>
+            <button className="secondary" disabled={busy !== ''}
+                    onClick={() => unblock(b.ticker)}
+                    title="Убрать из чёрного списка — агент снова сможет её покупать">
+              ✕ Разблокировать
+            </button>
+          </div>
+        ))}
+      </div>
 
       {/* ===== Журнал прогонов ===== */}
       <div className="panel">

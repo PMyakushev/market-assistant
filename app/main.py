@@ -642,6 +642,7 @@ MIN_EV_PCT = 0.011
 
 def _auto_block(ticker: str, reason: str) -> None:
     _AUTO_BLOCK[str(ticker).upper()] = (_time.time() + AUTO_BLOCK_TTL, str(reason)[:160])
+    _auto_block_save()
 
 
 def _auto_blocked(ticker: str) -> str | None:
@@ -655,11 +656,50 @@ def _auto_blocked(ticker: str) -> str | None:
     return reason
 
 
+# ПЕРСИСТЕНТНЫЙ ЧЁРНЫЙ СПИСОК (просьба владельца 30.12: «аля чёрный список,
+# если не даёт купить — туда её, а потом можно убрать по возможности»):
+# до этого _AUTO_BLOCK жил только в памяти и умирал с рестартом — после
+# перезапуска агент снова тратил ордер на отказ брокера (EVRZ 90002).
+_AUTO_BLOCK_PATH = Path(__file__).resolve().parent.parent / "data" / "auto_blacklist.json"
+
+
+def _auto_block_save() -> None:
+    try:
+        _AUTO_BLOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _AUTO_BLOCK_PATH.write_text(json.dumps(
+            {t: {"until": u, "reason": r} for t, (u, r) in _AUTO_BLOCK.items()},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass  # чёрный список не должен ронять агента
+
+
+def _auto_block_load() -> None:
+    try:
+        if not _AUTO_BLOCK_PATH.exists():
+            return
+        data = json.loads(_AUTO_BLOCK_PATH.read_text(encoding="utf-8"))
+        now = _time.time()
+        for t, v in (data or {}).items():
+            u, r = float(v.get("until") or 0), str(v.get("reason") or "")
+            if u > now:
+                _AUTO_BLOCK[str(t).upper()] = (u, r)
+    except (json.JSONDecodeError, OSError, ValueError, AttributeError):
+        pass  # битый файл — начинаем с пустого списка, это безопасно
+
+
+_auto_block_load()
+
+
 def _maybe_block_from_error(ticker: str, message: str) -> None:
     """Ошибка исполнения похожа на «брокер не даст торговать» — в чёрный список."""
     low = str(message).lower()
+    # 30.12 (урок EVRZ): «Only for qualified investors» (90002, code 9) тоже
+    # значит «брокер не даст торговать никогда» — блок, иначе ПРОХОД 2б того же
+    # прогона тут же шлёт второй ордер и получает тот же отказ
     if ("30052" in low or "forbidden" in low or "not available" in low
-            or "не торгуе" in low or ("рынок" in low and "закрыт" in low)):
+            or "не торгуе" in low or "90002" in low or "qualified" in low
+            or "квалиф" in low
+            or ("рынок" in low and "закрыт" in low)):
         _auto_block(ticker, str(message))
 
 
@@ -2106,6 +2146,35 @@ def agent_activity(limit: int = 50) -> dict:
 def agent_history_clear() -> dict:
     """Очистить журнал действий агента (сделки в базе остаются)."""
     return agent.clear_history()
+
+
+# ---------------- ЧЁРНЫЙ СПИСОК (волна 29, 30.12) ----------------
+# Логика (владелец 30.12): ПОПАДАЮТ бумаги ТОЛЬКО автоматически — отказ
+# брокера («Only for qualified investors» 90002, 30052 forbidden, закрытый
+# рынок) через _maybe_block_from_error. УБИРАЕТ владелец ВРУЧНУЮ (например,
+# получил статус квал-инвестора — и EVRZ можно снять с ручника).
+
+@app.get("/api/agent/blacklist")
+def agent_blacklist() -> dict:
+    """Чёрный список автопилота: кто блокирован, за что и до когда."""
+    now = _time.time()
+    items = [{"ticker": t, "reason": r, "until_ts": u,
+              "expires_in_days": round(max(u - now, 0) / 86400, 1)}
+             for t, (u, r) in sorted(_AUTO_BLOCK.items()) if u > now]
+    return {"items": items}
+
+
+class BlacklistRemoveIn(BaseModel):
+    ticker: str
+
+
+@app.post("/api/agent/blacklist/remove")
+def agent_blacklist_remove(body: BlacklistRemoveIn) -> dict:
+    """Ручное удаление бумаги из чёрного списка (единственный способ убрать)."""
+    t = str(body.ticker or "").upper().strip()
+    _AUTO_BLOCK.pop(t, None)
+    _auto_block_save()
+    return {"ok": True, "ticker": t}
 
 
 class AgentAutoIn(BaseModel):
@@ -3973,6 +4042,7 @@ def tax_estimate(body: dict | None = None) -> dict:
 REPO_DIR = Path(__file__).resolve().parents[1]
 # Файлы-журналы для синка (gpt_chrome_profile — куки Merlin — НИКОГДА).
 SYNC_FILES = ["data/agent_log.json", "data/agent_state.json",
+              "data/agent_log_archive.jsonl",
               "data/agent_activity.jsonl", "data/gpt_events.jsonl",
               "data/gpt_keywords.json"]
 
