@@ -1280,7 +1280,7 @@ def test_execute_manual_lots(monkeypatch, tmp_path):
     # _client() создаёт НОВЫЙ экземпляр на каждый вызов — патчим класс
     calls: list[tuple] = []
     monkeypatch.setattr(TinkoffClient, "post_limit_order",
-                        lambda self, figi, lots, d, price:
+                        lambda self, figi, lots, d, price, **kw:
                         calls.append(("L", lots)) or {"orderId": "o1"})
     monkeypatch.setattr(TinkoffClient, "post_stop_order",
                         lambda self, figi, lots, stop: {"orderId": "o2"})
@@ -1585,6 +1585,94 @@ def test_forecast_cache_hourly(monkeypatch):
     m._FORECAST_CACHE.clear()
 
 
+def test_swing_cache_hourly(monkeypatch):
+    """30.12: /api/swing кэшируется на час (прогнозная панель). Включённая
+    автоторговля грузила CPU/API, /api/swing висел — «Микроколебания» крутили
+    «Считаю…» бесконечно."""
+    import app.main as m
+    m._SWING_CACHE.clear()
+    calls = {"n": 0}
+
+    def fake_fetch(ticker, days):
+        calls["n"] += 1
+        return _test_candles(120, datetime(2026, 12, 20, tzinfo=timezone.utc),
+                             daily=0.01), "TEST"
+
+    monkeypatch.setattr(m, "_fetch_candles", fake_fetch)
+    monkeypatch.setattr(m, "record_swing", lambda *a, **k: None)
+    r1 = m.swing_summary(ticker="SBER")
+    r2 = m.swing_summary(ticker="SBER")
+    assert calls["n"] == 1              # второй вызов — из кэша
+    assert r1 == r2
+    m.swing_summary(ticker="SBER", stop_pct=0.03)   # другой параметр — другой ключ
+    assert calls["n"] == 2
+    key = "SBER|180|0.0005|3|0.03|0.03"
+    ts, val = m._SWING_CACHE[key]
+    m._SWING_CACHE[key] = (ts - m._SWING_TTL_S - 1, val)
+    m.swing_summary(ticker="SBER", stop_pct=0.03)   # истёк — пересчитался
+    assert calls["n"] == 3
+    m._SWING_CACHE.clear()
+
+
+def test_candle_cache_ttl(monkeypatch):
+    """30.12: кэш дневных свечей 10 минут в _fetch_candles — агент сканирует
+    рынок каждые 5 минут и выедал лимиты T-Invest API, из-за очереди висели
+    панели («кружок крутится»). Дневные свечи за 10 минут не устаревают."""
+    import app.main as m
+    m.candle_cache_clear()
+    calls = {"n": 0}
+
+    class FakeC:
+        demo = False
+
+        def get_instrument_by_ticker(self, t):
+            return {"figi": "F1"}
+
+        def get_candles(self, figi, from_, to, interval="day"):
+            calls["n"] += 1
+            return [{"ts": "2026-12-29", "open": 250, "high": 251, "low": 249,
+                     "close": 250, "volume": 1000}]
+
+    monkeypatch.setattr(m, "_client", lambda: FakeC())
+    a, s1 = m._fetch_candles("SBER", 60)
+    b, s2 = m._fetch_candles("SBER", 60)
+    assert calls["n"] == 1              # второй вызов — из кэша
+    assert a == b and s1 == s2 == "T-INVEST"
+    m._fetch_candles("SBER", 180)       # другой период — отдельный ключ
+    assert calls["n"] == 2
+    m.candle_cache_clear()
+    m._fetch_candles("SBER", 60)        # после сброса — снова в сеть
+    assert calls["n"] == 3
+    m.candle_cache_clear()
+
+
+def test_post_limit_order_post_only():
+    """postOnly (из Т-Invest выжимки): вход в позицию — maker-заявка, флаг
+    уходит в PostOrder; без параметра флага нет (SELL-выходы не ломаем)."""
+    from unittest.mock import patch
+    from app.tinkoff_client import TinkoffClient
+
+    captured = []
+
+    def fake_request(self, path, body):
+        captured.append(body)
+        return {"orderId": "O-1", "executionReportStatus": "New"}
+
+    with patch.object(TinkoffClient, "__init__",
+                      lambda self, token=None, sandbox=None: None), \
+         patch.object(TinkoffClient, "_resolve_account", lambda self, x: "ACC-1"):
+        c = TinkoffClient()
+        c.demo = False
+        c.sandbox = True
+        with patch.object(TinkoffClient, "_request", fake_request):
+            c.post_limit_order("F1", 1, "Buy", 250.0, post_only=True)
+            assert captured[-1]["postOnly"] is True
+            assert captured[-1]["orderType"] == "ORDER_TYPE_LIMIT"
+            assert captured[-1]["price"] == {"units": "250", "nano": 0}
+            c.post_limit_order("F1", 1, "Sell", 260.0)
+            assert "postOnly" not in captured[-1]
+
+
 def test_forecast_no_fact_is_safe(tmp_path):
     """Сверка прогноза без факта (рынок не торговался) не падает и не закрывает прогноз."""
     from app import forecast_journal as fj
@@ -1602,6 +1690,24 @@ def test_forecast_no_fact_is_safe(tmp_path):
     row = forecasts_list(conn, 10)[0]
     assert row["status"] == "open"
     conn.close()
+
+
+def test_gpt_skip_is_visible(monkeypatch):
+    """30.12 (владелец: «вопросы не уходят, в журнале нет нихера»): молчание
+    GPT должно быть видимым — каждая причина «почему вопрос не отправлен»
+    попадает в ленту GPT. Троттлинг 10 минут на причину."""
+    import app.main as m
+    from app import gpt_advisor as ga
+    m._GPT_SKIP_LOG_TS.clear()
+    notes = []
+    monkeypatch.setattr(m.config, "GPT_ADVISOR_ENABLED", False)
+    monkeypatch.setattr(ga, "log_note", lambda t: notes.append(t))
+    monkeypatch.setattr(m.agent, "_log_act", lambda *a, **k: None)
+    r = m._gpt_consult("SBER", "BUY", {"confidence": 70}, "up")
+    assert r is None and notes and "GPT_ADVISOR_ENABLED" in notes[0]
+    m._gpt_consult("SBER", "BUY", {"confidence": 70}, "up")
+    assert len(notes) == 1          # повтор сразу — троттлинг, новой записи нет
+    m._GPT_SKIP_LOG_TS.clear()
 
 
 def test_gpt_consult_asks_every_time(tmp_path, monkeypatch):

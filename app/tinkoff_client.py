@@ -694,11 +694,20 @@ class TinkoffClient:
                 "requestedLots": lots, "operation": operation}
 
     def post_limit_order(self, figi: str, lots: int, operation: str, price: float,
-                         broker_account_id: str | None = None) -> dict:
-        """Лимитный ордер. ТОЛЬКО DEMO/sandbox."""
+                         broker_account_id: str | None = None,
+                         post_only: bool = False) -> dict:
+        """Лимитный ордер. ТОЛЬКО DEMO/sandbox.
+
+        post_only (из Т-Invest выжимки): заявка исполняется ТОЛЬКО как maker
+        (пассивно, по своей цене). Если цена пересекает стакан, брокер
+        отклоняет заявку вместо taker-исполнения — экономим на комиссии и
+        не покупаем дороже расчётной цены. Статус отклонённой — REJECTED,
+        его ловит _wait_order_confirmed.
+        """
         self._order_guard()
         if self.demo:
-            log.info("DEMO: лимитный ордер %s %s lots=%s @ %s", operation, figi, lots, price)
+            log.info("DEMO: лимитный ордер %s %s lots=%s @ %s (postOnly=%s)",
+                     operation, figi, lots, price, post_only)
             return {"demo": True, "orderId": f"DEMO-{int(time.time())}", "status": "New",
                     "requestedLots": lots, "operation": operation, "price": price}
         units = int(price)
@@ -712,10 +721,52 @@ class TinkoffClient:
             "accountId": self._resolve_account(broker_account_id),
             "price": {"units": str(units), "nano": nano},
         }
+        if post_only:
+            body["postOnly"] = True
         data = self._post_order("OrdersService/PostOrder", body)
         return {"demo": False, "orderId": data.get("orderId", ""),
                 "status": data.get("executionReportStatus", ""),
                 "requestedLots": lots, "operation": operation, "price": price}
+
+    def get_order_price(self, figi: str, lots: int, operation: str,
+                        price: float | None = None,
+                        broker_account_id: str | None = None) -> dict:
+        """GetOrderPrice (из Т-Invest выжимки): предварительный расчёт —
+        сколько нужно денег и какая комиссия/цена выйдет у заявки.
+        Позволяет ДО отправки отсечь «недостаточно средств» и честно
+        показать ожидаемую цену. Возвращает словарь от биржи.
+        """
+        body: dict[str, Any] = {
+            "instrumentId": figi,
+            "quantity": int(lots),
+            "direction": "ORDER_DIRECTION_BUY" if operation.lower().startswith("buy")
+                         else "ORDER_DIRECTION_SELL",
+            "orderType": "ORDER_TYPE_LIMIT" if price else "ORDER_TYPE_MARKET",
+            "accountId": self._resolve_account(broker_account_id),
+        }
+        if price:
+            units = int(price)
+            body["price"] = {"units": str(units),
+                             "nano": int(round((price - units) * 1e9))}
+        data = self._request("OrdersService/GetOrderPrice", body)
+        return data if isinstance(data, dict) else {}
+
+    def get_trading_schedules(self, from_: datetime | None = None,
+                              to: datetime | None = None,
+                              exchange: str = "MOEX") -> list[dict]:
+        """TradingSchedules (из Т-Invest выжимки): точное расписание торгов
+        (дни/часы работы сессий) вместо эвристик по часам. По умолчанию —
+        ближайшая неделя по MOEX. Возвращает список дней с сессиями.
+        """
+        to = to or datetime.now(timezone.utc) + timedelta(days=7)
+        from_ = from_ or datetime.now(timezone.utc)
+        data = self._request("InstrumentsService/TradingSchedules", {
+            "exchange": exchange,
+            "from": from_.isoformat().replace("+00:00", "Z"),
+            "to": to.isoformat().replace("+00:00", "Z"),
+        })
+        out = data.get("exchanges") if isinstance(data, dict) else None
+        return out if isinstance(out, list) else []
 
     def post_stop_order(self, figi: str, lots: int, stop_price: float,
                         operation: str = "Sell", limit_price: float | None = None,
