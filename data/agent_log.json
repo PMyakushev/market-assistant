@@ -1,5 +1,114 @@
 [
  {
+  "ts": "2026-12-30 14:35",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Сигнал SELL подтверждается наличием санкций.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AEH7",
+    "kind": "buy",
+    "price": 22.78,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 20.8998,
+    "atr_pct": 5.49,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "BUY",
+    "confidence": 65,
+    "reason": "Технические сигналы и отсутствие сильных негативных новостей поддерживают позицию. Свободных денег достаточно для покупки.",
+    "stop_loss_price": 21.0257,
+    "take_profit_price": 23.9687,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "price": 67.81,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 64.2,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.3889,
+    "atr_pct": 3.36,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы указывают на снижение, рынок в целом движется вниз. Новости о санкциях также негативны.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": []
+ },
+ {
   "ts": "2026-12-30 13:29",
   "trigger": "auto",
   "advice": [
