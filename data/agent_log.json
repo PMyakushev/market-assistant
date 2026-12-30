@@ -1,5 +1,221 @@
 [
  {
+  "ts": "2026-12-30 13:23",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": -1,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.02,
+    "score": 50.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.7607,
+    "atr_pct": 2.03,
+    "micro_chg": -0.34,
+    "micro_chg_1h": -0.02,
+    "micro_trend": "за 365 мин: -0.34%, последний час: -0.02%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.9,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": -0.34,
+    "micro_chg_1h": 0.07,
+    "micro_trend": "за 365 мин: -0.34%, последний час: +0.07%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-30 13:21",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BRZ6",
+    "kind": "buy",
+    "price": 95.62,
+    "score": 53.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 91.2132,
+    "atr_pct": 3.07,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.06,
+    "score": 50.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.6,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 103.8007,
+    "atr_pct": 2.03,
+    "micro_chg": -0.3,
+    "micro_chg_1h": 0.02,
+    "micro_trend": "за 365 мин: -0.30%, последний час: +0.02%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0551,
+    "atr_pct": 3.82,
+    "micro_chg": -0.38,
+    "micro_chg_1h": 0.03,
+    "micro_trend": "за 365 мин: -0.38%, последний час: +0.03%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
+    "advice_source": "tech",
+    "action": "HOLD",
+    "confidence": 50
+   }
+  ],
+  "cash": 1268.92,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": []
+ },
+ {
   "ts": "2026-12-30 13:20",
   "trigger": "auto",
   "advice": [
