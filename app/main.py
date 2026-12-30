@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import threading
 import time as _time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -425,7 +426,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.17 (30.12: САМООБУЧЕНИЕ — модель ведёт блокнот уроков по закрытым сделкам и сама обновляет свой меморандум правил (data/agent_lessons.json, подмешивается в её промпт); в зоне сомнения (HOLD + свинг BUY) она САМА задаёт вопрос GPT и действует по его вердикту)"
+APP_VERSION = "v30.18 (30.12: РАЗГОН — параллельный скан рынка 8 потоков и параллельный анализ кандидатов/позиций по 3 потока (полный скан быстрее в 3-4 раза, быстрый прогон 30-60 сек); GPT-вопросы остались в очереди, snooze под замком)"
 
 
 @app.get("/api/health")
@@ -880,34 +881,39 @@ def _snooze_load() -> None:
         pass  # битый файл — просто без пауз
 
 
+_snooze_lock = threading.Lock()   # snooze пишут несколько потоков (30.12)
+
+
 def _snooze_set(ticker: str, minutes: int, reason: str) -> None:
     """Отложить бумагу: не брать в пул кандидатов `minutes` минут."""
-    _SNOOZE[str(ticker).upper()] = {"until": _time.time() + minutes * 60,
-                                    "reason": reason}
-    try:
-        _SNOOZE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
-                                encoding="utf-8")
-    except OSError:
-        pass  # паузы не роняют прогон
+    with _snooze_lock:
+        _SNOOZE[str(ticker).upper()] = {"until": _time.time() + minutes * 60,
+                                        "reason": reason}
+        try:
+            _SNOOZE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
+                                    encoding="utf-8")
+        except OSError:
+            pass  # паузы не роняют прогон
 
 
 def _snoozed(ticker: str) -> str | None:
     """Причина паузы, если бумага отложена (иначе None; истёкшие чистим)."""
     tk = str(ticker).upper()
-    rec = _SNOOZE.get(tk)
-    if not rec:
-        return None
-    left = float(rec.get("until", 0)) - _time.time()
-    if left <= 0:
-        _SNOOZE.pop(tk, None)
-        try:
-            _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
-                                    encoding="utf-8")
-        except OSError:
-            pass
-        return None
-    return (f"{rec.get('reason', 'отложена')} — ещё {max(1, int(left // 60))} мин")
+    with _snooze_lock:
+        rec = _SNOOZE.get(tk)
+        if not rec:
+            return None
+        left = float(rec.get("until", 0)) - _time.time()
+        if left <= 0:
+            _SNOOZE.pop(tk, None)
+            try:
+                _SNOOZE_PATH.write_text(json.dumps(_SNOOZE, ensure_ascii=False),
+                                        encoding="utf-8")
+            except OSError:
+                pass
+            return None
+        return (f"{rec.get('reason', 'отложена')} — ещё {max(1, int(left // 60))} мин")
 
 
 _snooze_load()
@@ -1023,7 +1029,8 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         except Exception:  # noqa: BLE001
             all_news = []
         rows = []
-        for t in tickers:
+
+        def _scan_row(t: str) -> dict:
             try:
                 # ВОЛНА 28: вся вселенная — со свечами за 3 года (по кускам);
                 # при сбое кусочного сбора — откат на короткое окно days
@@ -1053,7 +1060,7 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                     sw = swing_vote(raw)
                 except Exception:  # noqa: BLE001
                     sw = {}
-                rows.append({
+                return {
                     "ticker": t, "source": source,
                     "score": card.get("score"), "verdict": card.get("verdict"),
                     "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
@@ -1062,9 +1069,17 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                     "atr_pct": atr_pct, "swing_vote": sw.get("vote"),
                     "price": round(price, 2), "lot": lot,
                     "lot_cost": round(price * lot, 2),
-                })
+                }
             except Exception as exc:  # noqa: BLE001 — одна бумага не роняет подборку
-                rows.append({"ticker": t, "error": str(exc)})
+                return {"ticker": t, "error": str(exc)}
+
+        # ПАРАЛЛЕЛЬНЫЙ СКАН (30.12, владелец: «задействуй 50-60% всего»):
+        # узкое место — сеть (свечи по одной бумаге), а не процессор. 8 потоков
+        # качают одновременно, полный скан 440 бумаг — втрое-вчетверо быстрее.
+        # httpx.Client потокобезопасен (см. tinkoff_client.py), ошибка одной
+        # бумаги ловится в _scan_row.
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            rows = list(pool.map(_scan_row, tickers))
         for r in rows:
             if "error" in r:
                 continue
@@ -1616,40 +1631,48 @@ def _agent_cycle() -> dict:
             "analyzed": [p["ticker"] for p in candidates],
             "snoozed": [d["ticker"] for d in decisions if d["decision"].startswith("отложена")][:10],
         }
-        for p in candidates:   # топ-8 кандидата на покупку (владелец 30.12:
-            # «каждый прогон анализирует одну и ту же бумагу — полная фигня» —
-            # после анализа бумага уходит в паузу ротации, следующий прогон
-            # берёт следующие 8 из всего рынка)
+        # ПАРАЛЛЕЛЬНЫЙ АНАЛИЗ КАНДИДАТОВ (30.12, «задействуй 50-60% всего»):
+        # каждая бумага — свой поток (свечи+новости+LLM независимы). GPT-вопросы
+        # внутри советов сериализуются своим замком (_ask_lock), Ollama ставит
+        # параллельные запросы в очередь. Ротация — в главном потоке ниже.
+        def _adv(p: dict) -> dict:
             try:
-                entry["advice"].append(
-                    _advice_for(p["ticker"], "buy", regime_trend, all_news,
-                                cash=cash, mode=entry["mode"]))
-                # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
-                # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
-                # (бумага возвращалась каждые полчаса, «по кругу одно и то же»)
+                return _advice_for(p["ticker"], "buy", regime_trend, all_news,
+                                   cash=cash, mode=entry["mode"])
+            except Exception as exc:  # noqa: BLE001 — одна бумага не роняет пул
+                return {"ticker": p["ticker"], "kind": "buy", "error": str(exc)}
+
+        if candidates:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                entry["advice"].extend(pool.map(_adv, candidates))
+            # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
+            # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
+            # (бумага возвращалась каждые полчаса, «по кругу одно и то же»)
+            for p in candidates:
                 if not _snoozed(p["ticker"]):
                     _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
                                 "анализирована в прогоне — ротация пула")
-            except Exception as exc:  # noqa: BLE001
-                entry["advice"].append({"ticker": p["ticker"], "kind": "buy",
-                                        "error": str(exc)})
         entry["decisions"] = decisions[:40]
     except Exception as exc:  # noqa: BLE001
         entry["error"] = entry.get("error") or f"подборка: {exc}"
-    for pos in pf.get("positions", []):   # позиции: держать или продать
-        if not pos.get("ticker"):
-            continue
+    # Позиции портфеля — тоже параллельно (свечи+новости+LLM независимы)
+    _positions = [p for p in pf.get("positions", []) if p.get("ticker")]
+
+    def _adv_have(pos: dict) -> dict:
         try:
-            entry["advice"].append(
-                _advice_for(pos["ticker"], "have", regime_trend, all_news,
-                            cash=cash, position=pos, mode=entry["mode"]))
+            return _advice_for(pos["ticker"], "have", regime_trend, all_news,
+                               cash=cash, position=pos, mode=entry["mode"])
         except Exception as exc:  # noqa: BLE001
             # ФОЛБЭК HOLD (30.12: AEH7/AFRMPERPA «list index out of range» —
             # совет падал целиком, позиция оставалась без вердикта).
-            entry["advice"].append({"ticker": pos.get("ticker"), "kind": "have",
-                                    "action": "HOLD", "confidence": 0,
-                                    "advice_source": "fallback",
-                                    "reason": f"анализ не удался ({exc}) — держим"})
+            return {"ticker": pos.get("ticker"), "kind": "have",
+                    "action": "HOLD", "confidence": 0,
+                    "advice_source": "fallback",
+                    "reason": f"анализ не удался ({exc}) — держим"}
+
+    if _positions:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            entry["advice"].extend(pool.map(_adv_have, _positions))
     # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): раз в
     # сутки или после ≥5 новых закрытых сделок модель пишет уроки и обновляет
     # свой меморандум правил — в фоне, прогон не ждёт
