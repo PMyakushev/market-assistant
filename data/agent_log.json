@@ -1,5 +1,265 @@
 [
  {
+  "ts": "2026-12-30 10:33",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.31,
+    "score": 57.3,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 6.8443,
+    "atr_pct": 4.23,
+    "micro_chg": 4.7,
+    "micro_chg_1h": -0.27,
+    "micro_trend": "за 160 мин: +4.70%, последний час: -0.27%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Полное отсутствие реальных драйверов роста при высокой долговой нагрузке эмитента и нейтральный тон новостей.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной тон нейтральные, но рынок в целом движется вниз. Свежие новости о санкциях против покупки.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 859.4,
+    "score": 54.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 34.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 844.2071,
+    "atr_pct": 1.18,
+    "micro_chg": 0.07,
+    "micro_chg_1h": -0.02,
+    "micro_trend": "за 150 мин: +0.07%, последний час: -0.02%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу и нейтральный тон новостей. Микро-тренд в последний час отрицательный.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "APTK",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "CNRU",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   }
+  ]
+ },
+ {
+  "ts": "2026-12-30 09:31",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.37,
+    "score": 57.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.4,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 6.9043,
+    "atr_pct": 4.2,
+    "micro_chg": 5.56,
+    "micro_chg_1h": -1.1,
+    "micro_trend": "за 100 мин: +5.56%, последний час: -1.10%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Бумага находится в зоне технического оттока, рынок в целом движется вниз. Новости нейтральные, но есть риск санкций.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "price": 65.43,
+    "score": null,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.0,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 60.225,
+    "atr_pct": 5.3,
+    "micro_trend": "—",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы и новостной фон указывают на снижение цены. Свободных денег недостаточно для покупки.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 858.8,
+    "score": 54.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 34.7,
+    "news_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 843.6071,
+    "atr_pct": 1.18,
+    "micro_chg": 0.0,
+    "micro_chg_1h": 0.05,
+    "micro_trend": "за 85 мин: +0.00%, последний час: +0.05%",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Британия продлила исключение из санкций для «Сахалина-2»",
+      "source": "Ъ-Бизнес"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу и нейтральный тон новостей. Микро-тренд вверх, но с высоким риском из-за упавшего баланса стратегий.",
+    "stop_loss_price": 843.61,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "cash": 1274.7,
+  "market_trend": "down",
+  "mode": "day",
+  "positions": [],
+  "executions": [
+   {
+    "ticker": "APTK",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "AAH7",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "CNRU",
+    "action": "SELL",
+    "skipped": "рынок закрыт (рынок закрыт — будни 09:50–18:50 и 19:05–23:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   }
+  ]
+ },
+ {
   "ts": "2026-12-29 23:45",
   "trigger": "auto",
   "advice": [
@@ -9800,124 +10060,6 @@
    {
     "ticker": "SBER",
     "pnl": 0.25
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:58",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 7.2
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 50 мин: +0.40%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.43
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 230 мин: -0.15%, последний час: +0.01%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 7.2
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.43
-   }
-  ],
-  "executions": []
- },
- {
-  "ts": "2026-12-27 05:52",
-  "trigger": "auto",
-  "advice": [
-   {
-    "ticker": "HYDR",
-    "kind": "have",
-    "price": 0.5,
-    "score": 68.3,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 10.3,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 2,
-     "pnl": 6.8
-    },
-    "atr_stop_recommended": 0.4717,
-    "micro_trend": "за 40 мин: +0.36%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   },
-   {
-    "ticker": "SBER",
-    "kind": "have",
-    "price": 276.78,
-    "score": 67.8,
-    "ensemble_vote": "HOLD",
-    "ensemble_score": 11.8,
-    "news_tone": 0,
-    "source": "T-INVEST",
-    "position": {
-     "lots": 1,
-     "pnl": 0.18
-    },
-    "atr_stop_recommended": 271.4218,
-    "micro_trend": "за 225 мин: -0.15%, последний час: +0.00%",
-    "reason": "LLM недоступна (Ollama недоступна по адресу http://localhost:11434. Проверьте, что Ollama запущена (команда: ollama serve). Ошибка: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение); решение по технике.",
-    "advice_source": "tech",
-    "action": "HOLD",
-    "confidence": 55
-   }
-  ],
-  "cash": 40.51,
-  "market_trend": "up",
-  "positions": [
-   {
-    "ticker": "HYDR",
-    "pnl": 6.8
-   },
-   {
-    "ticker": "SBER",
-    "pnl": 0.18
    }
   ],
   "executions": []
