@@ -31,7 +31,8 @@ interface TradesResp {
   summary: { trades: number; buys: number; sells: number; commissions: number;
     realized_pnl: number; net_pnl: number; unrealized_pnl: number;
     open_positions: number; portfolio_value: number; available_cash: number;
-    total_result: number };
+    total_result: number;
+    journal_mismatch?: { ticker: string; journal_lots: number; broker_lots: number }[] };
 }
 
 const actionBadge = (a?: string) =>
@@ -53,6 +54,7 @@ const fmtExec = (x: Exec): string => {
   const parts = orders.map((o) => {
     const t = String(o.type || '');
     if (t.endsWith('_rejected')) return `заявка отклонена брокером (${t})`;
+    if (t.endsWith('_unfilled')) return `заявка не исполнилась — отменена, в журнал сделок не писалась (сделки не было)`;
     return `${t}: ${o.lots} лот × ${o.price ?? '—'} ₽ — ${String(o.status || '').replace('EXECUTION_REPORT_STATUS_', '')}`;
   });
   return parts.length ? parts.join('; ') : JSON.stringify(x).slice(0, 160);
@@ -121,10 +123,22 @@ export default function AutoTrader() {
     finally { setBusy(''); }
   };
 
-  // Переключение торгового режима (волна 25)
+  // Переключение торгового режима (волна 25); спиннер — только на нажатой кнопке
   const switchMode = (m: string) =>
-    act('mode', () => api.post('/api/agent/mode', { mode: m }),
+    act(`mode-${m}`, () => api.post('/api/agent/mode', { mode: m }),
       st?.modes[m] ? `Режим «${st.modes[m].title}» включён.` : 'Режим переключён.');
+
+  // ГЛАВНЫЙ ТУМБЛЕР (30.12, владелец: «таймер по факту не нужен»): включение
+  // автоторговли само поднимает расписание прогонов (адаптивный интервал —
+  // на сессии 5 мин, ночью реже), выключение гасит всё целиком.
+  const toggleAuto = () => {
+    const on = !st?.auto;
+    act('auto', async () => {
+      await api.post('/api/agent/schedule', { enabled: on, interval_min: 0 });
+      await api.post('/api/agent/auto', { enabled: on });
+    }, on ? 'Автоторговля включена: агент сам сканирует рынок, спрашивает GPT и исполняет советы.'
+          : 'Автоторговля выключена: агент спит до следующего включения или ручного прогона.');
+  };
 
   // Ручное снятие с ручника (единственный способ убрать из чёрного списка)
   const unblock = (t: string) =>
@@ -165,17 +179,17 @@ export default function AutoTrader() {
           {!st?.running && nextIn != null && alive && <>⏱ Следующий прогон через ~<b>{nextIn} мин</b> (интервал {st?.effective_interval_min} мин — на сессии чаще, ночью реже). </>}
           {st?.last_run && <>Последний прогон: <b>{st.last_run}</b>. </>}
           {!st?.last_run && <>Прогонов ещё не было — нажми «⟳ Прогон сейчас» и через пару минут журнал оживёт. </>}
-          {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент только советует, сделки не идут. </>}
-          {st?.enabled ? <>⏱ Таймер <b>вкл</b>.</> : <>⏸ Таймер выкл.</>}
+          {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент спит — запусти её кнопкой ниже. </>}
         </p>
-        {/* ===== РЕЖИМЫ ТОРГОВЛИ (волна 25): один функционал, три порядка ===== */}
+        {/* ===== РЕЖИМЫ ТОРГОВЛИ (волна 25 → 30): спиннер только на нажатой ===== */}
         {st?.modes && (
           <div style={{ margin: '10px 0 4px' }}>
             <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>
-              🎚 Торговый режим — <b>{st.mode_title}</b> · порог уверенности для покупки{' '}
-              <b>{st.mode_conf_min}</b> · держим позицию не больше{' '}
-              <b>{Math.round(st.mode_max_holding_hours / 24)} сут</b> · прогон на сессии
-              раз в <b>{st.modes[st.mode]?.session_interval ?? '—'} мин</b>:
+              1️⃣ Выбери режим — 2️⃣ включи автоторговлю — дальше всё само:{' '}
+              прогон каждые <b>{st.modes[st.mode]?.session_interval ?? '—'} мин</b> во время торгов,
+              анализ, вопрос платному GPT по каждой бумаге, покупка/продажа по сигналам.
+              Сейчас режим: <b>{st.mode_title}</b> · порог уверенности <b>{st.mode_conf_min}</b> ·
+              позиция не дольше <b>{Math.round(st.mode_max_holding_hours / 24)} сут</b>.
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
               {Object.entries(st.modes).map(([key, m]) => (
@@ -185,7 +199,7 @@ export default function AutoTrader() {
                         style={{ flex: '1 1 200px', textAlign: 'left' }}
                         title={m.desc}
                         onClick={() => switchMode(key)}>
-                  {busy === 'mode' ? '…' : m.title}
+                  {busy === `mode-${key}` ? '⏳…' : m.title}
                   <span className="muted" style={{ display: 'block', fontSize: 11, whiteSpace: 'normal' }}>
                     порог {m.conf_min} · до {Math.round(m.max_holding_hours / 24)} сут · прогон {m.session_interval} мин
                   </span>
@@ -232,22 +246,15 @@ export default function AutoTrader() {
           <p className="badge block">ошибка последнего прогона: {st.last_error}</p>
         )}
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <button className={st?.enabled ? 'secondary' : 'primary'}
-                  disabled={busy !== ''}
-                  title="⏱ ТАЙМЕР — будильник агента. ВКЛЮЧЁН: агент сам просыпается и делает прогон раз в 5 минут во время торгов (ночью и в выходные — реже), без твоего участия. ВЫКЛЮЧЕН: агент спит и проснётся только по кнопке «⟳ Прогон сейчас». Сам по себе таймер НЕ торгует — он только «смотрит». Нужно, чтобы следить за рынком круглосуточно без нажатий."
-                  onClick={() => act('sched', () => api.post('/api/agent/schedule', { enabled: !st?.enabled, interval_min: 0 }),
-                    st?.enabled ? 'Таймер выключен — агент ждёт ручного прогона.' : 'Таймер включён: агент сам делает прогон раз в 5 мин на сессии (ночью реже).')}>
-            {busy === 'sched' ? '…' : st?.enabled ? '⏸ Выключить таймер' : '▶ Включить таймер'}
-          </button>
           <button className={st?.auto ? 'secondary' : 'primary'}
+                  style={{ flex: '1 1 260px', padding: '10px 16px', fontSize: 15 }}
                   disabled={busy !== ''}
-                  title="⚡ АВТОТОРГОВЛЯ — рука агента. ВКЛЮЧЕНА: каждый совет агента (КУПИТЬ/ПРОДАТЬ) сразу превращается в реальную заявку на счёте — без тебя. ВЫКЛЮЧЕНА: агент только советует в журнале, деньги не трогает. Включай, когда готов доверить сделки; выключай — когда хочешь сначала читать советы. Работает даже при выключенном таймере: совет появится при ручном прогоне — и исполнится."
-                  onClick={() => act('auto', () => api.post('/api/agent/auto', { enabled: !st?.auto }),
-                    st?.auto ? 'Автоторговля выключена — агент только советует.' : 'Автоторговля включена — агент сам исполняет советы.')}>
-            {busy === 'auto' ? '…' : st?.auto ? '🛑 Выключить автоторговлю' : '⚡ Включить автоторговлю'}
+                  title="⚡ АВТОТОРГОВЛЯ — главный тумблер. ВКЛЮЧАЕШЬ — и агент сам делает всё: сканирует рынок по расписанию (на сессии раз в 5 минут, ночью реже), считает стратегии, спрашивает платный GPT по каждой бумаге и сам покупает/продаёт по сигналам. ВЫКЛЮЧАЕШЬ — агент спит, деньги не трогает. Отдельной кнопки «таймер» больше нет: расписание включается вместе с автоторговлей."
+                  onClick={toggleAuto}>
+            {busy === 'auto' ? '⏳ переключаю…' : st?.auto ? '🛑 Выключить автоторговлю' : '⚡ Включить автоторговлю'}
           </button>
           <button className="secondary" disabled={busy !== ''}
-                  title="⟳ ПРОГОН СЕЙЧАС — разовая проверка «здесь и сейчас»: агент смотрит счёт, стратегии, новости и выдаёт советы. Не ждёт таймера. Если автоторговля включена — совет сразу станет ордером; если выключена — просто появится в журнале."
+                  title="⟳ ПРОГОН СЕЙЧАС — разовая проверка «здесь и сейчас»: агент смотрит счёт, стратегии, новости и выдаёт советы. Если автоторговля включена — совет сразу станет ордером; если выключена — просто появится в журнале."
                   onClick={() => act('run', () => api.post('/api/agent/run', {}), 'Прогон запущен — результат появится в журнале ниже (1–2 мин).')}>
             {busy === 'run' ? '⏳ Прогон идёт...' : '⟳ Прогон сейчас'}
           </button>
@@ -260,9 +267,9 @@ export default function AutoTrader() {
           </button>
         </div>
         <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
-          💡 Как это работает вместе: <b>Таймер</b> — «когда смотреть» (агент сам делает прогоны по расписанию),
-          <b> Автоторговля</b> — «что делать с советами» (сразу ордер или только совет в журнале).
-          Наведи курсор на любую кнопку — подсказка расскажет, что она делает и зачем.
+          💡 Схема простая: <b>режим</b> задаёт «как агрессивно» (порог уверенности, срок позиции, частота прогонов),
+          <b> автоторговля</b> включает цикл целиком — анализ → вопрос GPT → сделка. Отдельный таймер не нужен:
+          расписание уже внутри. Наведи курсор на кнопку — подсказка расскажет подробности.
         </p>
         {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
         {err && <p className="badge block" style={{ marginTop: 8 }}>{err}</p>}
@@ -272,7 +279,7 @@ export default function AutoTrader() {
       <div className="panel">
         <h2>📜 Журнал действий <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>(обновляется сам, каждые 5 с)</span></h2>
         {!acts.length && (
-          <p className="muted">Пока пусто. Включи таймер или автоторговлю (или нажми «⟳ Прогон сейчас») — и здесь построчно появится, что агент делает и чего ждёт.</p>
+          <p className="muted">Пока пусто. Включи автоторговлю (или нажми «⟳ Прогон сейчас») — и здесь построчно появится, что агент делает и чего ждёт.</p>
         )}
         {acts.map((e, i) => (
           <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline',
@@ -300,6 +307,24 @@ export default function AutoTrader() {
       {trades && (
         <div className="panel">
           <h2>💰 Итог автоторговли</h2>
+          {/* СВЕРКА ЖУРНАЛА СО СЧЁТОМ (30.12, «покупок 10, а продаж 7 — где
+              ещё 3?»): журнал знает позиции, которых на счёте нет — это следы
+              сделок старого счёта (токен менялся) или фантомных заявок. */}
+          {!!trades.summary.journal_mismatch?.length && (
+            <div style={{ background: 'rgba(255,170,0,.12)', border: '1px solid rgba(255,170,0,.4)',
+                          borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 13 }}>
+              <b>⚠️ Журнал расходится со счётом брокера:</b>
+              {trades.summary.journal_mismatch.map((mm) => (
+                <div key={mm.ticker} style={{ marginTop: 2 }}>
+                  <b>{mm.ticker}</b> — по журналу открыто {mm.journal_lots} лот(ов),
+                  на счёте {mm.broker_lots}. Это следы сделок со <i>старого счёта</i> (токен менялся)
+                  либо заявок, которые биржа не исполнила. Считай эти записи историей прошлых
+                  прогонов, а не текущими позициями — настоящие позиции смотрите в кабинете брокера
+                  и в «Позиций: N» выше.
+                </div>
+              ))}
+            </div>
+          )}
           <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
             <span>Портфель: <b>{trades.summary.portfolio_value?.toFixed(2)} ₽</b></span>
             <span>Свободно: <b>{trades.summary.available_cash?.toFixed(2)} ₽</b></span>

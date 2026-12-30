@@ -767,7 +767,33 @@ class TinkoffClient:
         return {"demo": False,
                 "status": data.get("executionReportStatus", ""),
                 "lots_executed": int(data.get("lotsExecuted") or 0),
+                # 30.12 (урок «покупок 10, а продаж 7»): журнал должен писать
+                # ФАКТ — сколько лотов реально взяла биржа и по какой цене,
+                # а не сколько мы попросили. Иначе лимитка, которая не
+                # исполнилась, рисует фантомную покупку.
+                "lots_requested": int(data.get("lotsRequested") or 0),
+                "executed_price": _quotation_to_float(
+                    data.get("executedOrderPrice")),
                 "order_id": data.get("orderId", order_id)}
+
+    def cancel_order(self, order_id: str,
+                     broker_account_id: str | None = None) -> dict:
+        """Отмена заявки: OrdersService/CancelOrder.
+
+        Нужен для честного журнала (30.12): лимитка, которая за 8 секунд не
+        исполнилась, отменяется — иначе она висит и «сама» покупает позже,
+        а журнал про это не знает (фантомные позиции, разъезд с кабинетом).
+        Если биржа успела исполнить заявку в момент отмены — брокер вернёт
+        ошибку отмены, вызывающий перечитает статус и запишет факт.
+        """
+        if self.demo:
+            return {"demo": True, "cancelled": True}
+        body: dict[str, Any] = {
+            "accountId": self._resolve_account(broker_account_id),
+            "orderId": order_id,
+        }
+        self._request("OrdersService/CancelOrder", body)
+        return {"demo": False, "cancelled": True}
 
     def close_all_positions(self, broker_account_id: str | None = None) -> list[dict]:
         """Закрывает все позиции рыночными ордерами встречного направления. ТОЛЬКО DEMO/sandbox."""

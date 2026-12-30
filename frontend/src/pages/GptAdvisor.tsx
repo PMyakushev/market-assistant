@@ -100,9 +100,16 @@ export default function GptAdvisorPage() {
             </button>
           )}
           <button className="secondary" disabled={busy !== ''}
-                  onClick={() => act('probe', () => api.post('/api/advisor/ask',
-                    { ticker: 'SBER', action: 'HOLD', question: 'Проверка связи: ответь одной строкой «связь есть».' }),
-                    'Проверочный вопрос отправлен — ответ появится в ленте и журнале (до 3 мин).')}>
+                  onClick={() => act('probe', async () => {
+                    const res = await api.post<{ answer?: string }>('/api/advisor/ask',
+                      { ticker: 'SBER', action: 'HOLD', question: 'Проверка связи: ответь одной строкой «связь есть».' });
+                    const ans = String(res?.answer || '');
+                    if (ans.toLowerCase().includes('связь есть')) {
+                      setMsg('Связь есть — GPT отвечает нормально.');
+                    } else {
+                      setErr(`GPT ответил мусором («${ans.slice(0, 60)}») — окно браузера показывает не чат. Проверь окно Merlin: вход слетел, капча или страница не прогрузилась. Нажми «Подключить GPT» и войди заново; ответ не будет использован.`);
+                    }
+                  }, '')}>
             {busy === 'probe' ? '⏳ жду ответ…' : '📡 Проверка связи'}
           </button>
         </div>
