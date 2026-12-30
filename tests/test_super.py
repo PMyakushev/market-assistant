@@ -1405,7 +1405,8 @@ def test_no_autobuy_set_contents():
 
 
 def test_wait_order_confirmed():
-    """Журнал пишет сделку только после факта исполнения, отклонённую — не пишет."""
+    """Журнал пишет сделку только после факта исполнения, отклонённую — не пишет.
+    30.12: возвращается dict с ФАКТОМ (lots_executed/executed_price), а не строка."""
     import app.main as m
 
     class FakeSeq:
@@ -1418,21 +1419,61 @@ def test_wait_order_confirmed():
 
     class FakeFill:
         def get_order_state(self, order_id):
-            return {"status": "EXECUTION_REPORT_STATUS_FILL", "lots_executed": 3}
+            return {"status": "EXECUTION_REPORT_STATUS_FILL", "lots_executed": 3,
+                    "executed_price": 123.45}
 
     # отказ брокера фиксируется сразу
     assert m._wait_order_confirmed(
-        FakeSeq(["EXECUTION_REPORT_STATUS_REJECTED"]), "F", "1", wait_s=1) == "REJECTED"
+        FakeSeq(["EXECUTION_REPORT_STATUS_REJECTED"]), "F", "1", wait_s=1)["status"] == "REJECTED"
     # отменённая заявка — тоже отказ
     assert m._wait_order_confirmed(
-        FakeSeq(["EXECUTION_REPORT_STATUS_CANCELLED"]), "F", "1b", wait_s=1) == "REJECTED"
-    # исполнение с lots_executed>0 возвращается как есть
-    assert m._wait_order_confirmed(FakeFill(), "F", "2", wait_s=1) == "EXECUTION_REPORT_STATUS_FILL"
+        FakeSeq(["EXECUTION_REPORT_STATUS_CANCELLED"]), "F", "1b", wait_s=1)["status"] == "REJECTED"
+    # исполнение с lots_executed>0 возвращает факт
+    got = m._wait_order_confirmed(FakeFill(), "F", "2", wait_s=1)
+    assert got["status"] == "EXECUTION_REPORT_STATUS_FILL"
+    assert got["lots_executed"] == 3 and got["executed_price"] == 123.45
     # пустой orderId — UNKNOWN (не блокируем)
-    assert m._wait_order_confirmed(FakeSeq([]), "F", "", wait_s=0) == "UNKNOWN"
-    # статус отдаётся, но исполнения нет и время вышло — UNKNOWN/последний статус
-    assert m._wait_order_confirmed(FakeSeq(["EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"]),
-                                   "F", "3", wait_s=0) == "EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"
+    assert m._wait_order_confirmed(FakeSeq([]), "F", "", wait_s=0)["status"] == "UNKNOWN"
+    # статус отдаётся, но исполнения нет и время вышло — последний статус, 0 лотов
+    stuck = m._wait_order_confirmed(FakeSeq(["EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"]),
+                                    "F", "3", wait_s=0)
+    assert stuck["status"] == "EXECUTION_REPORT_STATUS_ACKNOWLEDGMENT"
+    assert stuck["lots_executed"] == 0
+
+
+def test_cancel_and_recheck():
+    """Зависшая заявка отменяется; факт после отмены перепроверяется."""
+    import app.main as m
+
+    class FakeBroker:
+        def __init__(self, late_lots):
+            self.cancelled = False
+            self.late_lots = late_lots
+
+        def cancel_order(self, order_id):
+            self.cancelled = True
+            return {"cancelled": True}
+
+        def get_order_state(self, order_id):
+            return {"status": "EXECUTION_REPORT_STATUS_FILL",
+                    "lots_executed": self.late_lots, "executed_price": 10.0}
+
+    fb = FakeBroker(0)
+    lots, px = m._cancel_and_recheck(fb, "ord-1")
+    assert fb.cancelled and lots == 0 and px == 10.0
+    # отмена не прошла (заявку уже исполнили) — факт всё равно читается
+    fb2 = FakeBroker(2)
+    fb2.cancel_order = None  # type: ignore[assignment] — сломанный cancel: не роняем
+    lots2, _ = m._cancel_and_recheck(fb2, "ord-2")
+    assert lots2 == 2
+
+
+def test_get_order_state_demo():
+    """В DEMO статус всегда FILL — демо-журнал ведётся как раньше."""
+    from app.tinkoff_client import TinkoffClient
+    c = TinkoffClient(token="")   # без токена -> demo
+    st = c.get_order_state("DEMO-123")
+    assert st["status"] == "FILL" and st["demo"] is True
 
 
 def test_get_order_state_demo():
@@ -1516,6 +1557,50 @@ def _sandbox_db(tmp_path, monkeypatch):
     monkeypatch.setattr(m.config, "DB_PATH", db)
     conn = m.create_connection(str(db))
     init_db(conn)
+    conn.close()
+
+
+def test_forecast_cache_hourly(monkeypatch):
+    """30.12 (владелец: «все прогнозы — раз в час обновлять»): /api/forecast
+    отдаётся из кэша и не дёргает подборку/LLM чаще раза в час."""
+    import app.main as m
+    m._FORECAST_CACHE.clear()
+    calls = {"rec": 0}
+
+    def fake_rec(cash, days=90, universe="all"):
+        calls["rec"] += 1
+        return {"market_trend": "up", "picks": []}
+
+    monkeypatch.setattr(m, "_build_recommendation", fake_rec)
+    r1 = m.forecast(top=5)
+    r2 = m.forecast(top=5)
+    assert calls["rec"] == 1          # второй вызов — из кэша, подборка не считалась
+    assert r1 == r2
+    # истёкший кэш пересчитывается
+    key = "top5"
+    ts, _val = m._FORECAST_CACHE[key]
+    m._FORECAST_CACHE[key] = (ts - m._FORECAST_TTL_S - 1, _val)
+    m.forecast(top=5)
+    assert calls["rec"] == 2
+    m._FORECAST_CACHE.clear()
+
+
+def test_forecast_no_fact_is_safe(tmp_path):
+    """Сверка прогноза без факта (рынок не торговался) не падает и не закрывает прогноз."""
+    from app import forecast_journal as fj
+    from app.database import create_connection, init_db
+    conn = create_connection(str(tmp_path / "t.db"))
+    init_db(conn)
+    base = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    fc = _fc(_test_candles(120, base, daily=0.005))
+    fid = fj.record_forecast(conn, "SBER", fc, source="test", horizon=3)
+    assert fid > 0
+    res = fj.verify_pending(conn, lambda tk, days: [],
+                            today=datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert res["checked_points"] == 0
+    from app.database import forecasts_list
+    row = forecasts_list(conn, 10)[0]
+    assert row["status"] == "open"
     conn.close()
 
 

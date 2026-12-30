@@ -1757,7 +1757,9 @@ def _agent_auto_execute(entry: dict) -> list:
             # продано успешно — бумаге нужен перерыв (анти-перемотка),
             # а выручка сразу в бюджет покупок этого прогона (волна 23)
             sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
-            if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
+            # факт продажи = только исполненный market_sell (30.12: неоколненная
+            # лимитка/зависшая заявка фактом не считается)
+            if any(o.get("type") == "market_sell" for o in sold_orders):
                 _mark_sold(ticker)
                 for o in sold_orders:
                     if o.get("type") == "market_sell" and o.get("price"):
@@ -1795,7 +1797,7 @@ def _agent_auto_execute(entry: dict) -> list:
                                           f"(лимит {int(hold_limit)} ч)")
                 executions.append(res)
                 sold_orders = (res.get("orders") or []) if isinstance(res, dict) else []
-                if any(o.get("status") not in _REJECT_STATUSES for o in sold_orders):
+                if any(o.get("type") == "market_sell" for o in sold_orders):
                     _mark_sold(hold_t)
                     for o in sold_orders:
                         if o.get("type") == "market_sell" and o.get("price"):
@@ -2226,31 +2228,57 @@ _REJECT_STATUSES = {"REJECTED", "CANCELLED",
 
 
 def _wait_order_confirmed(client: "TinkoffClient", figi: str, order_id: str,
-                          wait_s: float = 8.0) -> str:
-    """Ждёт факта по заявке. Возвращает статус брокера, где 'REJECTED' —
-    заявка отклонена/отменена (в журнал сделок её писать НЕЛЬЗЯ: урока 28.12 —
-    12 незаполненных покупок записались с комиссией и нарисовали фиктивный
-    «минус 281 ₽»). Неизвестно/не успели — возвращаем последний статус."""
+                          wait_s: float = 8.0) -> dict:
+    """Ждёт факта по заявке. Возвращает {status, lots_executed, executed_price}:
+    status 'REJECTED' — заявка отклонена/отменена (в журнал сделок писать
+    НЕЛЬЗЯ: урок 28.12 — 12 незаполненных покупок записались с комиссией
+    и нарисовали фиктивный «минус 281 ₽»); иначе — последний статус брокера
+    и сколько лотов он реально исполнил на момент опроса (может быть 0:
+    лимитка висит — вызывающий обязан отменить её и НЕ писать сделку,
+    урок 30.12 «покупок 10, а продаж 7, на счёте ноль»)."""
+    empty = {"status": "UNKNOWN", "lots_executed": 0, "executed_price": 0.0}
     if not order_id:
-        return "UNKNOWN"
+        return empty
     deadline = _time.time() + wait_s
-    last = ""
+    last, lots, px = "", 0, 0.0
     while True:
         try:
             st = client.get_order_state(order_id)
             last = str(st.get("status") or "")
-            lots = st.get("lots_executed")
+            lots = int(st.get("lots_executed") or 0)
+            px = float(st.get("executed_price") or 0.0)
         except Exception as exc:  # noqa: BLE001 — статус не получили, не блокируем
             log.warning("order state %s: %s", order_id, exc)
-            return last or "UNKNOWN"
+            return {"status": last or "UNKNOWN", "lots_executed": lots,
+                    "executed_price": px}
         if last and (last in _REJECT_STATUSES
                      or last.endswith("_REJECTED") or last.endswith("_CANCELLED")):
-            return "REJECTED"
+            return {"status": "REJECTED", "lots_executed": lots,
+                    "executed_price": px}
         if lots:
-            return last or "FILL"   # есть исполнение (полное/частичное)
+            return {"status": last or "FILL", "lots_executed": lots,
+                    "executed_price": px}
         if _time.time() >= deadline:
-            return last or "UNKNOWN"
+            return {"status": last or "UNKNOWN", "lots_executed": 0,
+                    "executed_price": 0.0}
         _time.sleep(1.0)
+
+
+def _cancel_and_recheck(client: "TinkoffClient", order_id: str) -> tuple[int, float]:
+    """Отменяет зависшую заявку и перепроверяет факт (вдруг исполнилась в
+    момент отмены). Возвращает (lots_executed, executed_price) после отмены."""
+    if not order_id:
+        return 0, 0.0
+    try:
+        client.cancel_order(order_id)
+    except Exception as exc:  # noqa: BLE001 — «уже исполнилась/уже отменена» тоже сюда
+        log.info("cancel order %s: %s", order_id, exc)
+    try:
+        st = client.get_order_state(order_id)
+        return (int(st.get("lots_executed") or 0),
+                float(st.get("executed_price") or 0.0))
+    except Exception:  # noqa: BLE001
+        return 0, 0.0
 
 
 def _last_price_fallback(client: TinkoffClient, ticker: str, figi: str) -> float | None:
@@ -2338,6 +2366,7 @@ def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = No
     # видел «плюс» по сделкам, но счёт таял — комиссии не вычитались.
     summary["net_pnl"] = round(float(summary.get("realized_pnl") or 0.0)
                                - float(summary.get("commissions") or 0.0), 2)
+    pf: dict | None = None   # если брокер недоступен — сверка ниже это переживёт
     try:
         pf = _portfolio_with_retry()
         # Счётчики позиций по модели (владелец 30.12: «купил тикер — счётчик:
@@ -2400,6 +2429,33 @@ def agent_trades(limit: int = 100, from_: str | None = None, to: str | None = No
         summary["portfolio_value"] = None
         summary["available_cash"] = None
         summary["total_result"] = None
+    # СВЕРКА ЖУРНАЛА СО СЧЁТОМ (урок 30.12 «покупок 10, а продаж 7 — где
+    # ещё 3?»): по журналу считаем открытые лоты (BUY плюс, SELL минус) и
+    # сравниваем с фактом брокера. Журнал держит больше, чем счёт, — значит
+    # в журнале следы сделок другого счёта (токен менялся) или фантомов
+    # старых заявок; показываем расхождение владельцу честно, а не молча.
+    mismatch: list[dict] = []
+    try:
+        conn3 = create_connection(str(config.DB_PATH))
+        try:
+            rows = conn3.execute(
+                "SELECT ticker, SUM(CASE WHEN action='BUY' THEN lots "
+                "ELSE -lots END) AS net FROM agent_trades GROUP BY ticker "
+                "HAVING net > 0").fetchall()
+        finally:
+            conn3.close()
+        jpos = {str(r[0]): int(r[1] or 0) for r in rows}
+        bpos = {str(p.get("ticker") or ""): int(float(p.get("lots") or 0))
+                for p in (pf.get("positions", [])
+                          if isinstance(pf, dict) else [])}
+        for tk, net in jpos.items():
+            bl = bpos.get(tk, 0)
+            if bl < net:
+                mismatch.append({"ticker": tk, "journal_lots": net,
+                                 "broker_lots": bl})
+    except Exception:  # noqa: BLE001 — сверка не роняет отчёт
+        pass
+    summary["journal_mismatch"] = mismatch
     return {"items": items, "summary": summary}
 
 
@@ -2609,18 +2665,36 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
                            if price * lot > 0 else lots)
         order = client.post_limit_order(figi, lots, "Buy", price)
         confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
-        if confirm == "REJECTED":
+        c_status = str(confirm.get("status", ""))
+        if c_status == "REJECTED":
             # заявка отклонена брокером — сделки не было, в журнал не пишем
             out["orders"].append({"type": "limit_buy_rejected", "lots": lots,
-                                  "price": round(price, 2), "status": confirm})
+                                  "price": round(price, 2), "status": c_status})
             return out
-        out["orders"].append({"type": "limit_buy", "lots": lots, "price": round(price, 2),
-                              "status": confirm, **order})
-        _log_trade(ticker, "BUY", lots, lot, price, None, source,
+        exec_lots = int(confirm.get("lots_executed") or 0)
+        exec_price = float(confirm.get("executed_price") or 0.0) or price
+        if exec_lots <= 0:
+            # Урок 30.12 («покупок 10, а продаж 7, на счёте ноль»): лимитка
+            # за 8 секунд не исполнилась — она ещё висит. Отменяем (иначе
+            # купит «сама» позже, а журнал про это не узнает) и в журнал
+            # сделок НЕ пишем: сделки не было, комиссии не было.
+            exec_lots, exec_price = _cancel_and_recheck(
+                client, str(order.get("orderId", "")))
+            if exec_lots <= 0:
+                out["orders"].append({
+                    "type": "limit_buy_unfilled", "lots": lots,
+                    "price": round(price, 2), "status": c_status,
+                    "note": "не исполнилась за 8 с — отменена, в журнал "
+                            "сделок не пишем (сделки не было)"})
+                return out
+        out["orders"].append({"type": "limit_buy", "lots": exec_lots,
+                              "price": round(exec_price, 2),
+                              "status": c_status, **order})
+        _log_trade(ticker, "BUY", exec_lots, lot, exec_price, None, source,
                    str(order.get("orderId", "")), reason)
         if stop_f and stop_f < price:
-            so = client.post_stop_order(figi, lots, stop_f)
-            out["orders"].append({"type": "stop_loss", "lots": lots,
+            so = client.post_stop_order(figi, exec_lots, stop_f)
+            out["orders"].append({"type": "stop_loss", "lots": exec_lots,
                                   "stop": round(stop_f, 2), **so})
     else:  # SELL — рыночная продажа всей позиции
         pf = client.get_portfolio()
@@ -2632,17 +2706,32 @@ def _execute_advice(ticker: str, action: str, advice: dict | None = None,
         lots = min(int(lots), pos_lots) if lots else pos_lots
         order = client.post_market_order(figi, lots, "Sell")
         confirm = _wait_order_confirmed(client, figi, str(order.get("orderId", "")))
-        if confirm == "REJECTED":
+        c_status = str(confirm.get("status", ""))
+        if c_status == "REJECTED":
             out["orders"].append({"type": "market_sell_rejected", "lots": lots,
-                                  "status": confirm})
+                                  "status": c_status})
             return out
-        # PnL продажи: цена рынка против средней цены покупки из портфеля
+        exec_lots = int(confirm.get("lots_executed") or 0)
+        if exec_lots <= 0:
+            # честный журнал (30.12): рыночная продажа тоже может не успеть —
+            # отменяем зависшую заявку и не пишем сделку без факта
+            exec_lots, _px = _cancel_and_recheck(
+                client, str(order.get("orderId", "")))
+            if exec_lots <= 0:
+                out["orders"].append({
+                    "type": "market_sell_unfilled", "lots": lots,
+                    "status": c_status,
+                    "note": "не исполнилась за 8 с — отменена, в журнал "
+                            "сделок не пишем"})
+                return out
+        # PnL продажи: фактическая цена против средней цены покупки из портфеля
         avg = float(pos.get("average_price") or 0.0)
-        last = _last_price_fallback(client, ticker, figi) or avg
-        pnl = (last - avg) * lots * lot if avg > 0 else None
-        out["orders"].append({"type": "market_sell", "lots": lots,
-                              "price": round(last, 2), "status": confirm, **order})
-        _log_trade(ticker, "SELL", lots, lot, last, pnl, source,
+        last = (float(confirm.get("executed_price") or 0.0)
+                or _last_price_fallback(client, ticker, figi) or avg)
+        pnl = (last - avg) * exec_lots * lot if avg > 0 else None
+        out["orders"].append({"type": "market_sell", "lots": exec_lots,
+                              "price": round(last, 2), "status": c_status, **order})
+        _log_trade(ticker, "SELL", exec_lots, lot, last, pnl, source,
                    str(order.get("orderId", "")), reason)
     return out
 
@@ -2768,6 +2857,15 @@ FORECAST_SYSTEM_PROMPT = (
 )
 
 
+# ПРОГНОЗЫ ОБНОВЛЯЮТСЯ РАЗ В ЧАС (30.12, владелец: «все прогнозы старайся
+# раз в час обновлять, кроме автоторговли»): /api/forecast (5 и 15 дней)
+# тяжёлый — свечи, новости и батч-промпт LLM на топ-N бумаг. Кэшируем ответ
+# на час: обновлять прогнозы чаще бессмысленно (дневные данные не меняются),
+# автоторговлю это не касается — у неё свой цикл по 5-минутным прогонам.
+_FORECAST_TTL_S = 3600.0
+_FORECAST_CACHE: dict[str, tuple[float, dict]] = {}
+
+
 def _tech_forecast(raw: list, rank: float, regime_trend: str | None,
                    tone: int) -> dict:
     """Экстраполяция без LLM: моментум с затуханием + поправки рынка/новостей."""
@@ -2798,7 +2896,14 @@ def forecast(top: int = 5) -> dict:
 
     LLM смотрит сводки (техника + стратегии + новости + рынок) и даёт ожидаемое
     изменение в %. Без LLM — честная экстраполяция моментума (advice_source=tech).
+
+    Ответ кэшируется на _FORECAST_TTL_S (час): обновлять 5/15-дневный прогноз
+    чаще бессмысленно, а пересчёт без кэша дёргал LLM и новости на каждый клик.
     """
+    cache_key = f"top{max(1, int(top))}"
+    cached = _FORECAST_CACHE.get(cache_key)
+    if cached and _time.time() - cached[0] < _FORECAST_TTL_S:
+        return cached[1]
     # подборка с огромным cash — берём весь ранжированный пул без фильтра лотов
     rec = _build_recommendation(1_000_000_000.0, days=60)
     picks = [p for p in rec["picks"] if p.get("rank") is not None][:max(1, int(top))]
@@ -2844,7 +2949,9 @@ def forecast(top: int = 5) -> dict:
                 r["advice_source"] = "tech"
     else:
         pass
-    return {"market_trend": regime_trend, "items": out}
+    result = {"market_trend": regime_trend, "items": out}
+    _FORECAST_CACHE[cache_key] = (_time.time(), result)
+    return result
 
 
 # ============================== market data ==============================
