@@ -50,6 +50,11 @@ def _fetch(client) -> list[dict]:
         for ins in data.get("instruments", []):
             if not ins.get("apiTradeAvailableFlag"):
                 continue
+            # 30.12 (урок EVRZ): неквал-бумаги (forQualInvestorFlag) брокер не
+            # даст купить счёту без статуса — не тащим их во вселенную вовсе,
+            # чтобы автопилот не тратил прогон и ордер на отказ 90002
+            if ins.get("forQualInvestorFlag"):
+                continue
             # для всего, кроме фьючерсов, торгуем только за рубли
             if itype != "future" and (ins.get("currency") or "").lower() != "rub":
                 continue

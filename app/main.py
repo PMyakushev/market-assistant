@@ -658,8 +658,13 @@ def _auto_blocked(ticker: str) -> str | None:
 def _maybe_block_from_error(ticker: str, message: str) -> None:
     """Ошибка исполнения похожа на «брокер не даст торговать» — в чёрный список."""
     low = str(message).lower()
+    # 30.12 (урок EVRZ): «Only for qualified investors» (90002, code 9) тоже
+    # значит «брокер не даст торговать никогда» — блок, иначе ПРОХОД 2б того же
+    # прогона тут же шлёт второй ордер и получает тот же отказ
     if ("30052" in low or "forbidden" in low or "not available" in low
-            or "не торгуе" in low or ("рынок" in low and "закрыт" in low)):
+            or "не торгуе" in low or "90002" in low or "qualified" in low
+            or "квалиф" in low
+            or ("рынок" in low and "закрыт" in low)):
         _auto_block(ticker, str(message))
 
 

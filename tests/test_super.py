@@ -1377,6 +1377,23 @@ def test_maybe_block_from_error_patterns():
     m._AUTO_BLOCK.clear()
 
 
+def test_maybe_block_from_error_qualified_investor():
+    """Урок EVRZ 30.12: отказ 90002 «Only for qualified investors» — блок.
+
+    Без блока ПРОХОД 2б того же прогона тут же шлёт второй ордер и получает
+    тот же отказ (в журнале было два ⛔ в одну секунду)."""
+    import app.main as m
+    m._AUTO_BLOCK.clear()
+    m._maybe_block_from_error(
+        "EVRZ", 'T-Invest 400 code 9: "Only for qualified investors" (90002)')
+    assert m._auto_blocked("EVRZ") is not None
+    assert "qualified" in str(m._auto_blocked("EVRZ")).lower()
+    # обычная сетевая ошибка — не блок
+    m._maybe_block_from_error("SBER", "ConnectionError: read timed out")
+    assert m._auto_blocked("SBER") is None
+    m._AUTO_BLOCK.clear()
+
+
 def test_no_autobuy_set_contents():
     """Кассовые фонды и валюты не должны попадать в автопокупки."""
     from app.main import NO_AUTOBUY_TICKERS
