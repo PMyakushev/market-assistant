@@ -53,6 +53,7 @@ from .instruments import get_universe, liquidity_order
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
                          extract_json)
+from . import lessons as lessons_mod  # блокнот самосовершенствования модели
 from .news import (add_gpt_keywords, digest_for_ticker, direction_digest,
                    direction_summary_prompt, extract_gpt_keywords,
                    DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
@@ -424,7 +425,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.16 (30.12: ревизия воронки — отказ GPT больше не стирается 30-мин ротацией (4-часовая пауза живёт), пустая выборка при кассе 0 не перезапускает полный скан каждые 5 минут, анти-возня считает позицию в лотах (был баг ×lot), страховка «лот дороже кассы» при 2-часовой выборке)"
+APP_VERSION = "v30.17 (30.12: САМООБУЧЕНИЕ — модель ведёт блокнот уроков по закрытым сделкам и сама обновляет свой меморандум правил (data/agent_lessons.json, подмешивается в её промпт); в зоне сомнения (HOLD + свинг BUY) она САМА задаёт вопрос GPT и действует по его вердикту)"
 
 
 @app.get("/api/health")
@@ -1209,6 +1210,15 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                                for h in hw]
     tone_word = ("нейтральный" if tone == 0 else
                  ("позитивный" if tone > 0 else "негативный"))
+    # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): в каждый
+    # анализ уходят собственные уроки модели из её блокнота сделок
+    try:
+        ls = lessons_mod.lessons_for(ticker, limit=4)
+    except Exception:  # noqa: BLE001 — блокнот не роняет совет
+        ls = []
+    if ls:
+        lines.append("Твои уроки из блокнота самосовершенствования (перечитай "
+                     "перед решением): " + " | ".join(ls))
     lines = [
         f"Тикер: {ticker}. Текущая цена: {price} руб.",
         f"Свободных денег на счёте: {round(cash, 2)} руб.",
@@ -1277,7 +1287,8 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
         lines.append(f"Новостной коридор от GPT (какие новости двигали бумагу "
                      f"и почему): {corridor}")
     try:
-        answer = chat(AGENT_SYSTEM_PROMPT, "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
+        answer = chat(AGENT_SYSTEM_PROMPT + lessons_mod.memo_block(),
+                      "\n".join(lines), fmt=AGENT_SIGNAL_SCHEMA)
         decision = extract_json(answer)
         base["action"] = str(decision.get("action", "HOLD")).upper()
         base["confidence"] = decision.get("confidence")
@@ -1338,55 +1349,89 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                 base["reason"] += (f" техскор {card.get('score')}, стратегии "
                                    f"{ens.get('vote')}, свинг {sw.get('vote') or '—'}, "
                                    f"тон новостей {tone}.")
-        if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
-            base["stop_loss_price"] = atr14.get("stop_long_1_5x")
-        # GPT-МОЗГ (алгоритм владельца 30.12: «смотрим, что ИНТЕРЕСНО купить —
-        # затем спрашиваем у GPT, покупаем или нет»): вопрос задаётся только по
-        # бумагам, которые локальная модель сочла интересными (BUY) или по
-        # позициям с сигналом продажи (SELL). По скучным HOLD-кандидатам GPT
-        # не дёргаем — вопрос+ответ занимают 1–3 минуты живого GPT, а прогон
-        # должен укладываться в пару минут. Если GPT уверен против техники —
-        # его вердикт становится решением.
-        if (base["action"] in ("BUY", "SELL")
-                and gpt_advisor.available()
-                and gpt_advisor.status().get("logged_in")):
-            consult = _gpt_consult(ticker, "BUY" if kind == "buy" else "HAVE",
-                                   base, regime_trend)
-            if consult and not consult.get("error") and consult.get("verdict"):
-                verdict = consult["verdict"]
-                gconf = consult.get("confidence") or 0
-                if kind == "buy" and verdict == "BUY" and gconf >= conf_min:
-                    base["action"] = "BUY"
-                    base["confidence"] = gconf
-                    base["advice_source"] = "gpt"
-                    # уровни от GPT валиднее ATR-прикидки — берём их
-                    try:
-                        gs, gt = consult.get("stop"), consult.get("take")
-                        if gs and 0 < float(gs) < price:
-                            base["stop_loss_price"] = float(gs)
-                        if gt and float(gt) > price:
-                            base["take_profit_price"] = float(gt)
-                    except (TypeError, ValueError):
-                        pass
-                    base["reason"] = (str(base.get("reason") or "")
-                                      + f" GPT решает: BUY {gconf}% — "
-                                      + (consult.get("answer") or "")[:200])
-                elif kind == "have" and verdict == "SELL" and gconf >= 70:
-                    base["action"] = "SELL"
-                    base["confidence"] = gconf
-                    base["advice_source"] = "gpt"
-                    base["reason"] = (str(base.get("reason") or "")
-                                      + f" GPT решает: SELL {gconf}% — "
-                                      + (consult.get("answer") or "")[:200])
-                else:
-                    base["reason"] += (f" GPT: {verdict} {gconf}% — против "
-                                       f"агрессивного действия, держим сторону техники.")
-                    if kind == "buy":
-                        # ЦИКЛ ВЛАДЕЛЬЦА (30.12): GPT сказал «не очень штука для
-                        # микроколебаний» — откладываем бумагу на 4 часа, чтобы
-                        # не долбить её ни в прогоне, ни вопросом GPT
-                        _snooze_set(ticker, SNOOZE_GPT_MIN,
-                                    f"GPT: {verdict} {gconf}% — не для микроколебаний")
+    if base["action"] == "BUY" and atr14.get("stop_long_1_5x"):
+        base["stop_loss_price"] = atr14.get("stop_long_1_5x")
+    # GPT-МОЗГ (алгоритм владельца 30.12: «смотрим, что ИНТЕРЕСНО купить —
+    # затем спрашиваем у GPT, покупаем или нет»): вопрос задаётся только по
+    # бумагам, которые модель сочла интересными (BUY) или по позициям с
+    # сигналом продажи (SELL). По скучным HOLD-кандидатам GPT не дёргаем —
+    # вопрос+ответ занимают 1–3 минуты живого GPT, а прогон должен
+    # укладываться в пару минут. Если GPT уверен против техники —
+    # его вердикт становится решением.
+    # 30.12 РЕВИЗИЯ: блок был вложен в except LLMError — GPT спрашивался
+    # только когда локальная модель ЛЕЖАЛА. Теперь арбитраж всегда.
+    if (base["action"] in ("BUY", "SELL")
+            and gpt_advisor.available()
+            and gpt_advisor.status().get("logged_in")):
+        consult = _gpt_consult(ticker, "BUY" if kind == "buy" else "HAVE",
+                               base, regime_trend)
+        if consult and not consult.get("error") and consult.get("verdict"):
+            verdict = consult["verdict"]
+            gconf = consult.get("confidence") or 0
+            if kind == "buy" and verdict == "BUY" and gconf >= conf_min:
+                base["action"] = "BUY"
+                base["confidence"] = gconf
+                base["advice_source"] = "gpt"
+                # уровни от GPT валиднее ATR-прикидки — берём их
+                try:
+                    gs, gt = consult.get("stop"), consult.get("take")
+                    if gs and 0 < float(gs) < price:
+                        base["stop_loss_price"] = float(gs)
+                    if gt and float(gt) > price:
+                        base["take_profit_price"] = float(gt)
+                except (TypeError, ValueError):
+                    pass
+                base["reason"] = (str(base.get("reason") or "")
+                                  + f" GPT решает: BUY {gconf}% — "
+                                  + (consult.get("answer") or "")[:200])
+            elif kind == "have" and verdict == "SELL" and gconf >= 70:
+                base["action"] = "SELL"
+                base["confidence"] = gconf
+                base["advice_source"] = "gpt"
+                base["reason"] = (str(base.get("reason") or "")
+                                  + f" GPT решает: SELL {gconf}% — "
+                                  + (consult.get("answer") or "")[:200])
+            else:
+                base["reason"] += (f" GPT: {verdict} {gconf}% — против "
+                                   f"агрессивного действия, держим сторону техники.")
+                if kind == "buy":
+                    # ЦИКЛ ВЛАДЕЛЬЦА (30.12): GPT сказал «не очень штука для
+                    # микроколебаний» — откладываем бумагу на 4 часа, чтобы
+                    # не долбить её ни в прогоне, ни вопросом GPT
+                    _snooze_set(ticker, SNOOZE_GPT_MIN,
+                                f"GPT: {verdict} {gconf}% — не для микроколебаний")
+    elif (kind == "buy" and base.get("action") == "HOLD"
+          and base.get("swing_vote") == "BUY"
+          and gpt_advisor.available()
+          and gpt_advisor.status().get("logged_in")):
+        # СВОЙ ВОПРОС GPT (владелец 30.12: «чтобы сама задавала вопросы GPT»):
+        # модель СОМНЕВАЕТСЯ — свинг говорит «у нижней границы колебания»,
+        # а её уверенность не дотянула до порога. Она формулирует вопрос сама
+        # (её рассуждение уходит в local_reason), GPT решает. Согласен —
+        # покупаем; нет — бумага спит 2 часа, чтобы не гонять сомнение по кругу.
+        consult = _gpt_consult(ticker, "BUY", base, regime_trend)
+        if consult and not consult.get("error") and consult.get("verdict"):
+            verdict = consult["verdict"]
+            gconf = consult.get("confidence") or 0
+            if verdict == "BUY" and gconf >= conf_min:
+                base["action"] = "BUY"
+                base["confidence"] = gconf
+                base["advice_source"] = "gpt"
+                try:
+                    gs, gt = consult.get("stop"), consult.get("take")
+                    if gs and 0 < float(gs) < price:
+                        base["stop_loss_price"] = float(gs)
+                    if gt and float(gt) > price:
+                        base["take_profit_price"] = float(gt)
+                except (TypeError, ValueError):
+                    pass
+                base["reason"] = (f"Сомневалась, спросила GPT сама: BUY {gconf}% — "
+                                  + (consult.get("answer") or "")[:200])
+            else:
+                base["reason"] += (f" Сомнение вынесла GPT: {verdict} {gconf}% — "
+                                   "оставляю HOLD.")
+                _snooze_set(ticker, 120,
+                            f"сомнение: GPT {verdict} {gconf}% — не убедил")
     # ТЕЙК ДЛЯ МАТЕМАТИКИ СДЕЛКИ (баг «автопилот не покупает», 28.12): без
     # take_profit_price EV-гейт возвращает None и покупка требует уверенности
     # 75 — тех-режим даёт ровно 60, агент молча пропускал ВСЁ. Ставим тейк
@@ -1444,6 +1489,33 @@ def _shortlist_load(cash: float) -> dict:
             "scanned": rec.get("scanned"),
             "skipped_count": rec.get("skipped_count"),
             "source": "ПОЛНЫЙ скан всей биржи (пересборка)"}
+
+
+def _closed_trades_rows(limit: int = 40) -> list[tuple]:
+    """Последние закрытые сделки с реализованным PnL — материал уроков."""
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        return conn.execute(
+            "SELECT ts, ticker, action, pnl, COALESCE(reason,'') "
+            "FROM agent_trades WHERE pnl IS NOT NULL "
+            "ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+    finally:
+        conn.close()
+
+
+def _self_improve_bg(rows: list[tuple]) -> None:
+    """Самообучение в фоне: сделки → уроки → меморандум правил (lessons.py)."""
+    try:
+        res = lessons_mod.self_improve(rows)
+    except Exception as exc:  # noqa: BLE001
+        res = {"ok": False, "error": str(exc)[:120]}
+    if res.get("ok"):
+        agent._log_act("gpt", f"📓 Самообучение: +{res.get('lessons')} уроков"
+                              + (", меморандум правил обновлён"
+                                 if res.get("memo") else ""))
+    else:
+        agent._log_act("error",
+                       f"📓 Самообучение не удалось: {res.get('error')}")
 
 
 def _agent_cycle() -> dict:
@@ -1578,6 +1650,16 @@ def _agent_cycle() -> dict:
                                     "action": "HOLD", "confidence": 0,
                                     "advice_source": "fallback",
                                     "reason": f"анализ не удался ({exc}) — держим"})
+    # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): раз в
+    # сутки или после ≥5 новых закрытых сделок модель пишет уроки и обновляет
+    # свой меморандум правил — в фоне, прогон не ждёт
+    try:
+        _closed = _closed_trades_rows()
+        if lessons_mod.needs_update(len(_closed)):
+            threading.Thread(target=_self_improve_bg, args=(_closed,),
+                             daemon=True, name="self-improve").start()
+    except Exception:  # noqa: BLE001 — самообучение не роняет прогон
+        pass
     # ТРЕЙС «ВСЕГО И ВСЯ»: полная решающая цепочка прогона одним JSON-рядом
     # (скан, судьба каждого кандидата, советы, GPT-вердикты — см. _trace_run)
     _trace_run({

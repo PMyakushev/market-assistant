@@ -2526,3 +2526,51 @@ def test_api_agent_blacklist(monkeypatch):
         assert client.get("/api/agent/blacklist").json()["items"] == []
     finally:
         m._AUTO_BLOCK.clear()
+
+
+# ---------------- Самообучение модели (lessons.py, 30.12) ----------------
+
+def test_lessons_self_improve_roundtrip(tmp_path, monkeypatch):
+    """Сделки → уроки + меморандум; всё живёт в файле и попадает в промпт."""
+    from app import lessons as les
+    monkeypatch.setattr(les, "_LESSONS_PATH", tmp_path / "agent_lessons.json")
+
+    def fake_ask(system, user, fmt=None):
+        assert "СДЕЛКИ" in user and "SBER" in user
+        import json as _json
+        return _json.dumps({
+            "lessons": ["Продажа в микро-минус съедена комиссией — держи до стопа",
+                        "Фьючерсы без истории не анализировать"],
+            "memo": "Торгуем только размашистые бумаги ATR%>1.2. Микро-минус — держим."})
+
+    res = les.self_improve(
+        [("2026-12-30 10:00", "SBER", "SELL", -12.0, "стоп")], ask=fake_ask)
+    assert res["ok"] and res["lessons"] == 2 and res["memo"]
+    ls = les.lessons_for("SBER")
+    assert any("комиссией" in x for x in ls)
+    assert "ATR%>1.2" in les.memo_block()
+    # перезапись: trades_seen запомнен — без новых сделок учиться не надо
+    assert not les.needs_update(2)
+    assert les.needs_update(7)
+
+
+def test_lessons_llm_down_no_crash(tmp_path, monkeypatch):
+    """LLM недоступна — самообучение честно откладывается, агент жив."""
+    from app import lessons as les
+    from app.llm_client import LLMError
+    monkeypatch.setattr(les, "_LESSONS_PATH", tmp_path / "agent_lessons.json")
+
+    def boom(*a, **k):
+        raise LLMError("offline")
+
+    res = les.self_improve([("2026-12-30 10:00", "GAZP", "BUY", 5.0, "")], ask=boom)
+    assert not res["ok"] and "offline" in res["error"]
+    assert les.lessons_for("GAZP") == []
+
+
+def test_lessons_memo_block_empty(monkeypatch, tmp_path):
+    """Без файла блокнота промпт не раздувается — блок пустой."""
+    from app import lessons as les
+    monkeypatch.setattr(les, "_LESSONS_PATH", tmp_path / "нет_файла.json")
+    assert les.memo_block() == ""
+    assert les.lessons_for("SBER") == []
