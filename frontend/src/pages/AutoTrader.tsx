@@ -21,6 +21,7 @@ interface Exec { [k: string]: unknown; }
 interface HistoryEntry {
   ts: string; trigger: string; cash?: number | null; market_trend?: string | null;
   mode?: string; error?: string; advice?: Advice[]; executions?: Exec[];
+  ver?: string; scan?: { scanned?: number; fit?: number; skipped?: number };
 }
 interface Trade { ts: string; ticker: string; action: string; lots: number;
   lot_size: number | null; price: number; commission: number | null;
@@ -350,6 +351,7 @@ export default function AutoTrader() {
             <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               <b>{e.ts}</b>
               <span className="badge hold">{e.trigger === 'auto' ? '🤖 авто' : e.trigger === 'manual' ? '✋ вручную' : '⏱ таймер'}</span>
+              {e.ver && <span className="badge hold" title="Версия кода, которым сделан этот прогон. Если не совпадает с шапкой — бэкенд работает по старому коду, нажми «⤓ Обновить»">{e.ver}</span>}
               {e.cash != null && <span className="muted">касса {e.cash} ₽</span>}
               {e.market_trend && <span className="muted">рынок: {e.market_trend}</span>}
               {e.mode && st?.modes[e.mode] && (

@@ -1821,6 +1821,40 @@ def test_backfill_run(tmp_path, monkeypatch):
     cb._done_set.clear()     # не мешать другим тестам
 
 
+def test_accuracy_daily_recalc(tmp_path, monkeypatch):
+    """v30.11: ежедневный пересчёт точности — главный источник СДЕЛКИ
+    (только закрытые с pnl), снапшот один на дату (вечерний обновляет
+    утренний), история копится."""
+    import app.accuracy as acc
+    from app.database import create_connection, init_db
+
+    db = str(tmp_path / "t.db")
+    conn = create_connection(db)
+    init_db(conn)
+    conn.execute("INSERT INTO agent_trades(ts, ticker, action, lots, lot_size, "
+                 "price, commission, pnl, source) VALUES "
+                 "('2026-12-29 10:00','SBER','BUY',1,1,250,1.5,NULL,'auto'),"
+                 "('2026-12-29 15:00','SBER','SELL',1,1,255,1.5,3.5,'auto'),"
+                 "('2026-12-30 11:00','LKOH','SELL',1,1,7000,3,-10.0,'auto')")
+    conn.commit()
+    conn.close()
+
+    old_path = acc._PATH
+    acc._PATH = tmp_path / "acc.jsonl"
+    try:
+        r1 = acc.recalc(db)
+        t = r1["trades"]
+        assert t["closed"] == 2 and t["wins"] == 1 and t["losses"] == 1
+        assert t["win_rate"] == 50.0 and t["net_pnl"] == -6.5
+        # вечерний пересчёт обновляет ту же дату, а не плодит записи
+        hist = acc.history()
+        assert len(hist) == 1 and hist[-1]["date"] == r1["date"]
+        acc.recalc(db)
+        assert len(acc.history()) == 1
+    finally:
+        acc._PATH = old_path
+
+
 def test_post_limit_order_post_only():
     """postOnly (из Т-Invest выжимки): вход в позицию — maker-заявка, флаг
     уходит в PostOrder; без параметра флага нет (SELL-выходы не ломаем)."""
