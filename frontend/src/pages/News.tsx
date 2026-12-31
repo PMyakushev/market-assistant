@@ -185,6 +185,31 @@ export default function News() {
       .finally(() => setGptDayBusy(false));
   };
 
+  // 📈 Все новости → GPT → влияние на тикеры (владелец 31.12: «прям кнопка,
+  // отправить все новости в GPT… влияние на тикеры, красные вниз, зелёные
+  // вверх»; «одни и те же новости не выводились в GPT — один прогон кусок,
+  // новый прогон — новый кусок»). В GPT уходит только неразмеченный кусок,
+  // разметка пишется в базу, таблица собирается по всей разметке за 24 ч.
+  type TickRow = { ticker: string; dir: 'up' | 'down' | 'flat';
+                   strength: number; pos: number; neg: number;
+                   news: number; note: string };
+  const [gptTick, setGptTick] = useState<{ sent: number; classified: number;
+                                           empty: number; rows: TickRow[] } | null>(null);
+  const [gptTickBusy, setGptTickBusy] = useState(false);
+  const askGptTickers = () => {
+    setGptTickBusy(true); setGptTick(null); setError('');
+    api.post<{ ok: boolean; sent?: number; classified?: number; empty?: number;
+                rows?: TickRow[]; error?: string }>(
+      '/api/news/gpt-tickers')
+      .then((r) => {
+        if (r.ok) setGptTick({ sent: r.sent ?? 0, classified: r.classified ?? 0,
+                               empty: r.empty ?? 0, rows: r.rows || [] });
+        else setError(r.error || 'GPT не ответил');
+      })
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setGptTickBusy(false));
+  };
+
   const load = () => {
     setLoading(true); setError('');
     api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
@@ -248,6 +273,11 @@ export default function News() {
               {gptClassifyBusy ? '🧹 GPT размечает все новости…' : '🧹 Прогнать все через GPT'}
             </button>
             <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
+                    title="Отправить GPT ВСЕ свежие новости (только ещё не разобранные — без повторов) и получить влияние на тикеры: направление (↑ зелёный / ↓ красный), сила 1–5 и почему. Непривязанные новости уходят в мусорку. Разметка попадает и в подборку, и в автопилот. Печатает несколько минут."
+                    onClick={askGptTickers} disabled={gptTickBusy}>
+              {gptTickBusy ? '📈 GPT разбирает все новости…' : '📈 Все новости → тикеры ↑↓'}
+            </button>
+            <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
                     title="Отправить GPT ВСЕ новости, накопленные за сегодня, и получить обзор всего дня: факты, главное, его мнение и чего ждать завтра. Печатает несколько минут."
                     onClick={askGptDay} disabled={gptDayBusy}>
               {gptDayBusy ? '📅 GPT подводит итог дня…' : '📅 Итог дня через GPT'}
@@ -290,6 +320,50 @@ export default function News() {
             <b>📅 Итог дня от GPT ({gptDay.count} новостей)</b>
             {"\n"}
             {gptDay.answer}
+          </div>
+        )}
+        {gptTickBusy && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            📈 Отправляю GPT все новости за сутки — жду влияние на тикеры…
+          </p>
+        )}
+        {gptTick !== null && (
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                        padding: '10px 14px', marginBottom: 10 }}>
+            <b>📈 Влияние новостей на тикеры — разметка GPT за 24 ч</b>
+            <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
+              в GPT ушло новых: {gptTick.sent}, размечено: {gptTick.classified},
+              {' '}в мусорку: {gptTick.empty} (непривязанные из ленты убраны)
+            </span>
+            {gptTick.rows.length === 0 && (
+              <p className="muted" style={{ fontSize: 13 }}>
+                Разметки за сутки ещё нет — запусти прогон ещё раз через пару минут.
+              </p>
+            )}
+            {gptTick.rows.map((r) => {
+              const col = r.dir === 'up' ? '#2e9e5b'
+                : r.dir === 'down' ? '#d64545' : 'var(--muted, #888)';
+              const arrow = r.dir === 'up' ? '↑' : r.dir === 'down' ? '↓' : '•';
+              const bar = '●'.repeat(r.strength) + '○'.repeat(5 - r.strength);
+              return (
+                <div key={r.ticker}
+                     style={{ display: 'flex', gap: 10, alignItems: 'baseline',
+                              padding: '5px 0', borderBottom: '1px dashed var(--border)',
+                              fontSize: 13 }}>
+                  <span style={{ color: col, fontWeight: 700, fontSize: 15,
+                                 width: 16, textAlign: 'center' }}>{arrow}</span>
+                  <b style={{ minWidth: 60 }}>{r.ticker}</b>
+                  <span style={{ color: col, letterSpacing: 1, fontSize: 11,
+                                 minWidth: 60 }}>{bar}</span>
+                  <span className="muted" style={{ fontSize: 11,
+                                                   whiteSpace: 'nowrap' }}>
+                    {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
+                    ({r.news} нов.)
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
+                </div>
+              );
+            })}
           </div>
         )}
         {gptImpact !== null && (

@@ -86,6 +86,18 @@ async def main() -> None:
                          encoding="utf-8")
         where = ("личный чат «себе»" if chosen == own else f"чат {chosen}")
         print(f"\nВыбор сохранён: {where} (data/max_user_self.json)")
+        # телефон — сразу в .env: без него бэкенд откажет «Не задан телефон
+        # MAX» (урок 31.12: bat отправляет, а приложение — нет)
+        try:
+            env_path = ROOT / ".env"
+            old = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
+            lines = [ln for ln in old.splitlines()
+                     if not ln.strip().upper().startswith("MAX_USER_PHONE=")]
+            lines.append(f"MAX_USER_PHONE={phone}")
+            env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print(f"Телефон прописан в .env (MAX_USER_PHONE) — приложение теперь тоже сможет слать")
+        except Exception as exc:  # noqa: BLE001
+            print(f"Не записал телефон в .env: {exc} — впиши вручную в Настройках")
         try:
             await client.send_message(
                 chat_id=chosen,
