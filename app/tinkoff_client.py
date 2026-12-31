@@ -617,10 +617,15 @@ class TinkoffClient:
     # ---------------- ордера (только DEMO/sandbox!) ----------------
 
     def _resolve_account(self, broker_account_id: str | None) -> str:
-        """Возвращает accountId: явный, либо первый счёт из GetAccounts (кэш).
-        Пустая строка в PostOrder = 400 INVALID_ARGUMENT — не отправляем."""
+        """Возвращает accountId: явный, либо закреплённый в настройках
+        (T_INVEST_ACCOUNT_ID, v30.23 — у токена бывает несколько счетов и
+        «первый» не всегда тот, что в приложении), либо первый счёт из
+        GetAccounts (кэш). Пустая строка в PostOrder = 400 — не отправляем."""
         if broker_account_id:
             return broker_account_id
+        from .config import config
+        if config.T_INVEST_ACCOUNT_ID:
+            return config.T_INVEST_ACCOUNT_ID
         if not self._default_account:
             accounts = self.get_accounts()
             if not accounts or not accounts[0].get("id"):

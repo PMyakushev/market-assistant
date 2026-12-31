@@ -38,6 +38,11 @@ class Config:
 
     # --- T-Invest ---
     T_INVEST_TOKEN: str = os.getenv("T_INVEST_TOKEN", "").strip()
+    # Явный accountId (v30.23, урок 31.12): если у токена несколько счетов,
+    # «первый» из GetAccounts может оказаться не тем, что вы видите в
+    # приложении (кассы не сходились, ордера падали 30049). Закрепляется
+    # в Настройках; пусто = вести себя по-старому (первый счёт).
+    T_INVEST_ACCOUNT_ID: str = os.getenv("T_INVEST_ACCOUNT_ID", "").strip()
     # 27.12.2026: песочница по умолчанию ВЫКЛЮЧЕНА (владелец работает на боевом
     # счёте; вернуть можно T_INVEST_SANDBOX=1 в .env)
     SANDBOX: bool = _env_bool("T_INVEST_SANDBOX", False)
@@ -80,6 +85,16 @@ class Config:
     MAX_CHAT_ID: str = os.getenv("MAX_CHAT_ID", "").strip()
     MAX_USER_ID: str = os.getenv("MAX_USER_ID", "").strip()
     MAX_NOTIFY_ENABLED: bool = _env_bool("MAX_NOTIFY_ENABLED", True)
+    # 31.12.2026 (волна v30.23): второй канал — «от своего имени» через PyMax
+    # (юзербот): события сделок себе в личку + журнал раз в N часов. Телефон —
+    # в .env; сессия (data/max_user.db) создаётся один раз скриптом
+    # МАКС_ВХОД.bat (SMS-код). Неофициальный API — выключатель под рукой.
+    MAX_USER_PHONE: str = os.getenv("MAX_USER_PHONE", "").strip()
+    MAX_SELF_ENABLED: bool = _env_bool("MAX_SELF_ENABLED", False)
+    MAX_JOURNAL_HOURS: int = int(_env_float("MAX_JOURNAL_HOURS", 3))
+    # id чата/канала-получателя (владелец создал канал «Traider»); пусто =
+    # берётся выбор из МАКС_ВХОД.bat (кэш) или чат «с самим собой»
+    MAX_SELF_CHAT_ID: str = os.getenv("MAX_SELF_CHAT_ID", "").strip()
     # Авто-прогон всех накопленных новостей через GPT (разметка
     # тикеры/настроение/пусто) каждые N часов; 0 = выключить (ручник остаётся)
     NEWS_GPT_CLASSIFY_HOURS: int = int(_env_float("NEWS_GPT_CLASSIFY_HOURS", 4))
@@ -125,6 +140,7 @@ class Config:
         """Словарь настроек для отдачи в веб-интерфейс. Токен не отдаём."""
         return {
             "tinkoff_token_set": bool(cls.T_INVEST_TOKEN),
+            "t_invest_account_id": cls.T_INVEST_ACCOUNT_ID,
             "sandbox": cls.SANDBOX,
             "allow_real_orders": cls.ALLOW_REAL_ORDERS,
             "demo_mode": cls.demo_mode(),
@@ -141,6 +157,9 @@ class Config:
             "max_chat_id": cls.MAX_CHAT_ID,
             "max_user_id": cls.MAX_USER_ID,
             "max_notify_enabled": cls.MAX_NOTIFY_ENABLED,
+            "max_user_phone_set": bool(cls.MAX_USER_PHONE),
+            "max_self_enabled": cls.MAX_SELF_ENABLED,
+            "max_journal_hours": cls.MAX_JOURNAL_HOURS,
             "llm_timeout": cls.LLM_TIMEOUT,
             "max_risk_per_trade_rub": cls.MAX_RISK_PER_TRADE_RUB,
             "max_issuer_percent": cls.MAX_ISSUER_PERCENT,

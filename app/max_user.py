@@ -1,0 +1,255 @@
+"""MAX «от своего имени» (юзербот PyMax): события сделок + журнал раз в N часов.
+
+Владелец 31.12: «хочу свой кабинет зайти и в своем чате себе писать события
+сделок и журнал отправлять раз в 3 часа». Бот-канал (max_notify.py) остаётся;
+здесь — второй канал: вход ЛИЧНЫМ аккаунтом через неофициальную библиотеку
+PyMax (пакет maxapi-python, импорт pymax).
+
+Как это работает (проверено по docs.pymax.org, декабрь 2026):
+- первый вход — интерактивный: скрипт scripts/max_user_login.py (или
+  МАКС_ВХОД.bat) спрашивает телефон и код из SMS в консоли ОДИН раз,
+  сессия сохраняется в data/max_user.db;
+- дальше — без SMS: сессия хранит token + sync-маркеры;
+- разовая отправка: client.connect() → send_message → client.close()
+  (connect() не поднимает вечный reconnect-цикл — идеален для «отправил и вышел»);
+- свой чат: id = собственный user id (кэш в data/max_user_self.json,
+  заполняет логин-скрипт).
+
+ВНИМАНИЕ: API неофициальный и может измениться — теоретический риск
+ограничений аккаунта; держим выключатель MAX_SELF_ENABLED.
+
+Отправка уведомления идёт из отдельного потока и молча: сбой мессенджера
+не должен ни тормозить, ни ронять сделку.
+"""
+import asyncio
+import json
+import logging
+import threading
+import time
+from pathlib import Path
+
+from .config import config
+
+log = logging.getLogger("uvicorn.error")
+
+try:  # зависимость опциональная: без неё остальное приложение работает
+    from pymax import Client
+except Exception:  # noqa: BLE001 — ImportError и любые сюрпризы сборки
+    Client = None
+
+DATA_DIR = Path(config.DB_PATH).parent
+SESSION = DATA_DIR / "max_user.db"
+SELF_CACHE = DATA_DIR / "max_user_self.json"
+JOURNAL_STATE = DATA_DIR / "max_user_journal_state.json"
+
+
+def session_exists() -> bool:
+    return SESSION.exists()
+
+
+def status() -> dict:
+    """Состояние канала «от своего имени» для панели настроек."""
+    chat_id = None
+    try:
+        if SELF_CACHE.exists():
+            chat_id = json.loads(SELF_CACHE.read_text(encoding="utf-8")).get("chat_id")
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "installed": Client is not None,
+        "phone_set": bool(config.MAX_USER_PHONE),
+        "session": session_exists(),
+        "self_chat_id": chat_id,
+        "enabled": bool(config.MAX_SELF_ENABLED),
+        "journal_hours": config.MAX_JOURNAL_HOURS,
+    }
+
+
+def _read_self_chat_id() -> int | None:
+    try:
+        if SELF_CACHE.exists():
+            data = json.loads(SELF_CACHE.read_text(encoding="utf-8"))
+            return int(data.get("chat_id")) if data.get("chat_id") else None
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _own_id(client) -> int | None:
+    me = getattr(client, "me", None)
+    if me is None:
+        return None
+    return (getattr(getattr(me, "contact", None), "id", None)
+            or getattr(me, "id", None))
+
+
+async def _resolve_self_chat(client) -> int:
+    """Куда писать: 1) MAX_SELF_CHAT_ID из .env (владелец создал канал
+    «Traider»), 2) кэш логин-скрипта data/max_user_self.json, 3) чат
+    «с самим собой» (собственный id)."""
+    if config.MAX_SELF_CHAT_ID:
+        return int(config.MAX_SELF_CHAT_ID)
+    cached = _read_self_chat_id()
+    if cached:
+        return cached
+    own = _own_id(client)
+    if own is None:
+        raise RuntimeError(
+            "Не нашли свой чат MAX: запустите МАКС_ВХОД.bat ещё раз (он "
+            "определит ID и запишет его в data/max_user_self.json)")
+    return own
+
+
+def send(text: str) -> dict:
+    """Одна отправка «себе в личку»: connect → send → close (без SMS)."""
+    if Client is None:
+        raise RuntimeError("PyMax не установлен: pip install maxapi-python")
+    if not config.MAX_USER_PHONE:
+        raise RuntimeError("Не задан телефон MAX (Настройки → MAX → «От своего имени»)")
+    if not session_exists():
+        raise RuntimeError(
+            "Сессия MAX не создана: запустите один раз МАКС_ВХОД.bat "
+            "(спросит код из SMS) — дальше работает без кода")
+
+    async def _one_shot() -> dict:
+        client = Client(phone=config.MAX_USER_PHONE,
+                        work_dir=str(DATA_DIR), session_name=SESSION.name)
+        await client.connect()
+        try:
+            chat_id = await _resolve_self_chat(client)
+            await client.send_message(chat_id=chat_id, text=text[:4000])
+            return {"chat_id": chat_id}
+        finally:
+            await client.close()
+
+    return asyncio.run(_one_shot())
+
+
+def send_trade_async(text: str) -> None:
+    """Событие сделки — из отдельного потока, молча."""
+    def _run() -> None:
+        try:
+            send(text)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("MAX self notify: %s", exc)
+
+    threading.Thread(target=_run, daemon=True, name="max-user-notify").start()
+
+
+# ------------------------------ журнал раз в N часов ------------------------------
+
+def compose_journal_text(activity: list[dict], trades: list[dict],
+                         hours: int, since: str) -> str:
+    """Чистая функция сборки текста журнала (тестируется без сети).
+
+    activity — записи data/agent_activity.jsonl новее since ({ts, kind, text});
+    trades — строки agent_trades новее since ({ts, ticker, action, lots,
+    lot_size, price, pnl}).
+    """
+    lines = [f"📒 Журнал за {hours} ч (с {since})"]
+    if trades:
+        lines.append("")
+        lines.append("Сделки:")
+        for t in trades:
+            try:
+                amount = float(t["price"]) * int(t["lots"]) * int(t.get("lot_size") or 1)
+                lines.append(f"  {t['ts'][11:16]} {'🟢' if str(t['action']).upper() == 'BUY' else '🔴'} "
+                             f"{t['ticker']}: {t['lots']} л. × {float(t['price']):.2f} ₽ "
+                             f"= {amount:,.2f} ₽".replace(",", " "))
+            except (TypeError, ValueError, KeyError):
+                lines.append(f"  {t.get('ts', '?')} {t.get('ticker', '?')} {t.get('action', '?')}")
+    if activity:
+        lines.append("")
+        lines.append("Прогоны автопилота:")
+        for a in activity[-30:]:   # хвост важнее: последние 30 событий
+            lines.append(f"  {a.get('ts', '?')[11:16]} {a.get('text', '')}")
+    if len(lines) <= 1:
+        lines.append("")
+        lines.append("Пусто: сделок и событий не было.")
+    text = "\n".join(lines)
+    if len(text) > 3900:   # лимит MAX ~4000
+        text = text[:3850] + "\n…(обрезано)"
+    return text
+
+
+def _read_jsonl_since(path: Path, since: str, limit: int = 200) -> list[dict]:
+    if not path.exists():
+        return []
+    out: list[dict] = []
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if str(rec.get("ts", "")) > since:
+                out.append(rec)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("MAX journal: чтение %s: %s", path.name, exc)
+    return out[-limit:]
+
+
+def _trades_since(since: str, limit: int = 20) -> list[dict]:
+    try:
+        from .database import create_connection
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            rows = conn.execute(
+                "SELECT ts, ticker, action, lots, lot_size, price, pnl "
+                "FROM agent_trades WHERE ts > ? ORDER BY ts LIMIT ?",
+                (since, limit)).fetchall()
+        finally:
+            conn.close()
+        return [dict(zip(["ts", "ticker", "action", "lots", "lot_size",
+                          "price", "pnl"], r)) for r in rows]
+    except Exception as exc:  # noqa: BLE001
+        log.warning("MAX journal: сделки из БД: %s", exc)
+        return []
+
+
+def _journal_since() -> str:
+    """С какой метки копим журнал (после успешной отправки — сдвигаем)."""
+    try:
+        if JOURNAL_STATE.exists():
+            data = json.loads(JOURNAL_STATE.read_text(encoding="utf-8"))
+            return str(data.get("since", ""))
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _save_journal_since(ts: str) -> None:
+    try:
+        JOURNAL_STATE.write_text(json.dumps({"since": ts}), encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("MAX journal: метка: %s", exc)
+
+
+def build_and_send_journal(hours: int) -> bool:
+    """Собирает журнал с последней отправки и шлёт себе. True = отправлено."""
+    since = _journal_since()
+    activity = _read_jsonl_since(DATA_DIR / "agent_activity.jsonl", since)
+    trades = _trades_since(since)
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    text = compose_journal_text(activity, trades, hours, since or "старта")
+    send(text)
+    _save_journal_since(now)
+    return True
+
+
+def journal_loop() -> None:
+    """Каждые MAX_JOURNAL_HOURS часов — журнал себе в MAX (владелец 31.12:
+    «журнал отправлять раз в 3 часа»). Первый — через 3 минуты после старта.
+    Сбой цикла не роняет поток; выключенный канал просто пропускает тик."""
+    while True:
+        hours = max(1, int(config.MAX_JOURNAL_HOURS or 0))
+        time.sleep(180)
+        try:
+            if config.MAX_SELF_ENABLED and session_exists() and config.MAX_USER_PHONE:
+                build_and_send_journal(hours)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("MAX journal loop: %s", exc)
+        time.sleep(hours * 3600 - 180 if hours * 3600 > 180 else 60)

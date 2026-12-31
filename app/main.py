@@ -53,6 +53,7 @@ from .swing_journal import (record_swing, swing_accuracy,
 from .indicators import calculate_indicators
 from .instruments import get_universe, liquidity_order
 from . import max_notify  # уведомления о сделках в MAX (max.ru), волна v30.21
+from . import max_user  # MAX «от своего имени» (PyMax): сделки + журнал, v30.23
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
                          extract_json)
@@ -118,6 +119,14 @@ def _init_db() -> None:
                          name="news-gpt-classify").start()
         log.info("Авто-прогон новостей через GPT запущен: каждые %s ч",
                  config.NEWS_GPT_CLASSIFY_HOURS)
+    # ЖУРНАЛ В MAX «ОТ СВОЕГО ИМЕНИ» раз в MAX_JOURNAL_HOURS ч (v30.23,
+    # владелец 31.12: «в своем чате себе писать события сделок и журнал
+    # отправлять раз в 3 часа»). Поток сам проверяет включённость и сессию.
+    if config.MAX_JOURNAL_HOURS > 0 and max_user.Client is not None:
+        threading.Thread(target=max_user.journal_loop, daemon=True,
+                         name="max-user-journal").start()
+        log.info("Журнал MAX «от своего имени» запущен: каждые %s ч",
+                 config.MAX_JOURNAL_HOURS)
 
 
 # ============================== helpers ==============================
@@ -448,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.22 (31.12: авто-прогон ВСЕХ накопленных новостей через GPT каждые 4 ч (непривязанные — в мусор, привязанные — в выборку направлений); кнопка «📅 Итог дня через GPT» — обзор и мнение по всему дню; MAX-уведомления о сделках + инструкция получения токена)"
+APP_VERSION = "v30.23 (31.12: MAX «от своего имени» через PyMax — события сделок себе/в канал + журнал раз в N ч, вход по SMS один раз МАКС_ВХОД.bat; явный выбор счёта T-Invest — касса и ордера больше не попадают не в тот счёт)"
 
 
 @app.get("/api/health")
@@ -483,6 +492,10 @@ class SettingsIn(BaseModel):
     max_chat_id: str | None = None
     max_user_id: str | None = None
     max_notify_enabled: bool | None = None
+    max_user_phone: str | None = None
+    max_self_enabled: bool | None = None
+    max_journal_hours: float | None = None
+    t_invest_account_id: str | None = None
 
 
 _ENV_KEYS = {
@@ -504,6 +517,10 @@ _ENV_KEYS = {
     "max_chat_id": "MAX_CHAT_ID",
     "max_user_id": "MAX_USER_ID",
     "max_notify_enabled": "MAX_NOTIFY_ENABLED",
+    "max_user_phone": "MAX_USER_PHONE",
+    "max_self_enabled": "MAX_SELF_ENABLED",
+    "max_journal_hours": "MAX_JOURNAL_HOURS",
+    "t_invest_account_id": "T_INVEST_ACCOUNT_ID",
 }
 
 
@@ -544,14 +561,16 @@ def save_settings(body: SettingsIn) -> dict:
         # через cls.*) — setattr на экземпляре создавал тень, и GET /api/settings
         # возвращал старое значение («галочка сама выключается»).
         cfg = type(config)
-        if field in ("sandbox", "allow_real_orders", "max_notify_enabled"):
+        if field in ("sandbox", "allow_real_orders", "max_notify_enabled",
+                     "max_self_enabled"):
             setattr(cfg, env_key.upper(), bool(value))
         elif field == "llm_engine":
             engine = value.strip().lower()
             setattr(cfg, "LLM_ENGINE", engine)
             updates[env_key] = engine
         elif field in ("max_risk_per_trade_rub", "max_issuer_percent",
-                       "daily_max_loss_percent", "min_risk_reward"):
+                       "daily_max_loss_percent", "min_risk_reward",
+                       "max_journal_hours"):
             setattr(cfg, env_key.upper(), float(value))
         elif field == "min_confidence":
             setattr(cfg, "MIN_CONFIDENCE", int(value))
@@ -646,6 +665,42 @@ def max_send_test() -> dict:
         return {"ok": True}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
+
+
+# --- MAX «от своего имени» (PyMax, волна v30.23) ---
+
+@app.get("/api/settings/max-user-status")
+def max_user_status() -> dict:
+    """Состояние канала «от своего имени»: библиотека/телефон/сессия/чат."""
+    return max_user.status()
+
+
+@app.post("/api/settings/test-max-user")
+def test_max_user() -> dict:
+    """Тестовое сообщение СЕБЕ от своего имени (PyMax)."""
+    try:
+        max_user.send("✅ market-assistant подключён к вашему MAX от вашего "
+                      "имени. Сюда придут события сделок и журнал раз в "
+                      f"{config.MAX_JOURNAL_HOURS} ч.")
+        return {"ok": True}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+
+
+# --- Явный счёт T-Invest (волна v30.23, урок 31.12) ---
+
+@app.get("/api/settings/tinkoff-accounts")
+def tinkoff_accounts() -> dict:
+    """Список счетов токена: владелец видит, какой счёт сейчас «первый»,
+    и может закрепить нужный (касса считалась не с того счёта)."""
+    if not config.T_INVEST_TOKEN:
+        return {"ok": False, "error": "Токен T-Invest не задан", "accounts": []}
+    try:
+        accounts = _client().get_accounts()
+        return {"ok": True, "accounts": accounts,
+                "pinned": config.T_INVEST_ACCOUNT_ID}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc), "accounts": []}
 
 
 def _portfolio_with_retry() -> dict:
@@ -3002,6 +3057,10 @@ def _log_trade(ticker: str, action: str, lots: int, lot_size: int, price: float,
     if config.MAX_NOTIFY_ENABLED and config.MAX_BOT_TOKEN and (
             config.MAX_CHAT_ID or config.MAX_USER_ID):
         max_notify.send_trade_async(max_notify.format_trade(
+            ticker, action, lots, lot_size, price, pnl, source, reason))
+    # волна v30.23: тот же текст — себе в личку от СВОЕГО имени (PyMax)
+    if config.MAX_SELF_ENABLED:
+        max_user.send_trade_async(max_notify.format_trade(
             ticker, action, lots, lot_size, price, pnl, source, reason))
 
 

@@ -2708,3 +2708,58 @@ def test_news_unmarked_and_day_pool(tmp_path):
     day = news_of_day(conn)
     assert [i["link"] for i in day] == ["u1"]
     conn.close()
+
+
+# ------------------- v30.23: MAX «от своего имени» (PyMax) -------------------
+
+def test_max_user_compose_journal():
+    """Сборка журнала: сделки + события, пустой случай, обрезка по лимиту MAX."""
+    from app import max_user
+    trades = [{"ts": "2026-12-31 12:00:01", "ticker": "SBER", "action": "BUY",
+               "lots": 2, "lot_size": 10, "price": 315.4, "pnl": None}]
+    activity = [{"ts": "2026-12-31 12:05:00", "kind": "done",
+                 "text": "скан биржи: 166 бумаг — советов 0"}]
+    text = max_user.compose_journal_text(activity, trades, 3, "2026-12-31 09:00:00")
+    assert "Журнал за 3 ч" in text
+    assert "SBER" in text and "🟢" in text and "6 308" in text  # 2 л. × 10 × 315.4
+    assert "скан биржи" in text
+    # пусто — честное «Пусто»
+    empty = max_user.compose_journal_text([], [], 3, "")
+    assert "Пусто" in empty
+    # переполнение — обрезано с пометкой, в лимите MAX
+    big = max_user.compose_journal_text(
+        [{"ts": "2026-12-31 12:00:00", "kind": "x", "text": "событие" * 200}] * 40,
+        [], 3, "")
+    assert len(big) <= 3900 and "обрезано" in big
+
+
+def test_max_user_session_and_status(tmp_path, monkeypatch):
+    """session_exists смотрит в data/max_user.db; status отдаёт всё для панели."""
+    from app import max_user
+    fake = tmp_path / "max_user.db"
+    monkeypatch.setattr(max_user, "SESSION", fake, raising=False)
+    assert not max_user.session_exists()
+    fake.write_text("stub")
+    assert max_user.session_exists()
+    st = max_user.status()
+    assert set(st) >= {"installed", "phone_set", "session", "enabled",
+                       "journal_hours", "self_chat_id"}
+
+
+def test_max_user_resolve_chat_priority(monkeypatch):
+    """Куда писать: .env MAX_SELF_CHAT_ID → кэш логин-скрипта → свой id."""
+    import asyncio
+    from app import max_user
+
+    class _Me:
+        id = 777
+
+    class _Client:
+        me = _Me()
+
+    monkeypatch.setattr(max_user.config, "MAX_SELF_CHAT_ID", "555", raising=False)
+    assert asyncio.run(max_user._resolve_self_chat(_Client())) == 555
+    monkeypatch.setattr(max_user.config, "MAX_SELF_CHAT_ID", "", raising=False)
+    monkeypatch.setattr(max_user, "SELF_CACHE", max_user.Path("/nonexistent"),
+                        raising=False)
+    assert asyncio.run(max_user._resolve_self_chat(_Client())) == 777
