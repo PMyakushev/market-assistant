@@ -5832,7 +5832,7 @@ def git_pull() -> dict:
     if staged.strip():
         msg = f"Журналы автоторговли {datetime.now(_MSK).strftime('%d.%m %H:%M')}"
         parts.append(_git_or_400(["commit", "-m", msg]))
-    parts.append(_git_or_400(["pull", "--no-rebase", "-X", "theirs"]))
+    parts.append(_git_or_400(["pull", "--no-rebase", "--autostash", "-X", "theirs"]))
     if staged.strip():
         code, push_out = _git(["push"])
         if code == 0 and push_out and "up-to-date" not in push_out.lower():
