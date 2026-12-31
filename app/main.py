@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.31.1 (31.12 НАЙДЕН КОРЕНЬ «Обновить → HTTP 500, бэкенд умер», обе машины: бэкенд из .venv — это ДВА процесса (venv-launcher и его ребёнок-интерпретатор, слушающий порт); киллер кнопки по cmdline 'run\\.py' убивал НАШ launcher, а launcher держит ребёнка в job object kill-on-close — бэкенд умирал посреди запроса, wrapper даже не рождался. Теперь киллер исключает и родителя (os.getppid). Проверено живым прогоном: кнопка отвечает 200, новый бэкенд поднимается и не умирает; 252 passed)"
+APP_VERSION = "v30.32.0 (31.12 КОРЗИНА — схема владельца: новости копятся в корзине → прогон GPT забирает ВЕСЬ пул пачками по 100 (а не по 100 с остатком на следующий раз) → кучка «не биржа» стирается насовсем, кучка «биржа» с метками тикеров/знака живёт в блоке «Направление» и в автопилоте → корзина пустеет и копится заново. Новое: /api/news/inbox (корзина = только ждущее GPT), кнопка «🧠 Разобрать корзину», время выхода новости в выборке по тикерам (last_ts + events — можно сопоставлять колебания биржи с новостями); 255 passed)"
 
 
 @app.get("/api/health")
@@ -4270,51 +4270,63 @@ _CLASSIFY_BATCH = 100
 def _run_news_gpt_classify() -> dict:
     """Общий механизм прогона новостей через GPT (ручник + авто-каждые 3 ч).
 
-    Пул — ВСЕ новости, которые копит сборщик в БД и у которых ещё нет
-    вердикта (news_list_unmarked, до 100 за заход; следующий прогон
-    доберёт остальные). Каждой GPT назначает тикер(ы) MOEX и знак:
-    «+»/«−»/«0» или «ПУСТО». Привязанные — в ленту и выборку направлений,
-    непривязанные («ПУСТО») удаляются НАВСЕГДА из ленты И из БД
-    (владелец 31.12: «новости, которые не влияют, авто удаляются из ленты
-    и памяти»).
+    31.12, владелец («схема корзины»): «берём ВСЕ новости из корзины и
+    прогоняем через GPT, делим на две кучи — что не касается биржи,
+    удаляем; что касается — переезжает в блок "Направление" с метками
+    тикеров и знака. Корзина по сути всегда пустая: копится, прогон,
+    кучка удаляется, кучка переезжает». Поэтому гоняем пул ПОЛНОСТЬЮ:
+    пачками по 100, пока неразмеченных не останется. «ПУСТО» стирается
+    из БД насовсем, размеченные питают «Направление» и автопилот.
     """
-    conn = create_connection(str(config.DB_PATH))
-    try:
-        items = news_list_unmarked(conn, limit=_CLASSIFY_BATCH)
-    finally:
-        conn.close()
-    if not items:
+    total = classified = empty = purged = 0
+    answer = ""
+    for _batch in range(8):   # предохранитель: максимум 800 новостей за прогон
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            items = news_list_unmarked(conn, limit=_CLASSIFY_BATCH)
+        finally:
+            conn.close()
+        if not items:
+            break            # корзина пуста — разметили всё
+        try:
+            answer = gpt_advisor.ask(_news_gpt_classify_question(items),
+                                     timeout=600)
+        except Exception as exc:  # noqa: BLE001 — GPT может лежать, это не 500
+            if total:
+                break        # часть уже уехала — отдаём, что успели
+            return {"ok": False, "error": f"GPT недоступен: {exc}",
+                    "count": len(items)}
+        parsed = _parse_news_gpt_classify(answer)
+        saved = 0
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            for i, it in enumerate(items, 1):
+                v = parsed.get(i)
+                if not v:
+                    continue
+                save_news_gpt(conn, it["link"], v["tickers"],
+                              v["sentiment"], v["note"])
+                saved += 1
+            # v30.28: мусор («ПУСТО») — не спрятать, а СТЕРЕТЬ из памяти (БД):
+            # пул самоочищается, разметка остаётся чистой выборкой для LLM
+            cur = conn.execute("DELETE FROM news WHERE gpt_sentiment = 'empty'")
+            purged += cur.rowcount or 0
+            conn.commit()
+        finally:
+            conn.close()
+        total += len(items)
+        classified += saved
+        empty += sum(1 for v in parsed.values() if v["sentiment"] == "empty")
+        if not saved:
+            break   # GPT ответил, но ни одна строка не распарсилась —
+                    # повтор по тем же новостям смысла не имеет
+    if not total:
         return {"ok": True, "total": 0, "classified": 0, "empty": 0,
                 "purged": 0, "answer": "",
-                "note": "все новости в копилке уже размечены"}
-    try:
-        answer = gpt_advisor.ask(_news_gpt_classify_question(items),
-                                 timeout=600)
-    except Exception as exc:  # noqa: BLE001 — GPT может лежать, это не 500
-        return {"ok": False, "error": f"GPT недоступен: {exc}",
-                "count": len(items)}
-    parsed = _parse_news_gpt_classify(answer)
-    saved = 0
-    conn = create_connection(str(config.DB_PATH))
-    try:
-        for i, it in enumerate(items, 1):
-            v = parsed.get(i)
-            if not v:
-                continue
-            save_news_gpt(conn, it["link"], v["tickers"],
-                          v["sentiment"], v["note"])
-            saved += 1
-        # v30.28: мусор («ПУСТО») — не спрятать, а СТЕРЕТЬ из памяти (БД):
-        # пул самоочищается, разметка остаётся чистой выборкой для LLM
-        cur = conn.execute("DELETE FROM news WHERE gpt_sentiment = 'empty'")
-        purged = cur.rowcount or 0
-        conn.commit()
-    finally:
-        conn.close()
-    empty = sum(1 for v in parsed.values() if v["sentiment"] == "empty")
-    agent._log_act("gpt", f"прогон новостей: {len(items)} шт, разметил {saved} "
+                "note": "корзина пуста — все новости уже размечены"}
+    agent._log_act("gpt", f"прогон корзины: {total} шт, разметил {classified} "
                           f"(в мусор {empty}, стёрто из БД {purged})")
-    return {"ok": True, "total": len(items), "classified": saved,
+    return {"ok": True, "total": total, "classified": classified,
             "empty": empty, "purged": purged, "answer": answer}
 
 
@@ -4447,12 +4459,19 @@ def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
     по каждой бумаге — сколько «+» и «−» новостей, итоговое направление
     (dir: up/down/flat) и сила 1–5 (сеть перевешивает одиночку). Один и
     тот же кусок новостей в GPT НЕ уходит повторно — таблица растёт из
-    копилки разметки (владелец 31.12)."""
+    копилки разметки (владелец 31.12).
+
+    31.12, владелец («время выхода уходит в выборку по тикерам — чтобы
+    потом смотреть, как из-за новостей колебалась биржа»): каждая строка
+    несёт ХРОНОЛОГИЮ новостей бумаги — events [{ts, sent, note}] (свежие
+    сверху) и время последней новости last_ts. Время — то же, что и в
+    лентах (день, время выхода), метки живут в БД и переезжают вместе с
+    новостью в «Направление»."""
     try:
         conn = create_connection(str(config.DB_PATH))
         try:
             rows = conn.execute(
-                "SELECT gpt_tickers, gpt_sentiment, gpt_note FROM news "
+                "SELECT gpt_tickers, gpt_sentiment, gpt_note, ts FROM news "
                 "WHERE ts >= datetime('now', 'localtime', ?) "
                 "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
                 "AND gpt_sentiment IN ('pos','neg','neutral') "
@@ -4462,17 +4481,25 @@ def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
     except Exception:  # noqa: BLE001 — без БД просто пустая таблица
         return []
     agg: dict[str, dict] = {}
-    for tick, sent, note in rows:
+    for tick, sent, note, ts in rows:
         s = {"pos": "pos", "neg": "neg"}.get(str(sent or ""), "neutral")
         for t in _split_gpt_tickers(tick):
             if not re.fullmatch(r"[A-Z0-9_]{2,12}", t):
                 continue
             a = agg.setdefault(t, {"pos": 0, "neg": 0, "neutral": 0,
-                                   "news": 0, "notes": []})
+                                   "news": 0, "notes": [], "events": [],
+                                   "last_ts": ""})
             a[s] += 1
             a["news"] += 1
             if note and note not in a["notes"] and len(a["notes"]) < 3:
                 a["notes"].append(str(note))
+            # хронология события: день и время выхода новости
+            ev_ts = str(ts or "")
+            if ev_ts > a["last_ts"]:
+                a["last_ts"] = ev_ts
+            if len(a["events"]) < 12:
+                a["events"].append({"ts": ev_ts, "sent": s,
+                                    "note": str(note or "")[:60]})
     out = []
     for t, a in agg.items():
         net = a["pos"] - a["neg"]
@@ -4482,6 +4509,8 @@ def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
             "strength": min(5, max(1, abs(net) + (1 if a["news"] >= 3 else 0))),
             "pos": a["pos"], "neg": a["neg"], "news": a["news"],
             "note": " • ".join(a["notes"]),
+            "last_ts": a["last_ts"],
+            "events": a["events"],
         })
     # сверху — самые сильные движения (в любую сторону), затем остальные
     out.sort(key=lambda r: (-int(r["strength"]), r["ticker"]))
@@ -4527,6 +4556,24 @@ def news_gpt_tickers() -> dict:
                           f"(стёрто {purged_n}); таблица по 24 ч: {len(rows)} бумаг")
     return {"ok": True, "sent": sent_n, "classified": classified_n,
             "empty": empty_n, "purged": purged_n, "rows": rows}
+
+
+@app.get("/api/news/inbox")
+def news_inbox_ep(limit: int = 300) -> dict:
+    """КОРЗИНА (31.12, владелец — «схема корзины»): что ЖДЁТ прогона GPT.
+
+    Возвращает только неразмеченный пул из БД (не срез RSS!): новости
+    копятся здесь → прогон (кнопка или авто каждые 3 ч) → мусор стирается,
+    биржевые с метками тикеров и знакомо «переезжают» в блок «Направление».
+    После прогона корзина пустеет и копится заново.
+    """
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        items = news_list_unmarked(conn, limit=max(1, min(int(limit), 1000)))
+    finally:
+        conn.close()
+    items.sort(key=lambda x: str(x.get("ts") or ""), reverse=True)
+    return {"count": len(items), "news": items}
 
 
 # ============================== экономика → курс рубля ==============================

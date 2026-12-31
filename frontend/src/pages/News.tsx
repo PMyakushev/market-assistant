@@ -153,7 +153,7 @@ export default function News() {
   // в БД (питают таблицу, направления и автопилот), «ПУСТО» стирается.
   type TickRow = { ticker: string; dir: 'up' | 'down' | 'flat';
                    strength: number; pos: number; neg: number;
-                   news: number; note: string };
+                   news: number; note: string; last_ts?: string };
   const [gptTick, setGptTick] = useState<{ sent: number; classified: number;
                                            empty: number; purged: number;
                                            rows: TickRow[] } | null>(null);
@@ -177,9 +177,12 @@ export default function News() {
       });
   };
 
+  // КОРЗИНА (31.12, владелец — «схема корзины»): показываем только то, что
+  // ЖДЁТ прогона GPT (неразмеченный пул из БД). После прогона корзина
+  // пустеет: мусор стёрт, биржевые с метками уехали в блок «Направление».
   const load = () => {
     setLoading(true); setError('');
-    api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
+    api.get<{ count: number; news: NewsItem[] }>('/api/news/inbox?limit=300')
       .then((r) => setItems(r.news))
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
@@ -435,24 +438,28 @@ export default function News() {
       </div>
 
       <div className="panel">
-        <h2>🗑 Корзина: все новости → прогон GPT
+        <h2>🗑 Корзина: копилка → прогон GPT → две кучи
           <span style={{ float: 'right' }}>
             <button className="primary" style={{ padding: '2px 10px' }}
-                    title="ЕДИНСТВЕННАЯ GPT-кнопка: отправить GPT все ещё не разобранные новости пула (без повторов). По каждой GPT сам определяет ТИКЕР(ы) MOEX и знак (+/−/0/ПУСТО). Привязанные уходят в «Направление» и в автопилот; пустые стираются из ленты и памяти. Кроме кнопки — авто-прогон каждые 3 часа."
+                    title="Прогнать через GPT ВСЕ новости, скопившиеся в корзине. Делим на две кучи: не касается биржи — стирается насовсем; касается — с метками тикеров и знака переезжает в блок «Направление». После прогона корзина пустеет и копится заново (авто каждые 3 часа)."
                     onClick={askGptTickers} disabled={gptTickBusy}>
-              {gptTickBusy ? '🧠 GPT разбирает свежие новости…' : '🧠 Разобрать свежие новости'}
+              {gptTickBusy ? '🧠 GPT разбирает корзину…' : '🧠 Разобрать корзину'}
             </button>
           </span>
         </h2>
         <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
-          Пул-накопитель: сюда стекают свежие новости всех лент; раз в 3 часа
-          (или кнопкой) они прогоняются через GPT — размеченные уходят в блок
-          «Направление», мусор стирается. После прогона пул копится заново.
+          Схема: новости копятся здесь ({items.length} шт. ждут прогона) →
+          раз в 3 часа или кнопкой ВСЕ прогоняются через GPT → кучка
+          «не биржа» стирается насовсем, кучка «биржа» с метками тикеров,
+          знака и времени выхода переезжает в блок «Направление» (и питает
+          автопилот) → корзина снова пустая и копится. Время выхода новости
+          сохраняется в выборке по тикерам — по нему можно сопоставлять
+          колебания биржи.
         </p>
         {gptTickBusy && (
           <p className="muted" style={{ fontSize: 13 }}>
-            🧠 Отправляю GPT свежие новости пула — по каждой он определит тикеры
-            и знак, пустые сотру из ленты. До нескольких минут…
+            🧠 Прогоняю ВСЮ корзину через GPT пачками по 100 — по каждой новости
+            он определит тикеры и знак, мусор сотру насовсем. До нескольких минут…
           </p>
         )}
         {gptTick !== null && (
@@ -487,6 +494,7 @@ export default function News() {
                                                    whiteSpace: 'nowrap' }}>
                     {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
                     ({r.news} нов.)
+                    {r.last_ts ? ` · последняя ${r.last_ts.slice(5, 16)}` : ''}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
                 </div>

@@ -321,3 +321,114 @@ def test_pull_restart_refuses_conflict_markers(tmp_path, monkeypatch):
     r = client.post("/api/git/pull-restart")
     assert r.status_code == 500
     assert "merge-маркеры" in r.json()["detail"]
+
+
+# ----------------- КОРЗИНА: схема «копилка → GPT → две кучи» -----------------
+
+def _fresh_news_db(path: Path) -> "sqlite3.Connection":
+    """Чистая БД с таблицей news (как init_db делает) + три новости:
+    две биржевые и одна без привязки — пул для прогона."""
+    from app import database as db
+    # check_same_thread=False: TestClient дёргает endpoint из другого потока
+    conn = sqlite3.connect(str(path), check_same_thread=False)
+    db.init_db(conn)
+    for link, title in (("https://x/1", "Сбербанк повысил дивиденды"),
+                        ("https://x/2", "ЦБ поднял ставку на 200 бп"),
+                        ("https://x/3", "Кот вылетел с балкона")):
+        db.create_news(conn, {"ts": "2026-12-31 10:0" + link[-1] + ":00",
+                              "source": "Ъ", "title": title, "link": link})
+    return conn
+
+
+def test_news_inbox_returns_only_unmarked(tmp_path, monkeypatch):
+    """КОРЗИНА (/api/news/inbox): только неразмеченный пул из БД —
+    то, что ждёт прогона GPT. Размеченное в корзину не попадает."""
+    from fastapi.testclient import TestClient
+    from app import main as m
+    conn = _fresh_news_db(tmp_path / "inbox.db")
+    try:
+        from app import database as db
+        db.save_news_gpt(conn, "https://x/1", "SBER", "pos", "ок")
+        conn.commit()
+        monkeypatch.setattr(m, "create_connection", lambda p: conn)
+        client = TestClient(m.app)
+        r = client.get("/api/news/inbox")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["count"] == 2
+        assert {n["link"] for n in body["news"]} == {"https://x/2", "https://x/3"}
+        # свежие сверху
+        assert body["news"][0]["ts"] >= body["news"][-1]["ts"]
+    finally:
+        conn.close()
+
+
+def test_run_news_gpt_classify_drains_whole_pool(tmp_path, monkeypatch):
+    """Прогон опустошает КОРЗИНУ ЦЕЛИКОМ (не по 100 за раз с остатком):
+    биржевые получают вердикты, мусор стирается из БД; повторный прогон
+    честно говорит «корзина пуста»."""
+    from app import main as m
+    db_path = tmp_path / "drain.db"
+    conn = _fresh_news_db(db_path)
+    try:
+        # каждый вызов — НОВОЕ соединение (как в бою): код закрывает его
+        # после каждого блока
+        monkeypatch.setattr(
+            m, "create_connection",
+            lambda p: sqlite3.connect(str(db_path), check_same_thread=False))
+        # пул отдаётся «свежие сверху» (id DESC) → x/3, x/2, x/1:
+        # строка 1 (SBER+) ляжет на x/3, строка 2 (IMOEX−) на x/2,
+        # строка 3 (ПУСТО) на x/1 — мусор сотрётся
+        monkeypatch.setattr(m.gpt_advisor, "ask", lambda *a, **k: (
+            "1 | SBER | + | дивиденды\n"
+            "2 | IMOEX | - | ставка\n"
+            "3 | - | ПУСТО | мусор"))
+        monkeypatch.setattr(m.agent, "_log_act", lambda *a, **k: None)
+        res = m._run_news_gpt_classify()
+        assert res["ok"] and res["total"] == 3 and res["classified"] == 3
+        assert res["purged"] == 1
+        rows = conn.execute(
+            "SELECT link, gpt_sentiment FROM news ORDER BY link").fetchall()
+        assert ("https://x/3", "pos") in rows
+        assert ("https://x/2", "neg") in rows
+        # мусор стёрт физически
+        assert all(link != "https://x/1" for link, _ in rows)
+        # корзина опустела
+        from app import database as db
+        assert db.news_list_unmarked(conn) == []
+        # повторный прогон — пусто
+        res2 = m._run_news_gpt_classify()
+        assert res2["ok"] and res2["total"] == 0
+        assert "пуста" in (res2.get("note") or "")
+    finally:
+        conn.close()
+
+
+def test_gpt_ticker_rows_carry_timestamps(tmp_path, monkeypatch):
+    """Время выхода новости уезжает в выборку по тикерам: last_ts + events
+    — по нему потом сопоставляют колебания биржи с новостями."""
+    from app import main as m
+    from datetime import datetime
+    conn = sqlite3.connect(str(tmp_path / "rows.db"),
+                           check_same_thread=False)
+    try:
+        from app import database as db
+        db.init_db(conn)
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for i, (link, ts) in enumerate((("https://x/1", now),
+                                        ("https://x/2", now))):
+            db.create_news(conn, {"ts": ts, "source": "Ъ",
+                                  "title": f"новость {i}", "link": link})
+        db.save_news_gpt(conn, "https://x/1", "SBER", "pos", "вверх")
+        db.save_news_gpt(conn, "https://x/2", "SBER, GAZP", "neg", "вниз")
+        conn.commit()
+        monkeypatch.setattr(m, "create_connection", lambda p: conn)
+        rows = {r["ticker"]: r for r in m._gpt_ticker_rows(hours=24)}
+        sber = rows["SBER"]
+        assert sber["news"] == 2 and sber["pos"] == 1 and sber["neg"] == 1
+        assert sber["last_ts"] == now
+        assert len(sber["events"]) == 2
+        assert {"ts", "sent", "note"} <= set(sber["events"][0].keys())
+        assert rows["GAZP"]["news"] == 1
+    finally:
+        conn.close()
