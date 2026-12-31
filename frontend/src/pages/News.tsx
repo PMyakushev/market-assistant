@@ -57,6 +57,17 @@ function groupBy<T>(items: T[], key: (t: T) => string): [string, T[]][] {
   return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
 }
 
+// Чёткая структура по дате и времени (владелец 31.12): ts приходит в UTC —
+// показываем ЛОКАЛЬНОЕ время «ДД.ММ ЧЧ:ММ» (дата — если не сегодня)
+function fmtTs(ts: string): string {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return (ts || '').slice(11, 16);
+  const now = new Date();
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (d.toDateString() === now.toDateString()) return hm;
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`;
+}
+
 const DIRECTIONS = ['econ', 'валюта', 'нефтегаз', 'банки', 'металлы', 'тех',
   'ритейл', 'энергетика', 'облигации'];
 const DIRECTION_LABELS: Record<string, string> = {
@@ -187,104 +198,40 @@ export default function News() {
             <button className="primary" style={{ padding: '2px 10px', marginRight: 6 }}
                     title="Горизонтальный анализ: модель пройдёт по КАЖДОЙ открытой позиции и вынесет вердикт — держать / докупать / продавать, с уверенностью, стопом и тейком по каждой. Занимает до минуты на бумагу."
                     onClick={loadReview} disabled={reviewLoading}>
-              {reviewLoading ? '🤖 Модель думает…' : '🤖 Полный разбор моделью'}
+              {reviewLoading ? '🤖 Модель дум…' : '🤖 Полный разбор моделью'}
             </button>
             <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
                     title="Пересчитать тон новостей за 24 ч и горячие слова по каждой открытой позиции (без LLM — мгновенно)"
                     onClick={loadImpact} disabled={impactLoading}>
               {impactLoading ? '…' : '↻'}
             </button>
-            <button className="primary" style={{ padding: '2px 10px', marginRight: 6 }}
-                    title="ЕДИНСТВЕННАЯ GPT-кнопка: отправить GPT все ещё не разобранные новости пула (без повторов). По каждой GPT сам определяет ТИКЕР(ы) MOEX и знак (+/−/0/ПУСТО). Привязанные попадают в таблицу ниже, в направления и в автопилот; пустые стираются из ленты и памяти. Кроме кнопки — авто-прогон каждые 3 часа."
-                    onClick={askGptTickers} disabled={gptTickBusy}>
-              {gptTickBusy ? '🧠 GPT разбирает свежие новости…' : '🧠 Разобрать свежие новости'}
-            </button>
           </span>
         </h2>
         <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
-          По каждой открытой позиции: тон новостей за 24 ч и «горячие слова» —
-          события, которые двигают цену. Привязка умная: новость ловится по
-          названию компании, бренду и фамилии первого лица (полный вес), по
-          отрасли («нефть упала» → всем нефтяникам, ≳ 60%) и по макро
-          («ЦБ поднял ставку» → весь рынок, банкам ≳ 70%). Тревожные позиции —
-          первыми. Наведи на слово — увидишь новость и тип привязки.
+          Одной строкой по каждой открытой позиции: тон новостей за 24 ч
+          (▲ позитив / ▼ негатив). Наведи на тикер — увидишь «горячие слова»:
+          события, которые двигают цену (привязка по компании, отрасли и макро).
         </p>
-        {gptTickBusy && (
-          <p className="muted" style={{ fontSize: 13 }}>
-            🧠 Отправляю GPT свежие новости пула — по каждой он определит тикеры
-            и знак, пустые сотру из ленты. До нескольких минут…
-          </p>
-        )}
-        {gptTick !== null && (
-          <div style={{ border: '1px solid var(--border)', borderRadius: 8,
-                        padding: '10px 14px', marginBottom: 10 }}>
-            <b>📈 На какие тикеры влияют новости — разметка GPT за 24 ч</b>
-            <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
-              в GPT ушло новых: {gptTick.sent}, размечено: {gptTick.classified},
-              {' '}мусора стёрто из ленты и памяти: {gptTick.purged}
-            </span>
-            {gptTick.rows.length === 0 && (
-              <p className="muted" style={{ fontSize: 13 }}>
-                Разметки за сутки ещё нет — запусти прогон ещё раз через пару минут.
-              </p>
-            )}
-            {gptTick.rows.map((r) => {
-              const col = r.dir === 'up' ? '#2e9e5b'
-                : r.dir === 'down' ? '#d64545' : 'var(--muted, #888)';
-              const arrow = r.dir === 'up' ? '↑' : r.dir === 'down' ? '↓' : '•';
-              const bar = '●'.repeat(r.strength) + '○'.repeat(5 - r.strength);
-              return (
-                <div key={r.ticker}
-                     style={{ display: 'flex', gap: 10, alignItems: 'baseline',
-                              padding: '5px 0', borderBottom: '1px dashed var(--border)',
-                              fontSize: 13 }}>
-                  <span style={{ color: col, fontWeight: 700, fontSize: 15,
-                                 width: 16, textAlign: 'center' }}>{arrow}</span>
-                  <b style={{ minWidth: 60 }}>{r.ticker}</b>
-                  <span style={{ color: col, letterSpacing: 1, fontSize: 11,
-                                 minWidth: 60 }}>{bar}</span>
-                  <span className="muted" style={{ fontSize: 11,
-                                                   whiteSpace: 'nowrap' }}>
-                    {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
-                    ({r.news} нов.)
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
         {impact !== null && impact.length === 0 && (
           <p className="muted">Открытых позиций нет — влиять не на что.</p>
         )}
-        {(impact ?? []).map((p) => (
-          <div key={p.ticker}
-               style={{ border: '1px solid var(--border)', borderRadius: 8,
-                        padding: '8px 12px', marginBottom: 8 }}>
-            <div>
-              <b>{p.ticker}</b>
-              <span className="muted" style={{ marginLeft: 6 }}>
-                {p.lots} лот(ов) · PnL {p.pnl ?? '—'} ₽ · тон новостей {p.tone > 0 ? `+${p.tone}` : p.tone}
-              </span>
-            </div>
-            <div style={{ margin: '4px 0' }}>{p.impact}</div>
-            {!!p.hot_words.length && (
-              <div>
-                {p.hot_words.map((h, i) => (
-                  <span key={i}
-                        className={`badge ${h.tone > 0 ? 'ok' : 'block'}`}
-                        style={{ marginRight: 4, fontSize: 11 }}
-                        title={h.via && h.via !== 'company'
-                      ? `${h.title} — привязка: ${h.via}`
-                      : h.title}>
-                    {h.via && h.via !== 'company' ? `≳ ` : ''}
-                    {h.tone > 0 ? '+' : ''}{h.word} ({h.tone > 0 ? '+' : ''}{h.tone})
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+        {!!(impact ?? []).length && (
+          <p style={{ fontSize: 15, lineHeight: 2 }}>
+            {(impact ?? []).map((p) => {
+              const arrow = p.tone > 0 ? '▲' : p.tone < 0 ? '▼' : '•';
+              const col = p.tone > 0 ? '#2e9e5b' : p.tone < 0 ? '#d64545' : 'var(--muted, #888)';
+              const hot = p.hot_words.slice(0, 3)
+                .map((h) => `${h.tone > 0 ? '+' : ''}${h.word} (${h.tone})`).join(', ');
+              return (
+                <span key={p.ticker} style={{ marginRight: 14, whiteSpace: 'nowrap' }}
+                      title={hot ? `горячие слова: ${hot}` : (p.impact || '')}>
+                  <b>{p.ticker}</b>{' '}
+                  <span style={{ color: col }}>{arrow}{p.tone > 0 ? `+${p.tone}` : p.tone}</span>
+                </span>
+              );
+            })}
+          </p>
+        )}
         {impactLoading && <p className="muted">Считаю влияние…</p>}
         {impact === null && !impactLoading && (
           <p className="muted">Не удалось получить позиции (счёт недоступен?).</p>
@@ -349,10 +296,11 @@ export default function News() {
           </button>
         </div>
         <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
-          Здесь — только то, что GPT разметил по кнопке «🧠 Разобрать свежие
-          новости» (или авто-прогоном каждые 3 ч): тикер(ы), знак и суть
-          каждой новости. Выбрали направление — список перестроился. Эта
-          разметка питает и подборку «Анализа», и автопилот.
+          Здесь — всё, что прошло через GPT (кнопка «🧠 Разобрать свежие
+          новости» в «Корзине» ниже или авто-прогон каждые 3 ч): тикер(ы),
+          знак и суть каждой новости — и свежие, и из копилки за 48 ч.
+          Выбрали направление — список перестроился. Разметка питает
+          и подборку «Анализа», и автопилот.
         </p>
         {error && <div className="error">{error}</div>}
         {dirResp && (
@@ -391,7 +339,7 @@ export default function News() {
                         <li key={i}>
                           <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
                           <div className="news-meta">
-                            {n.source} · {n.ts.slice(11, 16)}
+                            {n.source} · {fmtTs(n.ts)}
                             {' '}<span className={toneClass(n.tone)}>{n.tone > 0 ? '▲' : n.tone < 0 ? '▼' : '—'}</span>
                             {imp > 0 && (
                               <span title={`Вес новости ${imp}/10 (${kindRu[n.impact_kind ?? ''] ?? n.impact_kind}) — влияет на рынок/биржу/компанию`}>
@@ -427,7 +375,65 @@ export default function News() {
       </div>
 
       <div className="panel">
-        <h2>Все новости</h2>
+        <h2>🗑 Корзина: все новости → прогон GPT
+          <span style={{ float: 'right' }}>
+            <button className="primary" style={{ padding: '2px 10px' }}
+                    title="ЕДИНСТВЕННАЯ GPT-кнопка: отправить GPT все ещё не разобранные новости пула (без повторов). По каждой GPT сам определяет ТИКЕР(ы) MOEX и знак (+/−/0/ПУСТО). Привязанные уходят в «Направление» и в автопилот; пустые стираются из ленты и памяти. Кроме кнопки — авто-прогон каждые 3 часа."
+                    onClick={askGptTickers} disabled={gptTickBusy}>
+              {gptTickBusy ? '🧠 GPT разбирает свежие новости…' : '🧠 Разобрать свежие новости'}
+            </button>
+          </span>
+        </h2>
+        <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
+          Пул-накопитель: сюда стекают свежие новости всех лент; раз в 3 часа
+          (или кнопкой) они прогоняются через GPT — размеченные уходят в блок
+          «Направление», мусор стирается. После прогона пул копится заново.
+        </p>
+        {gptTickBusy && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            🧠 Отправляю GPT свежие новости пула — по каждой он определит тикеры
+            и знак, пустые сотру из ленты. До нескольких минут…
+          </p>
+        )}
+        {gptTick !== null && (
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                        padding: '10px 14px', marginBottom: 10 }}>
+            <b>📈 На какие тикеры влияют новости — разметка GPT за 24 ч</b>
+            <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
+              в GPT ушло новых: {gptTick.sent}, размечено: {gptTick.classified},
+              {' '}мусора стёрто из ленты и памяти: {gptTick.purged}
+            </span>
+            {gptTick.rows.length === 0 && (
+              <p className="muted" style={{ fontSize: 13 }}>
+                Разметки за сутки ещё нет — запусти прогон ещё раз через пару минут.
+              </p>
+            )}
+            {gptTick.rows.map((r) => {
+              const col = r.dir === 'up' ? '#2e9e5b'
+                : r.dir === 'down' ? '#d64545' : 'var(--muted, #888)';
+              const arrow = r.dir === 'up' ? '↑' : r.dir === 'down' ? '↓' : '•';
+              const bar = '●'.repeat(r.strength) + '○'.repeat(5 - r.strength);
+              return (
+                <div key={r.ticker}
+                     style={{ display: 'flex', gap: 10, alignItems: 'baseline',
+                              padding: '5px 0', borderBottom: '1px dashed var(--border)',
+                              fontSize: 13 }}>
+                  <span style={{ color: col, fontWeight: 700, fontSize: 15,
+                                 width: 16, textAlign: 'center' }}>{arrow}</span>
+                  <b style={{ minWidth: 60 }}>{r.ticker}</b>
+                  <span style={{ color: col, letterSpacing: 1, fontSize: 11,
+                                 minWidth: 60 }}>{bar}</span>
+                  <span className="muted" style={{ fontSize: 11,
+                                                   whiteSpace: 'nowrap' }}>
+                    {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
+                    ({r.news} нов.)
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div className="row">
           <button className="secondary" onClick={load}
                   title="Загрузить свежие новости всех лент, сгруппированные блоками по источникам">Обновить</button>
@@ -472,7 +478,7 @@ export default function News() {
                         {n.gpt_note ? ` · ${n.gpt_note}` : ''}
                       </div>
                     )}
-                    <div className="news-meta">{n.ts.slice(11, 16)}</div>
+                    <div className="news-meta">{fmtTs(n.ts)}</div>
                   </li>
                 ))}
               </ul>

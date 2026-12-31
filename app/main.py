@@ -62,7 +62,7 @@ from .news import (add_gpt_keywords, digest_for_ticker, direction_digest,
                    direction_summary_prompt, extract_gpt_keywords,
                    DIRECTION_KEYWORDS, econ_digest, econ_summary_prompt, fetch_news,
                    hot_words_for, hot_words_text, impact_of, load_gpt_keywords,
-                   match_ticker_detail, news_gpt_prompt, news_tone,
+                   match_direction, match_ticker_detail, news_gpt_prompt, news_tone,
                    normalize_direction, prune_noise as news_prune_noise,
                    TICKER_KEYWORDS, WEIGHT_COMPANY)
 from .prompt_builder import build_user_prompt, load_system_prompt
@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.28.0 (31.12: конвейер новостей одним циклом — единственная GPT-кнопка «Разобрать свежие новости» (пул 3 часа → прогон → тикер+знак по каждой от GPT → мусор стирается из ленты И из БД), авто-прогон каждые 3 ч, направления показывают только размеченное GPT; вопрос GPT требует переводить компании в тикеры MOEX)"
+APP_VERSION = "v30.29.0 (31.12: вкладка Новости = 3 блока по схеме владельца — «Как новости влияют на твои позиции» одной строкой, «Направление: выберите» со ВСЕЙ копилкой GPT-разметки за 48 ч (не только свежий срез лент), «🗑 Корзина: все новости → прогон GPT» с единственной GPT-кнопкой; строгий хронологический порядок новостей и локальное время ДД.ММ ЧЧ:ММ)"
 
 
 @app.get("/api/health")
@@ -4038,8 +4038,11 @@ def news(limit: int = 40, include_empty: bool = False) -> dict:
     if not include_empty:
         items = [it for it in items
                  if it.get("gpt_sentiment") != "empty"]
-    # сверху — то, что реально двигает: макро/биржа/сильные триггеры
-    items.sort(key=lambda x: -int(x.get("impact") or 0))
+    # v30.29 (владелец: «должна быть чёткая структура по дате и времени»):
+    # строгий хронологический порядок — свежие сверху (весimpact остаётся
+    # бейджем ⚡ на каждой новости, но не перемешивает список)
+    items.sort(key=lambda x: str(x.get("ts") or x.get("published") or ""),
+               reverse=True)
     return {"count": len(items), "news": items}
 
 
@@ -4051,7 +4054,7 @@ def _news_gpt_question(items: list[dict]) -> str:
     ты просто спрашиваешь его») + открытый вопрос."""
     lines = []
     for i, it in enumerate(items, 1):
-        ts = str(it.get("published") or it.get("dt") or "")[:16]
+        ts = str(it.get("ts") or it.get("published") or it.get("dt") or "")[:16]
         src = str(it.get("source") or it.get("feed") or "").strip()
         title = " ".join(str(it.get("title") or "").split())[:160]
         lines.append(f"{i}. {ts} {src}: {title}")
@@ -4122,7 +4125,7 @@ def _news_gpt_classify_question(items: list[dict]) -> str:
     ОПРАВДАНЫ: нам нужна разметка, которую можно распарсить)."""
     lines = []
     for i, it in enumerate(items, 1):
-        ts = str(it.get("published") or it.get("dt") or "")[:16]
+        ts = str(it.get("ts") or it.get("published") or it.get("dt") or "")[:16]
         src = str(it.get("source") or it.get("feed") or "").strip()
         title = " ".join(str(it.get("title") or "").split())[:160]
         lines.append(f"{i}. {ts} {src}: {title}")
@@ -4484,6 +4487,35 @@ def news_direction(name: str, hours: int = 24) -> dict:
     digest = (econ_digest(hours=hours) if normalize_direction(name) == "econ"
               else direction_digest(name, hours=hours))
     items = digest.get("items") or []
+    # v30.29 (владелец: «тут все новости, уже прошедшие через GPT с метками
+    # тикеров»): дополняем свежий срез RSS копилкой GPT-разметки из БД за 48 ч
+    # — размеченная новость видна в направлении, даже если ушла из лент RSS.
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            rows = conn.execute(
+                "SELECT ts, source, title, link, gpt_tickers, gpt_sentiment, "
+                "gpt_note FROM news "
+                "WHERE gpt_sentiment IN ('pos','neg','neutral') "
+                "AND ts >= datetime('now', 'localtime', '-48 hours') "
+                "ORDER BY id DESC LIMIT 300").fetchall()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 — без БД только свежий срез
+        rows = []
+    seen = {str(i.get("link") or "") for i in items}
+    for ts, source, title, link, tick, sent, note in rows:
+        if str(link or "") in seen:
+            continue
+        if match_direction(str(title or ""), name):
+            items.append({
+                "ts": ts, "source": source, "title": title, "link": link,
+                "theme": "GPT-копилка", "impact": 0,
+                "tone": 1 if sent == "pos" else -1 if sent == "neg" else 0,
+                "gpt_tickers": tick or "", "gpt_sentiment": sent,
+                "gpt_note": note or "",
+            })
+    items.sort(key=lambda i: str(i.get("ts") or ""), reverse=True)
     if items:
         try:
             conn = create_connection(str(config.DB_PATH))

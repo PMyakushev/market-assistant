@@ -2868,6 +2868,43 @@ def test_only_gpt_marked_filter():
     assert [i["link"] for i in out] == ["a", "b", "c"]
 
 
+def test_news_direction_merges_gpt_pool(tmp_path, monkeypatch):
+    """«Направление» собирает и свежий срез RSS, и копилку GPT-разметки из БД
+    за 48 ч (владелец 31.12: «тут все новости, уже прошедшие через GPT»),
+    показывая только размеченное."""
+    import datetime as _dt
+    from app import config as cfg
+    from app import main
+    db = tmp_path / "news_dir.db"
+    conn = main.create_connection(str(db))
+    main.init_db(conn)
+    now = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for link, title, tick, sent in [
+            ("d1", "Сбербанк поднял дивиденды", "SBER", "pos"),
+            ("d2", "Кот вышел в поле", "-", "pos")]:  # d2 не по банкам
+        conn.execute("INSERT INTO news(ts, source, title, link) VALUES(?,?,?,?)",
+                     (now, "Тест", title, link))
+        main.save_news_gpt(conn, link, tick, sent, "суть")
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(cfg.config, "DB_PATH", db, raising=False)
+    # свежий срез RSS: одна неразмеченная банковская новость (в выборку НЕ попадёт)
+    monkeypatch.setattr(
+        main, "direction_digest",
+        lambda name, hours=24, **kw: {"direction": name, "count": 1, "tone": 0,
+                                      "items": [{"ts": now, "source": "РБК",
+                                                 "title": "ВТБ отчитался",
+                                                 "link": "r1", "theme": "Банки",
+                                                 "impact": 5, "tone": 0}]},
+        raising=False)
+    res = main.news_direction("банки")
+    links = [i.get("link") for i in res["items"]]
+    assert "d1" in links          # из копилки GPT — в выборке
+    assert "d2" not in links      # нерелевантная направлению — нет
+    assert "r1" not in links      # неразмеченная RSS — нет (ждёт прогон)
+    assert res["count"] == 1
+
+
 def test_max_user_compose_journal():
     """Сборка журнала: сделки + события, пустой случай, обрезка по лимиту MAX."""
     from app import max_user
