@@ -18,6 +18,7 @@ interface DirectionItem {
   ts: string; source: string; title: string; link: string;
   theme: string; impact: string; tone: number;
   impact_kind?: string;
+  gpt_tickers?: string; gpt_sentiment?: string; gpt_note?: string;
   affects?: { companies: string[]; sectors: string[]; macro: boolean };
 }
 
@@ -168,6 +169,22 @@ export default function News() {
       .finally(() => { setGptClassifyBusy(false); load(); });
   };
 
+  // 📅 Итог дня через GPT (владелец 31.12): ВСЕ новости, накопленные за
+  // день → GPT, обзор фактов + его мнение по всему дню.
+  const [gptDay, setGptDay] = useState<{ count: number; answer: string } | null>(null);
+  const [gptDayBusy, setGptDayBusy] = useState(false);
+  const askGptDay = () => {
+    setGptDayBusy(true); setGptDay(null); setError('');
+    api.post<{ ok: boolean; count?: number; answer?: string; error?: string }>(
+      '/api/news/gpt-day')
+      .then((r) => {
+        if (r.ok) setGptDay({ count: r.count ?? 0, answer: r.answer || '' });
+        else setError(r.error || 'GPT не ответил');
+      })
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setGptDayBusy(false));
+  };
+
   const load = () => {
     setLoading(true); setError('');
     api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
@@ -226,9 +243,14 @@ export default function News() {
               {gptImpactBusy ? '🧠 GPT читает новости…' : '🧠 На что влияют новости?'}
             </button>
             <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
-                    title="Прогнать ВСЕ свежие новости через GPT по одной: каждая получит тикер(ы), настроение (+/−/нейтрально) и суть; новости с вердиктом «ПУСТО» исчезнут из ленты. Занимает пару минут."
+                    title="Прогнать ВСЕ накопленные новости через GPT по одной: каждая получит тикер(ы), настроение (+/−/нейтрально) и суть; непривязанные («ПУСТО») исчезнут из ленты. Кроме кнопки — авто-прогон каждые 4 часа."
                     onClick={runGptClassify} disabled={gptClassifyBusy}>
               {gptClassifyBusy ? '🧹 GPT размечает все новости…' : '🧹 Прогнать все через GPT'}
+            </button>
+            <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
+                    title="Отправить GPT ВСЕ новости, накопленные за сегодня, и получить обзор всего дня: факты, главное, его мнение и чего ждать завтра. Печатает несколько минут."
+                    onClick={askGptDay} disabled={gptDayBusy}>
+              {gptDayBusy ? '📅 GPT подводит итог дня…' : '📅 Итог дня через GPT'}
             </button>
           </span>
         </h2>
@@ -255,6 +277,20 @@ export default function News() {
           <p className="badge ok" style={{ fontSize: 13, whiteSpace: 'normal' }}>
             {gptClassifyMsg}
           </p>
+        )}
+        {gptDayBusy && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            📅 Отправляю GPT все новости за день — обзор и мнение по всему дню…
+          </p>
+        )}
+        {gptDay !== null && (
+          <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                        padding: '10px 14px', marginBottom: 10,
+                        whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.5 }}>
+            <b>📅 Итог дня от GPT ({gptDay.count} новостей)</b>
+            {"\n"}
+            {gptDay.answer}
+          </div>
         )}
         {gptImpact !== null && (
           <>
@@ -464,6 +500,16 @@ export default function News() {
                             <div className="muted" style={{ fontSize: 11, marginTop: 2 }}
                                  title="Автоматическая привязка: какие тикеры упоминаются прямо, какие отрасли задевает, касается ли весь рынок. Клик по тикеру — смотреть его график во вкладке «Анализ».">
                               → затрагивает: {aff}
+                            </div>
+                          )}
+                          {n.gpt_sentiment && (
+                            <div className="news-meta" style={{ fontSize: 11, marginTop: 2 }}
+                                 title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
+                              {n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}
+                              {n.gpt_tickers && n.gpt_tickers !== '-' && (
+                                <> → {n.gpt_tickers}</>
+                              )}
+                              {n.gpt_note ? ` · ${n.gpt_note}` : ''}
                             </div>
                           )}
                         </li>

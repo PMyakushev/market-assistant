@@ -41,8 +41,9 @@ from .database import (add_agent_trade, add_journal_review, agent_trades_list,
                        agent_trades_summary, create_connection, create_deal,
                        create_news, forecasts_list, init_db,
                        last_journal_review, load_market_candles,
-                       market_candles_stats, news_gpt_map, save_llm_answer,
-                       save_news_gpt, store_candles, upsert_market_candles)
+                       market_candles_stats, news_gpt_map, news_list_unmarked,
+                       news_of_day, save_llm_answer, save_news_gpt,
+                       store_candles, upsert_market_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
                                calibration as forecast_calibration,
                                calibration_for, correction_note,
@@ -109,9 +110,9 @@ def _init_db() -> None:
         log.info("Ежедневный пересчёт точности запущен (09:40 МСК)")
     except Exception as exc:  # noqa: BLE001
         log.warning("daily accuracy: %s", exc)
-    # АВТО-ПРОГОН НОВОСТЕЙ ЧЕРЕЗ GPT каждые 3 часа (v30.21, владелец 31.12:
-    # «новости все за каждые 3 часа прогоняем через GPT помимо ручника»).
-    # Интервал задаётся NEWS_GPT_CLASSIFY_HOURS в .env; 0 = выключить.
+    # АВТО-ПРОГОН НОВОСТЕЙ ЧЕРЕЗ GPT каждые 4 часа (v30.22, владелец 31.12:
+    # «все новости, которые копишь, прогоняй через GPT каждые 4 часа помимо
+    # ручника»). Интервал — NEWS_GPT_CLASSIFY_HOURS в .env; 0 = выключить.
     if config.NEWS_GPT_CLASSIFY_HOURS > 0:
         threading.Thread(target=_news_gpt_classify_loop, daemon=True,
                          name="news-gpt-classify").start()
@@ -447,7 +448,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.21 (31.12: MAX — уведомления о каждой сделке в мессенджер max.ru (Настройки → 💬 MAX); ВСЕ новости через GPT: тикер(ы) + настроение +/−/0, пустые убираются из ленты; автопилот в журнале честно помечен «auto»)"
+APP_VERSION = "v30.22 (31.12: авто-прогон ВСЕХ накопленных новостей через GPT каждые 4 ч (непривязанные — в мусор, привязанные — в выборку направлений); кнопка «📅 Итог дня через GPT» — обзор и мнение по всему дню; MAX-уведомления о сделках + инструкция получения токена)"
 
 
 @app.get("/api/health")
@@ -4049,38 +4050,38 @@ def _parse_news_gpt_classify(answer: str) -> dict[int, dict]:
     return out
 
 
-@app.post("/api/news/gpt-classify")
-def news_gpt_classify() -> dict:
-    """Кнопка «🧹 Прогнать все новости через GPT» на вкладке Новости.
+_CLASSIFY_BATCH = 100
 
-    Берём ВСЕ свежие новости (до 60, дедуп по link), отдаём GPT одним
-    сообщением с построчным форматом ответа, разбираем разметку и пишем
-    вердикт в БД (news.gpt_tickers/gpt_sentiment/gpt_note). Новости с
-    вердиктом «ПУСТО» лента больше не показывает. Кнопка на вкладке
-    Новости; разметка живёт в БД и подхватывается каждым запросом.
+
+def _run_news_gpt_classify() -> dict:
+    """Общий механизм прогона новостей через GPT (ручник + авто-каждые 4 ч).
+
+    Пул — ВСЕ новости, которые копит сборщик в БД и у которых ещё нет
+    вердикта (news_list_unmarked, до 100 за заход; следующий прогон
+    доберёт остальные). Каждой GPT назначает тикер(ы) MOEX и знак:
+    «+»/«−»/«0» или «ПУСТО». Привязанные — в ленту и выборку направлений,
+    непривязанные («ПУСТО») навсегда прячутся из ленты (владелец 31.12:
+    «если новость не привязывается — её в мусор сразу»).
     """
-    items = fetch_news(feeds=_parse_feeds(), limit_per_feed=40)
-    seen: set[str] = set()
-    uniq: list[dict] = []
-    for it in items:
-        link = str(it.get("link") or "")
-        if not link or link in seen:
-            continue
-        seen.add(link)
-        uniq.append(it)
-    uniq = uniq[:60]
-    if not uniq:
-        return {"ok": False, "error": "новостей в лентах нет"}
+    conn = create_connection(str(config.DB_PATH))
     try:
-        answer = gpt_advisor.ask(_news_gpt_classify_question(uniq), timeout=600)
+        items = news_list_unmarked(conn, limit=_CLASSIFY_BATCH)
+    finally:
+        conn.close()
+    if not items:
+        return {"ok": True, "total": 0, "classified": 0, "empty": 0,
+                "answer": "", "note": "все новости в копилке уже размечены"}
+    try:
+        answer = gpt_advisor.ask(_news_gpt_classify_question(items),
+                                 timeout=600)
     except Exception as exc:  # noqa: BLE001 — GPT может лежать, это не 500
         return {"ok": False, "error": f"GPT недоступен: {exc}",
-                "count": len(uniq)}
+                "count": len(items)}
     parsed = _parse_news_gpt_classify(answer)
     saved = 0
     conn = create_connection(str(config.DB_PATH))
     try:
-        for i, it in enumerate(uniq, 1):
+        for i, it in enumerate(items, 1):
             v = parsed.get(i)
             if not v:
                 continue
@@ -4090,31 +4091,84 @@ def news_gpt_classify() -> dict:
     finally:
         conn.close()
     empty = sum(1 for v in parsed.values() if v["sentiment"] == "empty")
-    agent._log_act("gpt", f"прогон новостей: {len(uniq)} шт, разметил {saved} "
-                          f"(пустых {empty})")
-    return {"ok": True, "total": len(uniq), "classified": saved,
+    agent._log_act("gpt", f"прогон новостей: {len(items)} шт, разметил {saved} "
+                          f"(в мусор {empty})")
+    return {"ok": True, "total": len(items), "classified": saved,
             "empty": empty, "answer": answer}
 
 
+@app.post("/api/news/gpt-classify")
+def news_gpt_classify() -> dict:
+    """Кнопка «🧹 Прогнать все новости через GPT» на вкладке Новости."""
+    return _run_news_gpt_classify()
+
+
 def _news_gpt_classify_loop() -> None:
-    """Каждые NEWS_GPT_CLASSIFY_HOURS часов прогоняем ВСЕ новости через GPT
-    (владелец 31.12: «помимо ручника»). Первый прогон — через 5 минут после
-    старта, дальше по расписанию; GPT-окно одно, _ask_lock разруливает
-    наложение с ручными вопросами. Сбой цикла не роняет поток."""
+    """Каждые NEWS_GPT_CLASSIFY_HOURS (по умолчанию 4) часов прогоняем ВСЕ
+    накопленные новости через GPT (владелец 31.12: «все новости, которые
+    копишь, прогоняй через GPT каждые 4 часа помимо ручника»). Первый
+    прогон — через 5 минут после старта; GPT-окно одно, _ask_lock
+    разруливает наложение с ручными вопросами. Сбой цикла не роняет поток."""
     hours = max(1, int(config.NEWS_GPT_CLASSIFY_HOURS))
     _time.sleep(300)   # даём бэкенду и GPT-окну спокойно подняться
     while True:
         try:
-            res = news_gpt_classify()
-            if res.get("ok"):
+            res = _run_news_gpt_classify()
+            if res.get("ok") and res.get("total"):
                 agent._log_act(
                     "gpt",
                     f"⟳ авто-прогон новостей (каждые {hours} ч): разметил "
-                    f"{res.get('classified')}/{res.get('total')}, пустых "
+                    f"{res.get('classified')}/{res.get('total')}, в мусор "
                     f"{res.get('empty')}")
         except Exception as exc:  # noqa: BLE001 — живём дальше
             log.warning("auto news classify: %s", exc)
         _time.sleep(hours * 3600)
+
+
+def _news_gpt_day_question(items: list[dict]) -> str:
+    """«Итог дня»: весь список новостей за день + открытый вопрос — обзор
+    и мнение GPT по всему дню (владелец 31.12: «GPT отдал информацию и
+    своё мнение по всему дню»)."""
+    lines = []
+    for i, it in enumerate(items, 1):
+        ts = str(it.get("ts") or "")[11:16]
+        src = str(it.get("source") or "").strip()
+        title = " ".join(str(it.get("title") or "").split())[:160]
+        lines.append(f"{i}. {ts} {src}: {title}")
+    return (
+        "Привет! Ниже — ВСЕ новости за сегодня, которые накопили наши ленты "
+        "(время, источник, заголовок). Дай итог всего дня, как эксперт по "
+        "рынку: 1) что сегодня произошло по фактам; 2) что из этого "
+        "главное и на что это влияет (акции, сектора, рубль); 3) твоё "
+        "мнение — чего ждать завтра и на что смотреть. Отвечай свободно и "
+        "развёрнуто, как считаешь нужным.\n\n"
+        f"НОВОСТИ ЗА ДЕНЬ ({len(items)} шт.):\n" + "\n".join(lines)
+    )
+
+
+@app.post("/api/news/gpt-day")
+def news_gpt_day() -> dict:
+    """Кнопка «📅 Итог дня через GPT» на вкладке Новости.
+
+    Собираем ВСЕ новости, накопленные сборщиком за сегодня (пустые уже
+    выброшены), отдаём GPT одним списком и просим обзор всего дня +
+    личное мнение. Печатает несколько минут — GPT пишет в своём окне.
+    """
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        items = news_of_day(conn, limit=150)
+    finally:
+        conn.close()
+    if not items:
+        return {"ok": False, "error": "новостей за день в копилке нет"}
+    try:
+        answer = gpt_advisor.ask(_news_gpt_day_question(items), timeout=600)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"GPT недоступен: {exc}",
+                "count": len(items)}
+    agent._log_act("gpt", f"итог дня: {len(items)} новостей, "
+                          f"ответ {len(answer)} зн.")
+    return {"ok": True, "count": len(items), "answer": answer}
 
 
 # ============================== экономика → курс рубля ==============================
@@ -4140,11 +4194,33 @@ def news_directions() -> dict:
 def news_direction(name: str, hours: int = 24) -> dict:
     """Сухая выжимка новостей ПО ЛЮБОМУ НАПРАВЛЕНИЮ: сектор (нефтегаз, банки,
     металлы, тех, ритейл, валюта, облигации), макро (econ) или любой тикер.
-    Выбираете направление — новости и механика влияния перестраиваются под него."""
+    Выбираете направление — новости и механика влияния перестраиваются под него.
+
+    Вердикты GPT (v30.22): привязанные новости идут в выборку направления
+    с тикерами и знаком; непривязанные («ПУСТО») — не показываются вовсе.
+    """
     name = name.strip()
-    if normalize_direction(name) == "econ":
-        return econ_digest(hours=hours)
-    return direction_digest(name, hours=hours)
+    digest = (econ_digest(hours=hours) if normalize_direction(name) == "econ"
+              else direction_digest(name, hours=hours))
+    items = digest.get("items") or []
+    if items:
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            try:
+                gmap = news_gpt_map(conn, [str(i.get("link") or "")
+                                           for i in items])
+            finally:
+                conn.close()
+        except Exception:  # noqa: BLE001 — без БД без разметки
+            gmap = {}
+        for it in items:
+            g = gmap.get(str(it.get("link") or ""))
+            if g:
+                it.update(g)
+        digest["items"] = [i for i in items
+                           if i.get("gpt_sentiment") != "empty"]
+        digest["count"] = len(digest["items"])
+    return digest
 
 
 @app.post("/api/news/direction/{name}/summary")
