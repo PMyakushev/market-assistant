@@ -1658,11 +1658,25 @@ def test_swing_cache_hourly(monkeypatch):
     m._SWING_CACHE.clear()
 
 
-def test_candle_cache_ttl(monkeypatch):
+def test_candle_cache_ttl(monkeypatch, tmp_path):
     """30.12: кэш дневных свечей 10 минут в _fetch_candles — агент сканирует
     рынок каждые 5 минут и выедал лимиты T-Invest API, из-за очереди висели
-    панели («кружок крутится»). Дневные свечи за 10 минут не устаревают."""
+    панели («кружок крутится»). Дневные свечи за 10 минут не устаревают.
+    (Изоляция 31.12: копилка market_candles в боевой БД отдаёт SBER раньше
+    сети — подменяем БД пустой, тест про КЭШ, а не про копилку.)"""
     import app.main as m
+    import sqlite3
+    from app.database import init_db
+    empty_db = tmp_path / "empty.db"
+    conn = sqlite3.connect(str(empty_db))
+    init_db(conn)
+    conn.close()
+    monkeypatch.setattr(m.config, "DB_PATH", empty_db)
+    monkeypatch.setattr(m, "create_connection",
+                        lambda p: sqlite3.connect(str(empty_db)))
+    # копилка market_candles пишет полученное из сети и потом отдаёт сама —
+    # для теста TTL-кэша глушим её (иначе второй период придёт из БД)
+    monkeypatch.setattr(m, "_db_candles_if_fresh", lambda tk, days: None)
     m.candle_cache_clear()
     calls = {"n": 0}
 
@@ -2409,12 +2423,12 @@ def test_git_endpoints(tmp_path, monkeypatch):
     assert st["dirty"] == ["data/agent_log.json"]
     pl = m.git_pull()
     assert pl["ok"] and "Fast-forward" in pl["log"]
-    assert ["pull", "--no-rebase", "-X", "theirs"] in calls
+    assert ["pull", "--no-rebase", "--autostash", "-X", "theirs"] in calls
     # волна 25-фикс: грязные журналы СНАЧАЛА коммитим (иначе git отказывает
     # мерджу: «local changes would be overwritten»), свой коммит — обратно
     # на гит после успешного пула
     assert any(a[:1] == ["commit"] for a in calls)
-    assert calls.index(["pull", "--no-rebase", "-X", "theirs"]) > next(
+    assert calls.index(["pull", "--no-rebase", "--autostash", "-X", "theirs"]) > next(
         i for i, a in enumerate(calls) if a[:1] == ["commit"])
     assert pl["log"].count("main -> main") >= 1   # коммит журналов уехал назад
     ph = m.git_push()

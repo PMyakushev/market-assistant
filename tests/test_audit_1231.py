@@ -290,3 +290,34 @@ def test_git_status_endpoint():
     body = r.json()
     assert body.get("ok") is True
     assert body.get("branch")
+
+
+def test_pull_restart_refuses_conflict_markers(tmp_path, monkeypatch):
+    """Авария 31.12 на локале: main.py с маркерами «<<<<<<<» закоммитили и
+    запушили, бэкенд падал с SyntaxError на старте. Теперь кнопка «⤓
+    Обновить» видит маркеры и ОТКАЗЫВАЕТСЯ перезапускаться (и не убивает
+    живые процессы)."""
+    import subprocess as sp
+    from fastapi.testclient import TestClient
+    from app import main as m
+    base = tmp_path
+    remote = base / "remote.git"
+    sp.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)])
+    repo = base / "repo"
+    repo.mkdir()
+    (repo / "app").mkdir()
+    (repo / ".venv").mkdir()
+    (repo / "app" / "main.py").write_text(
+        "<<<<<<< Updated upstream\nx = 1\n>>>>>>> other\n", encoding="utf-8")
+    for cmd in (["git", "init", "-q", "-b", "main"],
+                ["git", "config", "user.email", "t@t"],
+                ["git", "config", "user.name", "t"],
+                ["git", "add", "-A"], ["git", "commit", "-qm", "init"],
+                ["git", "remote", "add", "origin", str(remote)],
+                ["git", "push", "-qu", "origin", "main"]):
+        sp.run(cmd, cwd=repo, capture_output=True)
+    monkeypatch.setattr(m, "REPO_DIR", repo)
+    client = TestClient(m.app)
+    r = client.post("/api/git/pull-restart")
+    assert r.status_code == 500
+    assert "merge-маркеры" in r.json()["detail"]
