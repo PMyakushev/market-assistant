@@ -127,7 +127,15 @@ def send(text: str) -> dict:
             except Exception:  # noqa: BLE001 — уже закрыт/не открывался
                 pass
 
-    return asyncio.run(_one_shot())
+    # 31.12 (владелец: «отправляю себе тест — 0 реакции»): без таймаута
+    # зависший connect() вешал HTTP-запрос навсегда — UI показывал «тест
+    # уходит» бесконечно. Теперь 90 секунд и честная ошибка.
+    try:
+        return asyncio.run(asyncio.wait_for(_one_shot(), timeout=90))
+    except asyncio.TimeoutError as exc:
+        raise RuntimeError(
+            "MAX не ответил за 90 секунд (сеть/сессия) — попробуй ещё раз "
+            "через пару минут") from exc
 
 
 def send_trade_async(text: str) -> None:
@@ -351,7 +359,16 @@ def _login_run(phone: str) -> None:
             err = ("MAX отклонил код («неверный код»). Введи код из САМОЙ "
                    "СВЕЖЕЙ SMS — каждый клик «Войти» гасит старые коды. "
                    "Если снова не подойдёт — нажми «Войти (SMS)» заново.")
+        elif isinstance(exc, asyncio.TimeoutError) or "timeout" in low:
+            err = ("MAX не подтвердил вход за 3 минуты — сессия не создана. "
+                   "Нажми «Войти (SMS)» заново и введи код из свежей SMS.")
         _login_state.update(status="error", error=err)
+    else:
+        # страховка: поток закончился, а статус так и остался «подключаюсь»
+        if _login_state.get("status") == "connecting":
+            _login_state.update(
+                status="error",
+                error="Вход не завершился — MAX не подтвердил сессию. Запусти вход заново.")
     finally:
         _login_state.pop("provider", None)
 
@@ -363,8 +380,12 @@ async def _login_flow(phone: str, provider: _UiSmsCode) -> None:
     client = Client(phone=phone, work_dir=str(DATA_DIR),
                     session_name=SESSION.name, sms_code_provider=provider, **kwargs)
     try:
-        await client.connect()
-        chat_id = await _resolve_self_chat(client)
+        # 31.12 (владелец: «ввёл код — уже 10 минут подключается»): если MAX
+        # не подтверждает вход, connect() висел вечно и UI показывал
+        # «подключаюсь…» зелёным бесконечно. 3 минуты на весь вход, дальше
+        # честная ошибка в панели.
+        await asyncio.wait_for(client.connect(), timeout=180)
+        chat_id = await asyncio.wait_for(_resolve_self_chat(client), timeout=30)
     finally:
         try:
             await client.close()

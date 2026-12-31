@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, AdvisorAnswer, AdvisorStatus, Settings } from '../api';
 
 interface CollectStatus {
@@ -360,6 +360,10 @@ export default function SettingsPage() {
   const maxLoginPoll = async () => {
     try { setMaxLogin(await api.get<MaxLoginSt>('/api/settings/max-user-login')); } catch { /* старый бэкенд */ }
   };
+  // код уже отправляли в этот вход? MAX переспрашивает код только когда
+  // отклонил введённый; первое «sms» после «Войти» — обычное ожидание SMS,
+  // и вешать на него «код не подошёл» нельзя (владелец 31.12: пугает)
+  const codeSubmitted = useRef(false);
   useEffect(() => {
     // статус входа подтягиваем СРАЗУ при открытии Настроек: если вход уже
     // идёт (владелец перезагрузил страницу), поле кода появляется без
@@ -368,10 +372,13 @@ export default function SettingsPage() {
   }, []);
   useEffect(() => {
     if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms')) {
-      // MAX отклонил код и переспросил → поле кода очищаем под новый ввод
+      // MAX отклонил введённый код и переспросил → чистим поле под новый
       if (maxLogin.status === 'sms') {
         setMaxCode('');
-        setMaxLoginMsg('❌ Код не подошёл — введи код из САМОЙ СВЕЖЕЙ SMS.');
+        setMaxLoginMsg(codeSubmitted.current
+          ? '❌ Код не подошёл — введи код из САМОЙ СВЕЖЕЙ SMS.'
+          : '📱 Ждём SMS с кодом — введи его в поле ниже.');
+        codeSubmitted.current = false;
       }
       const id = setInterval(maxLoginPoll, 2000);
       return () => clearInterval(id);
@@ -410,7 +417,10 @@ export default function SettingsPage() {
     try {
       const r = await api.post<{ ok: boolean; error?: string }>(
         '/api/settings/max-user-login/code', { code: maxCode.trim() });
-      if (r.ok) setMaxLoginMsg('✓ Код принят — жду подтверждения MAX…');
+      if (r.ok) {
+        setMaxLoginMsg('✓ Код принят — жду подтверждения MAX…');
+        codeSubmitted.current = true;
+      }
       else { setMaxLoginMsg(r.error || 'Код не принят'); setError(r.error || 'Код не принят'); }
     } catch (e) {
       setMaxLoginMsg(loginErrText(e));
