@@ -47,6 +47,23 @@ interface MaxChat {
   text?: string;
 }
 
+// MAX «от своего имени» (PyMax): состояние канала
+interface MaxUserStatus {
+  installed: boolean;
+  phone_set: boolean;
+  session: boolean;
+  self_chat_id?: number | null;
+  enabled: boolean;
+  journal_hours: number;
+}
+
+// Счета токена T-Invest (касса считалась не с того счёта — урок 31.12)
+interface TAccount {
+  id: string;
+  type: string;
+  name: string;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [collect, setCollect] = useState<CollectStatus | null>(null);
@@ -65,6 +82,11 @@ export default function SettingsPage() {
   // MAX (max.ru): уведомления о сделках — токен бота + выбранный чат
   const [maxToken, setMaxToken] = useState('');
   const [maxChats, setMaxChats] = useState<MaxChat[]>([]);
+  // MAX «от своего имени» (PyMax): телефон + журнал
+  const [maxPhone, setMaxPhone] = useState('');
+  const [maxUserSt, setMaxUserSt] = useState<MaxUserStatus | null>(null);
+  // Счета T-Invest: закрепить правильный (30049 и «другая сумма»)
+  const [tAccounts, setTAccounts] = useState<TAccount[]>([]);
   const [models, setModels] = useState<string[]>([]);
   const [showToken, setShowToken] = useState(false);
   const [risk, setRisk] = useState({
@@ -334,6 +356,77 @@ export default function SettingsPage() {
     finally { setBusy(''); }
   };
 
+  // ===== MAX «от своего имени» (PyMax): сделки + журнал в свой чат/канал =====
+  const maxUserRefresh = async () => {
+    try {
+      setMaxUserSt(await api.get<MaxUserStatus>('/api/settings/max-user-status'));
+    } catch { /* бэкенд старой версии — просто не показываем блок статуса */ }
+  };
+  useEffect(() => { maxUserRefresh(); }, []);
+  const maxUserSavePhone = async () => {
+    setBusy('mu-phone'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', { max_user_phone: maxPhone.trim() });
+      setSettings(updated); setMaxPhone('');
+      await maxUserRefresh();
+      setMessage('Телефон сохранён. Если сессии ещё нет — запусти МАКС_ВХОД.bat (спросит код из SMS, один раз).');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxUserToggle = async (on: boolean) => {
+    setBusy('mu-toggle'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', { max_self_enabled: on });
+      setSettings(updated);
+      await maxUserRefresh();
+      setMessage(on ? 'Уведомления «от своего имени» включены.' : 'Канал «от своего имени» выключен.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxUserTest = async () => {
+    setBusy('mu-test'); setMessage(''); setError('');
+    try {
+      const r = await api.post<{ ok: boolean; error?: string }>('/api/settings/test-max-user', {});
+      if (r.ok) setMessage('Тест отправлен от твоего имени — гляди в MAX.');
+      else setError(r.error || 'Не удалось отправить');
+      await maxUserRefresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxUserJournal = async (hours: number) => {
+    setBusy('mu-journal'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', { max_journal_hours: hours });
+      setSettings(updated);
+      await maxUserRefresh();
+      setMessage(hours > 0 ? `Журнал в MAX будет приходить раз в ${hours} ч.` : 'Журнал в MAX выключен (события сделок остаются).');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+
+  // ===== Счета токена T-Invest: закрепить правильный =====
+  const loadTAccounts = async () => {
+    setBusy('t-accounts'); setMessage(''); setError('');
+    try {
+      const r = await api.get<{ ok: boolean; accounts?: TAccount[]; error?: string }>(
+        '/api/settings/tinkoff-accounts');
+      if (r.ok && r.accounts) {
+        setTAccounts(r.accounts);
+        setMessage(`Счетов у токена: ${r.accounts.length}. Если касса в приложении не сходится — закрепи тот, что видишь в Т-Инвестициях.`);
+      } else setError(r.error || 'Не удалось получить счета');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const pickAccount = async (id: string) => {
+    setBusy('t-pick'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', { t_invest_account_id: id });
+      setSettings(updated); setTAccounts([]);
+      setMessage(id ? `Счёт закреплён (${id}): касса, позиции и ордера теперь строго по нему.` : 'Закрепление снято — снова берётся первый счёт токена.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+
   // ===== Платный GPT: подключение, «Я вошёл», свободный вопрос =====
   const gptConnect = async () => {
     setBusy('gpt-connect'); setError(''); setGptAns(null);
@@ -442,6 +535,38 @@ export default function SettingsPage() {
             {busy === 'tinkoff' ? 'Проверка...' : 'Проверить токен'}
           </button>
         </div>
+        {/* СЧЁТ ПО УМОЛЧАНИЮ (v30.23): если у токена несколько счетов, «первый»
+            из GetAccounts может быть не тем, что ты видишь в приложении —
+            кассы не сходились, ордера падали 30049 «Пользователь не найден» */}
+        <div className="row" style={{ marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="secondary" onClick={loadTAccounts} disabled={busy !== ''}
+                  title="Показать все счета, к которым у токена есть доступ. Если в приложении Т-Инвестиций у тебя несколько счетов (брокерский, ИИС, копилка) — здесь видно, какой сейчас берётся по умолчанию.">
+            {busy === 't-accounts' ? 'Запрашиваю счета…' : '📋 Мои счета в токене'}
+          </button>
+          {settings.t_invest_account_id
+            ? <span className="badge ok">закреплён счёт: {settings.t_invest_account_id}</span>
+            : <span className="muted" style={{ fontSize: 12 }}>счёт не закреплён — берётся первый из списка токена</span>}
+        </div>
+        {tAccounts.length > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <p className="muted" style={{ margin: '4px 0', fontSize: 13 }}>
+              Нажми на счёт, который видишь в приложении Т-Инвестиций — он станет
+              основным для кассы, позиций и ордеров:
+            </p>
+            {tAccounts.map((a) => (
+              <button key={a.id} className="secondary" style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6 }}
+                      onClick={() => pickAccount(a.id)} disabled={busy !== ''}
+                      title="Закрепить этот счёт (T_INVEST_ACCOUNT_ID в .env). Повторное нажатие после «снять закрепление» не нужно — выбери другой.">
+                {a.name || a.type || 'счёт'} · {a.id}
+              </button>
+            ))}
+            <button className="secondary" style={{ marginBottom: 6 }} onClick={() => pickAccount('')}
+                    disabled={busy !== ''}
+                    title="Убрать закрепление: вернуться к поведению по умолчанию (первый счёт из GetAccounts).">
+              ↩ Снять закрепление (первый счёт токена)
+            </button>
+          </div>
+        )}
         {/* РЕАЛЬНЫЕ ОРДЕРА: тот самый предохранитель, о котором спрашивает Автопилот */}
         <div className="row" style={{ marginTop: 10, alignItems: 'center' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
@@ -541,6 +666,71 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
+
+        {/* ОТ СВОЕГО ИМЕНИ (v30.23): второй канал через PyMax — сообщения
+            приходят от ЛИЧНОГО аккаунта (не от бота) в свой чат/канал «Traider» */}
+        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border, #333)' }}>
+          <h3 style={{ margin: '0 0 6px' }}>От своего имени (без бота, PyMax)
+            {maxUserSt && (
+              <span className={`badge ${maxUserSt.session && maxUserSt.enabled ? 'ok' : 'demo'}`} style={{ marginLeft: 10 }}>
+                {maxUserSt.session
+                  ? (maxUserSt.enabled ? 'включено' : 'сессия есть, выключено')
+                  : 'нужен первый вход (SMS)'}
+              </span>
+            )}
+          </h3>
+          <p className="muted" style={{ margin: '4px 0', fontSize: 13 }}>
+            Сообщения будут приходить <b>от твоего собственного аккаунта</b> в твой
+            канал (например «Traider») — без создания бота. Разница с ботом: тут
+            ещё и <b>журнал автопилота раз в N часов</b>.
+            <br /><b>Подключение (один раз):</b> запусти <b>МАКС_ВХОД.bat</b> в папке
+            проекта → введи телефон → код из SMS → выбери канал «Traider» из
+            списка. Дальше всё работает без кода.
+            <br />⚠ PyMax — неофициальная библиотека: API MAX может измениться,
+            теоретический риск для аккаунта. Всё выключается одной галочкой.
+          </p>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <input
+              type="tel" className="grow" style={{ maxWidth: 240 }}
+              placeholder={settings.max_user_phone_set ? 'телефон сохранён — введите новый, чтобы заменить' : 'телефон MAX (+7XXXXXXXXXX)'}
+              value={maxPhone}
+              onChange={(e) => setMaxPhone(e.target.value)}
+            />
+            <button className="primary" onClick={maxUserSavePhone} disabled={busy !== ''}
+                    title="Сохранить телефон в .env (MAX_USER_PHONE). Сам вход — через МАКС_ВХОД.bat.">
+              {busy === 'mu-phone' ? 'Сохранение...' : 'Сохранить телефон'}
+            </button>
+            <button className="secondary" onClick={maxUserTest} disabled={busy !== ''}
+                    title="Отправить тестовое сообщение от твоего имени в выбранный чат/канал. Требуется МАКС_ВХОД.bat один раз.">
+              {busy === 'mu-test' ? 'Отправляю...' : 'Отправить тест себе'}
+            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!settings.max_self_enabled}
+                     disabled={busy !== ''}
+                     onChange={(e) => maxUserToggle(e.target.checked)} /> включено
+            </label>
+          </div>
+          <div className="row" style={{ marginTop: 8, alignItems: 'center' }}>
+            <label className="muted">Журнал автопилота в MAX:</label>
+            <select
+              value={String(settings.max_journal_hours ?? 3)}
+              onChange={(e) => maxUserJournal(Number(e.target.value))}
+              disabled={busy !== ''}
+              title="Раз в сколько часов присылать журнал (сделки + события автопилота) себе в MAX. 0 = журнал выключен; события сделок приходят независимо.">
+              <option value="1">раз в 1 ч</option>
+              <option value="2">раз в 2 ч</option>
+              <option value="3">раз в 3 ч</option>
+              <option value="4">раз в 4 ч</option>
+              <option value="6">раз в 6 ч</option>
+              <option value="0">выключить журнал</option>
+            </select>
+            {maxUserSt?.self_chat_id ? (
+              <span className="muted" style={{ fontSize: 12 }}>чат: {maxUserSt.self_chat_id}</span>
+            ) : (
+              <span className="muted" style={{ fontSize: 12 }}>чат не выбран — запусти МАКС_ВХОД.bat</span>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="panel">
