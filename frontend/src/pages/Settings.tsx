@@ -361,6 +361,12 @@ export default function SettingsPage() {
     try { setMaxLogin(await api.get<MaxLoginSt>('/api/settings/max-user-login')); } catch { /* старый бэкенд */ }
   };
   useEffect(() => {
+    // статус входа подтягиваем СРАЗУ при открытии Настроек: если вход уже
+    // идёт (владелец перезагрузил страницу), поле кода появляется без
+    // повторного «Войти (SMS)» — тот отвечает «вход уже идёт»
+    maxLoginPoll();
+  }, []);
+  useEffect(() => {
     if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms')) {
       // MAX отклонил код и переспросил → поле кода очищаем под новый ввод
       if (maxLogin.status === 'sms') {
@@ -390,6 +396,9 @@ export default function SettingsPage() {
       } else {
         setMaxLoginMsg(r.error || 'Не удалось запустить вход');
         setError(r.error || 'Не удалось запустить вход');
+        // «вход уже идёт» — подтянуть реальный статус, чтобы ПОЛЕ КОДА
+        // появилось (владелец жаловался: «а куда вводить — нету»)
+        maxLoginPoll();
       }
     } catch (e) {
       setMaxLoginMsg(loginErrText(e));

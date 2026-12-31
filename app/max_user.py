@@ -375,9 +375,15 @@ async def _login_flow(phone: str, provider: _UiSmsCode) -> None:
 
 
 def login_submit_code(code: str) -> dict:
-    """Код из SMS, введённый в Настройках, — провайдеру ждущего connect()."""
+    """Код из SMS, введённый в Настройках, — провайдеру ждущего connect().
+
+    31.12 (владелец: «вход уже идёт — введите код из SMS», и поле кода не
+    принимало): код принимаем и в фазе connecting — MAX мог отклонить
+    первый код и переспросить, а UI на секунду показывал «подключаюсь…».
+    Провайдер версионный: свежий код подхватится следующим get_code().
+    """
     provider = _login_state.get("provider")
-    if provider is None or _login_state["status"] != "sms":
+    if provider is None or _login_state["status"] not in ("sms", "connecting"):
         return {"ok": False,
                 "error": "Вход не запущен или код уже не ждётся — начните заново"}
     provider.submit(code)
