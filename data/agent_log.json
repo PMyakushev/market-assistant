@@ -1,5 +1,4024 @@
 [
  {
+  "ts": "2026-12-31 19:02",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 60.55,
+    "score": 61.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 79.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.4946,
+    "atr_pct": 7.77,
+    "lot_size": 1,
+    "micro_chg": -1.48,
+    "micro_chg_1h": 0.17,
+    "micro_trend": "за 225 мин: -1.48%, последний час: +0.17%",
+    "quant": {
+     "vol_yz_pct": 77.17,
+     "vol_parkinson_pct": 87.14,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 59.8918,
+      "sd": 0.4263,
+      "sigma_pos": 0.49,
+      "bands": {
+       "-2s": 59.0391,
+       "-1s": 59.4654,
+       "+1s": 60.3181,
+       "+2s": 60.7444
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 77.17% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.49σ от VWAP); VWAP 59.8918, полосы {'-2s': 59.0391, '-1s': 59.4654, '+1s': 60.3181, '+2s': 60.7444}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Технические сигналы на покупку с высоким согласием, но рынок в целом движется вниз. Новости нейтральные.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "OZON",
+    "kind": "buy",
+    "price": 3462.5,
+    "score": 53.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 51.7,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 3301.5179,
+    "atr_pct": 3.1,
+    "lot_size": 1,
+    "micro_chg": 0.52,
+    "micro_chg_1h": 0.01,
+    "micro_trend": "за 365 мин: +0.52%, последний час: +0.01%",
+    "quant": {
+     "vol_yz_pct": 27.88,
+     "vol_parkinson_pct": 30.98,
+     "hurst": 0.55,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 3480.7653,
+      "sd": 6.1515,
+      "sigma_pos": 0.77,
+      "bands": {
+       "-2s": 3468.4622,
+       "-1s": 3474.6137,
+       "+1s": 3486.9168,
+       "+2s": 3493.0684
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.88% годовых; Хёрст 0.55 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.77σ от VWAP); VWAP 3480.7653, полосы {'-2s': 3468.4622, '-1s': 3474.6137, '+1s': 3486.9168, '+2s': 3493.0684}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 68,
+    "reason": "Бумага волатильная с глубокими просадками, текущая цена ровно в середине 3-летнего коридора. Технические сигналы на продажу имеют высокое согласие и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MRKC",
+    "kind": "buy",
+    "price": 0.69,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 65.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 0.655,
+    "atr_pct": 3.35,
+    "lot_size": 1000,
+    "micro_chg": 0.23,
+    "micro_chg_1h": 0.84,
+    "micro_trend": "за 165 мин: +0.23%, последний час: +0.84%",
+    "quant": {
+     "vol_yz_pct": 31.1,
+     "vol_parkinson_pct": 35.46,
+     "hurst": 0.59,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.6866,
+      "sd": 0.0032,
+      "sigma_pos": 1.84,
+      "bands": {
+       "-2s": 0.6802,
+       "-1s": 0.6834,
+       "+1s": 0.6897,
+       "+2s": 0.6929
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.1% годовых; Хёрст 0.59 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (1.84σ от VWAP); VWAP 0.6866, полосы {'-2s': 0.6802, '-1s': 0.6834, '+1s': 0.6897, '+2s': 0.6929}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга (1.5 ATR) ниже текущей цены.",
+    "stop_loss_price": 0.655,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MOEX",
+    "kind": "buy",
+    "price": 162.83,
+    "score": 53.3,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 63.9,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 158.6171,
+    "atr_pct": 1.72,
+    "lot_size": 10,
+    "micro_chg": 0.23,
+    "micro_chg_1h": 0.08,
+    "micro_trend": "за 320 мин: +0.23%, последний час: +0.08%",
+    "quant": {
+     "vol_yz_pct": 15.34,
+     "vol_parkinson_pct": 17.31,
+     "hurst": 0.54,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 162.4384,
+      "sd": 0.1179,
+      "sigma_pos": 0.44,
+      "bands": {
+       "-2s": 162.2026,
+       "-1s": 162.3205,
+       "+1s": 162.5564,
+       "+2s": 162.6743
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.34% годовых; Хёрст 0.54 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.44σ от VWAP); VWAP 162.4384, полосы {'-2s': 162.2026, '-1s': 162.3205, '+1s': 162.5564, '+2s': 162.6743}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технический сигнал SELL с высоким согласием и нейтральный тон новостей.",
+    "stop_loss_price": 162.83,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LSNGP",
+    "kind": "buy",
+    "price": 351.7,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 62.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 341.575,
+    "atr_pct": 1.92,
+    "lot_size": 10,
+    "micro_chg": -0.31,
+    "micro_chg_1h": 0.0,
+    "micro_trend": "за 175 мин: -0.31%, последний час: +0.00%",
+    "quant": {
+     "vol_yz_pct": 17.3,
+     "vol_parkinson_pct": 19.2,
+     "hurst": 0.41,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные",
+     "vwap": {
+      "vwap": 351.467,
+      "sd": 1.0975,
+      "sigma_pos": 1.35,
+      "bands": {
+       "-2s": 349.2719,
+       "-1s": 350.3694,
+       "+1s": 352.5645,
+       "+2s": 353.662
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 17.3% годовых; Хёрст 0.41 (возврат к среднему — верь отскокам от границ, пробои чаще ложные); цена в пределах полос (1.35σ от VWAP); VWAP 351.467, полосы {'-2s': 349.2719, '-1s': 350.3694, '+1s': 352.5645, '+2s': 353.662}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга находится ниже текущей цены. GPT: SELL 77% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 341.58,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "GAZP",
+    "kind": "buy",
+    "price": 91.79,
+    "score": 39.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -2.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 88.1761,
+    "atr_pct": 2.62,
+    "lot_size": 10,
+    "micro_chg": -0.25,
+    "micro_chg_1h": -0.2,
+    "micro_trend": "за 360 мин: -0.25%, последний час: -0.20%",
+    "quant": {
+     "vol_yz_pct": 24.15,
+     "vol_parkinson_pct": 27.33,
+     "hurst": 0.56,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 91.6983,
+      "sd": 0.0587,
+      "sigma_pos": -2.02,
+      "bands": {
+       "-2s": 91.5809,
+       "-1s": 91.6396,
+       "+1s": 91.757,
+       "+2s": 91.8157
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 24.15% годовых; Хёрст 0.56 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 91.6983, полосы {'-2s': 91.5809, '-1s': 91.6396, '+1s': 91.757, '+2s': 91.8157}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 83% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 89.3804,
+    "take_profit_price": 92.158,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TMOS@",
+    "kind": "buy",
+    "price": 5.64,
+    "score": 38.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -21.4,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 5.4889,
+    "atr_pct": 1.79,
+    "lot_size": 1,
+    "micro_chg": 0.53,
+    "micro_chg_1h": 0.0,
+    "micro_trend": "за 365 мин: +0.53%, последний час: +0.00%",
+    "quant": {
+     "vol_yz_pct": 24.23,
+     "vol_parkinson_pct": 21.84,
+     "hurst": 0.49,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 5.6232,
+      "sd": 0.0135,
+      "sigma_pos": 1.25,
+      "bands": {
+       "-2s": 5.5962,
+       "-1s": 5.6097,
+       "+1s": 5.6366,
+       "+2s": 5.6501
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 24.23% годовых; Хёрст 0.49 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (1.25σ от VWAP); VWAP 5.6232, полосы {'-2s': 5.5962, '-1s': 5.6097, '+1s': 5.6366, '+2s': 5.6501}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 86% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 5.4889,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "KZOS",
+    "kind": "buy",
+    "error": "database is locked"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 119 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "IVAT",
+    "OZON",
+    "MRKC",
+    "MOEX",
+    "LSNGP",
+    "GAZP",
+    "TMOS@",
+    "KZOS"
+   ],
+   "snoozed": [
+    "GCHE",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB",
+    "FEES",
+    "GECO",
+    "TIRA",
+    "CNRU",
+    "GMKN"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "отложена: GPT: SELL 82% — не для микроколебаний — ещё 185 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 194 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 133 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 134 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 135 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 194 мин"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "отложена: GPT: SELL 87% — не для микроколебаний — ещё 209 мин"
+   },
+   {
+    "ticker": "TMON",
+    "decision": "в запрете автопокупки (кэш/валюта)"
+   },
+   {
+    "ticker": "TIRA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: GPT: HOLD 78% — не для микроколебаний — ещё 103 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 145 мин"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "SBDS",
+    "decision": "отложена: GPT: SELL 86% — не для микроколебаний — ещё 224 мин"
+   },
+   {
+    "ticker": "RNFT",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 165 мин"
+   },
+   {
+    "ticker": "TCNY",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MTLRP",
+    "decision": "отложена: GPT: SELL 85% — не для микроколебаний — ещё 219 мин"
+   },
+   {
+    "ticker": "UNAC",
+    "decision": "отложена: GPT: SELL 84% — не для микроколебаний — ещё 174 мин"
+   },
+   {
+    "ticker": "MTSS",
+    "decision": "отложена: GPT: SELL 76% — не для микроколебаний — ещё 175 мин"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "TGKA",
+    "decision": "отложена: GPT: SELL 88% — не для микроколебаний — ещё 229 мин"
+   },
+   {
+    "ticker": "AKME",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "EQMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "IRKT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "HYDR",
+    "decision": "отложена: GPT: SELL 79% — не для микроколебаний — ещё 229 мин"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "GLRX",
+    "decision": "отложена: GPT: SELL 87% — не для микроколебаний — ещё 230 мин"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TMOS@",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KZOS",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 18:41",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "SBDS",
+    "kind": "buy",
+    "price": 3.17,
+    "score": 46.2,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 3.0889,
+    "atr_pct": 1.6,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 15.17,
+     "vol_parkinson_pct": 15.75,
+     "hurst": 0.51,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.17% годовых; Хёрст 0.51 (случайное блуждание — сигналы слабые, нужны новости/объём).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга активирован. GPT: SELL 86% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 3.0889,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TCNY",
+    "kind": "buy",
+    "price": 13.14,
+    "score": 48.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 5.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 12.975,
+    "atr_pct": 0.84,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 8.95,
+     "vol_parkinson_pct": 9.08
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 8.95% годовых.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Рынок находится в downtrend, что подтверждает сигнал на продажу.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MTLRP",
+    "kind": "buy",
+    "price": 34.6,
+    "score": 46.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 31.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 33.0143,
+    "atr_pct": 3.06,
+    "lot_size": 10,
+    "micro_chg": 0.44,
+    "micro_chg_1h": 0.0,
+    "micro_trend": "за 115 мин: +0.44%, последний час: +0.00%",
+    "quant": {
+     "vol_yz_pct": 33.93,
+     "vol_parkinson_pct": 33.82,
+     "hurst": 0.47,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 34.3631,
+      "sd": 0.0658,
+      "sigma_pos": 0.56,
+      "bands": {
+       "-2s": 34.2315,
+       "-1s": 34.2973,
+       "+1s": 34.4289,
+       "+2s": 34.4947
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 33.93% годовых; Хёрст 0.47 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.56σ от VWAP); VWAP 34.3631, полосы {'-2s': 34.2315, '-1s': 34.2973, '+1s': 34.4289, '+2s': 34.4947}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 85% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 32.56,
+    "take_profit_price": 35.84,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "price": 495.0,
+    "score": 41.5,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 23.6,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 480.3054,
+    "atr_pct": 1.98,
+    "lot_size": 1,
+    "micro_chg": -0.36,
+    "micro_chg_1h": 0.31,
+    "micro_trend": "за 330 мин: -0.36%, последний час: +0.31%",
+    "quant": {
+     "vol_yz_pct": 19.98,
+     "vol_parkinson_pct": 21.31,
+     "hurst": 0.48,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 495.517,
+      "sd": 0.8738,
+      "sigma_pos": 0.38,
+      "bands": {
+       "-2s": 493.7694,
+       "-1s": 494.6432,
+       "+1s": 496.3909,
+       "+2s": 497.2647
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 19.98% годовых; Хёрст 0.48 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.38σ от VWAP); VWAP 495.517, полосы {'-2s': 493.7694, '-1s': 494.6432, '+1s': 496.3909, '+2s': 497.2647}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 486.0132,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGKA",
+    "kind": "buy",
+    "price": 0.0,
+    "score": 41.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 17.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 0.0041,
+    "atr_pct": 3.18,
+    "lot_size": 100000,
+    "micro_chg": -1.03,
+    "micro_chg_1h": -1.31,
+    "micro_trend": "за 80 мин: -1.03%, последний час: -1.31%",
+    "quant": {
+     "vol_yz_pct": 32.72,
+     "vol_parkinson_pct": 35.13,
+     "hurst": 0.42,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные",
+     "vwap": {
+      "vwap": 0.0042,
+      "sd": 0.0,
+      "sigma_pos": -2.06,
+      "bands": {
+       "-2s": 0.0042,
+       "-1s": 0.0042,
+       "+1s": 0.0043,
+       "+2s": 0.0043
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 32.72% годовых; Хёрст 0.42 (возврат к среднему — верь отскокам от границ, пробои чаще ложные); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 0.0042, полосы {'-2s': 0.0042, '-1s': 0.0042, '+1s': 0.0043, '+2s': 0.0043}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Технические сигналы на продажу с высоким согласием и отрицательный микротренд. GPT: SELL 88% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "price": 0.49,
+    "score": 39.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 13.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.4606,
+    "atr_pct": 3.99,
+    "lot_size": 1000,
+    "micro_chg": -0.14,
+    "micro_chg_1h": -0.1,
+    "micro_trend": "за 235 мин: -0.14%, последний час: -0.10%",
+    "quant": {
+     "vol_yz_pct": 36.39,
+     "vol_parkinson_pct": 40.24,
+     "hurst": 0.58,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.4914,
+      "sd": 0.0006,
+      "sigma_pos": -2.02,
+      "bands": {
+       "-2s": 0.4903,
+       "-1s": 0.4909,
+       "+1s": 0.492,
+       "+2s": 0.4925
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 36.39% годовых; Хёрст 0.58 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 0.4914, полосы {'-2s': 0.4903, '-1s': 0.4909, '+1s': 0.492, '+2s': 0.4925}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральный тон новостей. Микротренд отрицательный. GPT: SELL 79% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 0.465,
+    "take_profit_price": 0.54,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "buy",
+    "price": 275.33,
+    "score": 42.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 0.2,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 269.705,
+    "atr_pct": 1.36,
+    "lot_size": 1,
+    "micro_chg": -0.02,
+    "micro_chg_1h": -0.03,
+    "micro_trend": "за 365 мин: -0.02%, последний час: -0.03%",
+    "quant": {
+     "vol_yz_pct": 12.56,
+     "vol_parkinson_pct": 13.83,
+     "hurst": 0.47,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 276.0138,
+      "sd": 0.1592,
+      "sigma_pos": 0.35,
+      "bands": {
+       "-2s": 275.6954,
+       "-1s": 275.8546,
+       "+1s": 276.1729,
+       "+2s": 276.3321
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 12.56% годовых; Хёрст 0.47 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.35σ от VWAP); VWAP 276.0138, полосы {'-2s': 275.6954, '-1s': 275.8546, '+1s': 276.1729, '+2s': 276.3321}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей, а также отрицательный микротренд.",
+    "stop_loss_price": 271.03,
+    "take_profit_price": 284.59,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "GLRX",
+    "kind": "buy",
+    "price": 25.41,
+    "score": 33.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 18.9,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.63,
+    "atr_stop_recommended": 23.5286,
+    "atr_pct": 4.94,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 50.74,
+     "vol_parkinson_pct": 54.56,
+     "hurst": 0.5,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 50.74% годовых; Хёрст 0.5 (случайное блуждание — сигналы слабые, нужны новости/объём).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 63,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 87% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 98 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "SBDS",
+    "TCNY",
+    "MTLRP",
+    "SIBN",
+    "TGKA",
+    "HYDR",
+    "SBER",
+    "GLRX"
+   ],
+   "snoozed": [
+    "IVAT",
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "LSNGP",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 6 мин"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 6 мин"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 6 мин"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "отложена: GPT: SELL 82% — не для микроколебаний — ещё 207 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 6 мин"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 6 мин"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 215 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 155 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 156 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 156 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 216 мин"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "отложена: GPT: SELL 87% — не для микроколебаний — ещё 230 мин"
+   },
+   {
+    "ticker": "TMON",
+    "decision": "в запрете автопокупки (кэш/валюта)"
+   },
+   {
+    "ticker": "TIRA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: GPT: HOLD 78% — не для микроколебаний — ещё 125 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 167 мин"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "SBDS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "RNFT",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 187 мин"
+   },
+   {
+    "ticker": "TCNY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MTLRP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "UNAC",
+    "decision": "отложена: GPT: SELL 84% — не для микроколебаний — ещё 196 мин"
+   },
+   {
+    "ticker": "MTSS",
+    "decision": "отложена: GPT: SELL 76% — не для микроколебаний — ещё 196 мин"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TGKA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AKME",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "EQMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "IRKT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "HYDR",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GLRX",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 18:22",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "GECO",
+    "kind": "buy",
+    "price": 12.27,
+    "score": 3.0,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -38.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 11.7246,
+    "atr_pct": 2.96,
+    "lot_size": 1,
+    "micro_chg": -1.42,
+    "micro_chg_1h": 1.21,
+    "micro_trend": "за 90 мин: -1.42%, последний час: +1.21%",
+    "quant": {
+     "vol_yz_pct": 25.09,
+     "vol_parkinson_pct": 27.66,
+     "hurst": 0.59,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 12.3509,
+      "sd": 0.0707,
+      "sigma_pos": 2.11,
+      "bands": {
+       "-2s": 12.2096,
+       "-1s": 12.2802,
+       "+1s": 12.4216,
+       "+2s": 12.4922
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 25.09% годовых; Хёрст 0.59 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена у +2σ — растянута вверх, в коридоре жди отскок вниз; VWAP 12.3509, полосы {'-2s': 12.2096, '-1s': 12.2802, '+1s': 12.4216, '+2s': 12.4922}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Технические сигналы на продажу с высоким согласием и нейтральный тон новостей. GPT: SELL 87% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TIRA",
+    "kind": "buy",
+    "price": 9.95,
+    "score": null,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 37.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 9.8246,
+    "atr_pct": 0.84,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 8.21,
+     "vol_parkinson_pct": 8.01
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 8.21% годовых.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Рынок в целом движется вниз.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "kind": "buy",
+    "price": 2470.0,
+    "score": 46.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 27.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 2349.4643,
+    "atr_pct": 3.25,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 35.28,
+     "vol_parkinson_pct": 38.42,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 35.28% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 46,
+    "reason": "Техскор нейтральный, согласие стратегий для BUY низкое.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BANE",
+    "kind": "buy",
+    "price": 1179.0,
+    "score": 45.2,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 31.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 1132.7143,
+    "atr_pct": 2.62,
+    "lot_size": 1,
+    "micro_chg": 0.13,
+    "micro_trend": "за 25 мин: +0.13%",
+    "quant": {
+     "vol_yz_pct": 21.07,
+     "vol_parkinson_pct": 24.32,
+     "hurst": 0.56,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 1176.5267,
+      "sd": 2.9185,
+      "sigma_pos": -0.69,
+      "bands": {
+       "-2s": 1170.6896,
+       "-1s": 1173.6081,
+       "+1s": 1179.4452,
+       "+2s": 1182.3637
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 21.07% годовых; Хёрст 0.56 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.69σ от VWAP); VWAP 1176.5267, полосы {'-2s': 1170.6896, '-1s': 1173.6081, '+1s': 1179.4452, '+2s': 1182.3637}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 1132.7143,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "AKME",
+    "kind": "buy",
+    "price": 170.36,
+    "score": 39.6,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -0.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 165.1014,
+    "atr_pct": 2.06,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 16.29,
+     "vol_parkinson_pct": 19.15,
+     "hurst": 0.48,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 16.29% годовых; Хёрст 0.48 (случайное блуждание — сигналы слабые, нужны новости/объём).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 56,
+    "reason": "Технические сигналы нейтральные, согласие стратегий низкое.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "EQMX",
+    "kind": "buy",
+    "price": 122.95,
+    "score": 38.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -3.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 119.7143,
+    "atr_pct": 1.75,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 15.68,
+     "vol_parkinson_pct": 17.11,
+     "hurst": 0.43,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.68% годовых; Хёрст 0.43 (возврат к среднему — верь отскокам от границ, пробои чаще ложные).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 54,
+    "reason": "Технические сигналы и стратегии указывают на HOLD, а тон новостей нейтральный.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBMX",
+    "kind": "buy",
+    "price": 16.02,
+    "score": 38.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -0.2,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 15.6405,
+    "atr_pct": 1.6,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 14.15,
+     "vol_parkinson_pct": 14.89,
+     "hurst": 0.41,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 14.15% годовых; Хёрст 0.41 (возврат к среднему — верь отскокам от границ, пробои чаще ложные).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 56,
+    "reason": "Технические сигналы нейтральные, согласие стратегий низкое.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "IRKT",
+    "kind": "buy",
+    "price": 16.1,
+    "score": 42.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 10.9,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 15.3736,
+    "atr_pct": 3.01,
+    "lot_size": 100,
+    "micro_chg": -0.25,
+    "micro_trend": "за 55 мин: -0.25%",
+    "quant": {
+     "vol_yz_pct": 28.18,
+     "vol_parkinson_pct": 29.59,
+     "hurst": 0.57,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 16.1653,
+      "sd": 0.0689,
+      "sigma_pos": -0.08,
+      "bands": {
+       "-2s": 16.0275,
+       "-1s": 16.0964,
+       "+1s": 16.2343,
+       "+2s": 16.3032
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 28.18% годовых; Хёрст 0.57 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.08σ от VWAP); VWAP 16.1653, полосы {'-2s': 16.0275, '-1s': 16.0964, '+1s': 16.2343, '+2s': 16.3032}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 79 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "GECO",
+    "TIRA",
+    "PLDRUB_TOM",
+    "BANE",
+    "AKME",
+    "EQMX",
+    "SBMX",
+    "IRKT"
+   ],
+   "snoozed": [
+    "IVAT",
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "LSNGP",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "отложена: GPT: SELL 82% — не для микроколебаний — ещё 225 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 234 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 173 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 174 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 175 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 234 мин"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TMON",
+    "decision": "в запрете автопокупки (кэш/валюта)"
+   },
+   {
+    "ticker": "TIRA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: GPT: HOLD 78% — не для микроколебаний — ещё 144 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 186 мин"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBDS",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "RNFT",
+    "decision": "отложена: GPT: SELL 78% — не для микроколебаний — ещё 205 мин"
+   },
+   {
+    "ticker": "TCNY",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "MTLRP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "UNAC",
+    "decision": "отложена: GPT: SELL 84% — не для микроколебаний — ещё 214 мин"
+   },
+   {
+    "ticker": "MTSS",
+    "decision": "отложена: GPT: SELL 76% — не для микроколебаний — ещё 215 мин"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "TGKA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "AKME",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "EQMX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "IRKT",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 18:06",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 60.55,
+    "score": 61.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 79.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.4946,
+    "atr_pct": 7.77,
+    "lot_size": 1,
+    "micro_chg": -1.15,
+    "micro_chg_1h": 1.35,
+    "micro_trend": "за 230 мин: -1.15%, последний час: +1.35%",
+    "quant": {
+     "vol_yz_pct": 77.17,
+     "vol_parkinson_pct": 87.14,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 59.9365,
+      "sd": 0.488,
+      "sigma_pos": 0.54,
+      "bands": {
+       "-2s": 58.9605,
+       "-1s": 59.4485,
+       "+1s": 60.4245,
+       "+2s": 60.9125
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 77.17% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.54σ от VWAP); VWAP 59.9365, полосы {'-2s': 58.9605, '-1s': 59.4485, '+1s': 60.4245, '+2s': 60.9125}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Перекупленность относительно MA10 после внутридневного движения.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "OZON",
+    "kind": "buy",
+    "price": 3462.5,
+    "score": 53.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 51.7,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 3301.5179,
+    "atr_pct": 3.1,
+    "lot_size": 1,
+    "micro_chg": 0.27,
+    "micro_chg_1h": 0.01,
+    "micro_trend": "за 365 мин: +0.27%, последний час: +0.01%",
+    "quant": {
+     "vol_yz_pct": 27.88,
+     "vol_parkinson_pct": 30.98,
+     "hurst": 0.55,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 3479.2669,
+      "sd": 6.0798,
+      "sigma_pos": 0.29,
+      "bands": {
+       "-2s": 3467.1073,
+       "-1s": 3473.1871,
+       "+1s": 3485.3467,
+       "+2s": 3491.4264
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.88% годовых; Хёрст 0.55 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.29σ от VWAP); VWAP 3479.2669, полосы {'-2s': 3467.1073, '-1s': 3473.1871, '+1s': 3485.3467, '+2s': 3491.4264}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 68,
+    "reason": "Бумага волатильная с глубокими просадками, текущая цена ровно в середине 3-летнего коридора. Технические сигналы на продажу с высоким согласием и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MRKC",
+    "kind": "buy",
+    "price": 0.69,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 65.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 0.655,
+    "atr_pct": 3.35,
+    "lot_size": 1000,
+    "micro_chg": 0.26,
+    "micro_chg_1h": 0.87,
+    "micro_trend": "за 155 мин: +0.26%, последний час: +0.87%",
+    "quant": {
+     "vol_yz_pct": 31.1,
+     "vol_parkinson_pct": 35.46,
+     "hurst": 0.59,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.6865,
+      "sd": 0.0031,
+      "sigma_pos": 1.95,
+      "bands": {
+       "-2s": 0.6802,
+       "-1s": 0.6833,
+       "+1s": 0.6896,
+       "+2s": 0.6927
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.1% годовых; Хёрст 0.59 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (1.95σ от VWAP); VWAP 0.6865, полосы {'-2s': 0.6802, '-1s': 0.6833, '+1s': 0.6896, '+2s': 0.6927}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга активирован.",
+    "stop_loss_price": 0.655,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "GCHE",
+    "kind": "buy",
+    "price": 3544.0,
+    "score": 54.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.4,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 3384.3571,
+    "atr_pct": 3.0,
+    "lot_size": 1,
+    "micro_chg": -0.62,
+    "micro_chg_1h": -0.62,
+    "micro_trend": "за 70 мин: -0.62%, последний час: -0.62%",
+    "quant": {
+     "vol_yz_pct": 27.96,
+     "vol_parkinson_pct": 29.77,
+     "hurst": 0.7,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 3500.1739,
+      "sd": 23.9184,
+      "sigma_pos": 1.79,
+      "bands": {
+       "-2s": 3452.3371,
+       "-1s": 3476.2555,
+       "+1s": 3524.0923,
+       "+2s": 3548.0107
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.96% годовых; Хёрст 0.7 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (1.79σ от VWAP); VWAP 3500.1739, полосы {'-2s': 3452.3371, '-1s': 3476.2555, '+1s': 3524.0923, '+2s': 3548.0107}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральный тон новостей. Технический стоп для лонга ниже текущей цены. GPT: SELL 82% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 3480.12,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MOEX",
+    "kind": "buy",
+    "price": 162.83,
+    "score": 53.3,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 63.9,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 158.6171,
+    "atr_pct": 1.72,
+    "lot_size": 10,
+    "micro_chg": 0.22,
+    "micro_chg_1h": 0.15,
+    "micro_trend": "за 335 мин: +0.22%, последний час: +0.15%",
+    "quant": {
+     "vol_yz_pct": 15.34,
+     "vol_parkinson_pct": 17.31,
+     "hurst": 0.54,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 162.4229,
+      "sd": 0.1285,
+      "sigma_pos": 2.23,
+      "bands": {
+       "-2s": 162.1659,
+       "-1s": 162.2944,
+       "+1s": 162.5514,
+       "+2s": 162.6799
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.34% годовых; Хёрст 0.54 (случайное блуждание — сигналы слабые, нужны новости/объём); цена у +2σ — растянута вверх, в коридоре жди отскок вниз; VWAP 162.4229, полосы {'-2s': 162.1659, '-1s': 162.2944, '+1s': 162.5514, '+2s': 162.6799}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 69,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 158.0237,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LSNGP",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "MRKY",
+    "kind": "buy",
+    "price": 0.07,
+    "score": 53.3,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 0.0689,
+    "atr_pct": 2.76,
+    "lot_size": 10000,
+    "micro_chg": -0.07,
+    "micro_trend": "за 15 мин: -0.07%",
+    "quant": {
+     "vol_yz_pct": 28.76,
+     "vol_parkinson_pct": 29.98,
+     "hurst": 0.45,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 0.0716,
+      "sd": 0.0,
+      "sigma_pos": 0.0,
+      "bands": {
+       "-2s": 0.0716,
+       "-1s": 0.0716,
+       "+1s": 0.0717,
+       "+2s": 0.0717
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 28.76% годовых; Хёрст 0.45 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.0σ от VWAP); VWAP 0.0716, полосы {'-2s': 0.0716, '-1s': 0.0716, '+1s': 0.0717, '+2s': 0.0717}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга (1.5 ATR) ниже текущей цены. GPT: SELL 83% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 0.0689,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0549,
+    "atr_pct": 3.83,
+    "lot_size": 10000,
+    "micro_chg": -0.14,
+    "micro_chg_1h": 0.0,
+    "micro_trend": "за 100 мин: -0.14%, последний час: +0.00%",
+    "quant": {
+     "vol_yz_pct": 35.27,
+     "vol_parkinson_pct": 40.35,
+     "hurst": 0.61,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.0581,
+      "sd": 0.0001,
+      "sigma_pos": 0.31,
+      "bands": {
+       "-2s": 0.0579,
+       "-1s": 0.058,
+       "+1s": 0.0581,
+       "+2s": 0.0582
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 35.27% годовых; Хёрст 0.61 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.31σ от VWAP); VWAP 0.0581, полосы {'-2s': 0.0579, '-1s': 0.058, '+1s': 0.0581, '+2s': 0.0582}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 74,
+    "reason": "Технический сигнал на продажу с высоким согласием и нейтральный тон новостей. Разворот поводыря IMOEX вниз после внутридневного скачка FE. GPT: SELL 78% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 0.0549,
+    "take_profit_price": 0.064,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 63 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "IVAT",
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "LSNGP",
+    "MRKY",
+    "FEES"
+   ],
+   "snoozed": [
+    "CBOM",
+    "KLSB",
+    "SBCB"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 189 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 190 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 190 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 17:41",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "SBDS",
+    "kind": "buy",
+    "price": 3.17,
+    "score": 46.2,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 3.0889,
+    "atr_pct": 1.6,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 15.17,
+     "vol_parkinson_pct": 15.75,
+     "hurst": 0.51,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.17% годовых; Хёрст 0.51 (случайное блуждание — сигналы слабые, нужны новости/объём).",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "RNFT",
+    "kind": "buy",
+    "price": 67.8,
+    "score": 43.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 64.6393,
+    "atr_pct": 3.11,
+    "lot_size": 1,
+    "micro_chg": -0.22,
+    "micro_chg_1h": -0.51,
+    "micro_trend": "за 270 мин: -0.22%, последний час: -0.51%",
+    "quant": {
+     "vol_yz_pct": 27.05,
+     "vol_parkinson_pct": 30.18,
+     "hurst": 0.54,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 68.0493,
+      "sd": 0.117,
+      "sigma_pos": -2.56,
+      "bands": {
+       "-2s": 67.8154,
+       "-1s": 67.9323,
+       "+1s": 68.1663,
+       "+2s": 68.2832
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.05% годовых; Хёрст 0.54 (случайное блуждание — сигналы слабые, нужны новости/объём); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 68.0493, полосы {'-2s': 67.8154, '-1s': 67.9323, '+1s': 68.1663, '+2s': 68.2832}.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 78% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 64.6393,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TCNY",
+    "kind": "buy",
+    "price": 13.14,
+    "score": 48.3,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 5.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 12.975,
+    "atr_pct": 0.84,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 8.95,
+     "vol_parkinson_pct": 9.08
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 8.95% годовых.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Рынок находится в downtrend, что подтверждает сигнал на продажу.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MTLRP",
+    "kind": "buy",
+    "price": 34.6,
+    "score": 46.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 31.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 33.0143,
+    "atr_pct": 3.06,
+    "lot_size": 10,
+    "micro_chg": -0.43,
+    "micro_chg_1h": 0.15,
+    "micro_trend": "за 120 мин: -0.43%, последний час: +0.15%",
+    "quant": {
+     "vol_yz_pct": 33.93,
+     "vol_parkinson_pct": 33.82,
+     "hurst": 0.47,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 34.2875,
+      "sd": 0.0735,
+      "sigma_pos": 0.85,
+      "bands": {
+       "-2s": 34.1405,
+       "-1s": 34.214,
+       "+1s": 34.361,
+       "+2s": 34.4345
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 33.93% годовых; Хёрст 0.47 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.85σ от VWAP); VWAP 34.2875, полосы {'-2s': 34.1405, '-1s': 34.214, '+1s': 34.361, '+2s': 34.4345}.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 32.56,
+    "take_profit_price": 35.84,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "UNAC",
+    "kind": "buy",
+    "price": 0.28,
+    "score": 39.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 9.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.2579,
+    "atr_pct": 4.7,
+    "lot_size": 1000,
+    "micro_chg": 0.36,
+    "micro_chg_1h": 0.18,
+    "micro_trend": "за 120 мин: +0.36%, последний час: +0.18%",
+    "quant": {
+     "vol_yz_pct": 39.19,
+     "vol_parkinson_pct": 45.63,
+     "hurst": 0.51,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 0.2808,
+      "sd": 0.0004,
+      "sigma_pos": 0.54,
+      "bands": {
+       "-2s": 0.28,
+       "-1s": 0.2804,
+       "+1s": 0.2812,
+       "+2s": 0.2816
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 39.19% годовых; Хёрст 0.51 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.54σ от VWAP); VWAP 0.2808, полосы {'-2s': 0.28, '-1s': 0.2804, '+1s': 0.2812, '+2s': 0.2816}.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 84% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 0.2541,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MTSS",
+    "kind": "buy",
+    "price": 167.9,
+    "score": 43.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 16.4,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 163.0411,
+    "atr_pct": 1.93,
+    "lot_size": 10,
+    "micro_chg": 0.33,
+    "micro_chg_1h": 0.12,
+    "micro_trend": "за 345 мин: +0.33%, последний час: +0.12%",
+    "quant": {
+     "vol_yz_pct": 18.21,
+     "vol_parkinson_pct": 20.22,
+     "hurst": 0.62,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 167.8259,
+      "sd": 0.2556,
+      "sigma_pos": 1.46,
+      "bands": {
+       "-2s": 167.3148,
+       "-1s": 167.5703,
+       "+1s": 168.0815,
+       "+2s": 168.337
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 18.21% годовых; Хёрст 0.62 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (1.46σ от VWAP); VWAP 167.8259, полосы {'-2s': 167.3148, '-1s': 167.5703, '+1s': 168.0815, '+2s': 168.337}.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 76% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 164.5893,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "TGKA",
+    "kind": "buy",
+    "price": 0.0,
+    "score": 41.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 17.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 0.0041,
+    "atr_pct": 3.18,
+    "lot_size": 100000,
+    "micro_chg": -0.99,
+    "micro_chg_1h": -1.31,
+    "micro_trend": "за 85 мин: -0.99%, последний час: -1.31%",
+    "quant": {
+     "vol_yz_pct": 32.72,
+     "vol_parkinson_pct": 35.13,
+     "hurst": 0.42,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные",
+     "vwap": {
+      "vwap": 0.0042,
+      "sd": 0.0,
+      "sigma_pos": -2.08,
+      "bands": {
+       "-2s": 0.0042,
+       "-1s": 0.0042,
+       "+1s": 0.0043,
+       "+2s": 0.0043
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 32.72% годовых; Хёрст 0.42 (возврат к среднему — верь отскокам от границ, пробои чаще ложные); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 0.0042, полосы {'-2s': 0.0042, '-1s': 0.0042, '+1s': 0.0043, '+2s': 0.0043}.",
+    "hot_words": [
+     "санкции"
+    ],
+    "hot_score": -3,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Технические сигналы на продажу с высоким согласием и отрицательный микротренд.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 39 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "SBDS",
+    "RNFT",
+    "TCNY",
+    "MTLRP",
+    "UNAC",
+    "MTSS",
+    "SIBN",
+    "TGKA"
+   ],
+   "snoozed": [
+    "IVAT",
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "LSNGP",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 5 мин"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 5 мин"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 5 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 5 мин"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 5 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 214 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 215 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 215 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "TMON",
+    "decision": "в запрете автопокупки (кэш/валюта)"
+   },
+   {
+    "ticker": "TIRA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: GPT: HOLD 78% — не для микроколебаний — ещё 184 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 226 мин"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "SBDS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "RNFT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TCNY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MTLRP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "UNAC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MTSS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TGKA",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 17:22",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 60.55,
+    "score": 61.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 79.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.4946,
+    "atr_pct": 7.77,
+    "lot_size": 1,
+    "micro_chg": -1.56,
+    "micro_chg_1h": -1.72,
+    "micro_trend": "за 230 мин: -1.56%, последний час: -1.72%",
+    "quant": {
+     "vol_yz_pct": 77.17,
+     "vol_parkinson_pct": 87.14,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 59.9612,
+      "sd": 0.5089,
+      "sigma_pos": 0.08,
+      "bands": {
+       "-2s": 58.9434,
+       "-1s": 59.4523,
+       "+1s": 60.4701,
+       "+2s": 60.979
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 77.17% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.08σ от VWAP); VWAP 59.9612, полосы {'-2s': 58.9434, '-1s': 59.4523, '+1s': 60.4701, '+2s': 60.979}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Перекупленность относительно MA10 после внутридневного движения.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LSNGP",
+    "kind": "buy",
+    "price": 351.7,
+    "score": 50.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 62.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 341.575,
+    "atr_pct": 1.92,
+    "lot_size": 10,
+    "micro_chg": 0.14,
+    "micro_chg_1h": 0.47,
+    "micro_trend": "за 180 мин: +0.14%, последний час: +0.47%",
+    "quant": {
+     "vol_yz_pct": 17.3,
+     "vol_parkinson_pct": 19.2,
+     "hurst": 0.41,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные",
+     "vwap": {
+      "vwap": 351.3722,
+      "sd": 1.0954,
+      "sigma_pos": 1.49,
+      "bands": {
+       "-2s": 349.1815,
+       "-1s": 350.2769,
+       "+1s": 352.4676,
+       "+2s": 353.563
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 17.3% годовых; Хёрст 0.41 (возврат к среднему — верь отскокам от границ, пробои чаще ложные); цена в пределах полос (1.49σ от VWAP); VWAP 351.3722, полосы {'-2s': 349.1815, '-1s': 350.2769, '+1s': 352.4676, '+2s': 353.563}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 69,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 345.0275,
+    "take_profit_price": 358.1505,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "FEES",
+    "kind": "buy",
+    "price": 0.06,
+    "score": 44.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 0.0549,
+    "atr_pct": 3.83,
+    "lot_size": 10000,
+    "micro_chg": -0.03,
+    "micro_chg_1h": -0.17,
+    "micro_trend": "за 80 мин: -0.03%, последний час: -0.17%",
+    "quant": {
+     "vol_yz_pct": 35.27,
+     "vol_parkinson_pct": 40.35,
+     "hurst": 0.61,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.0581,
+      "sd": 0.0001,
+      "sigma_pos": -0.32,
+      "bands": {
+       "-2s": 0.0579,
+       "-1s": 0.058,
+       "+1s": 0.0582,
+       "+2s": 0.0583
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 35.27% годовых; Хёрст 0.61 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.32σ от VWAP); VWAP 0.0581, полосы {'-2s': 0.0579, '-1s': 0.058, '+1s': 0.0582, '+2s': 0.0583}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 75,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей, а также отрицательный микротренд.",
+    "stop_loss_price": 0.0549,
+    "take_profit_price": 0.061,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "GECO",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "TIRA",
+    "kind": "buy",
+    "error": "502: Не удалось получить свечи ни от T-Invest, ни с MOEX: database is locked"
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "price": 107.7,
+    "score": 51.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 29.7,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.71,
+    "atr_stop_recommended": 104.4407,
+    "atr_pct": 2.02,
+    "lot_size": 10,
+    "micro_chg": 0.19,
+    "micro_chg_1h": -0.17,
+    "micro_trend": "за 345 мин: +0.19%, последний час: -0.17%",
+    "quant": {
+     "vol_yz_pct": 19.99,
+     "vol_parkinson_pct": 21.2,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 108.1484,
+      "sd": 0.1696,
+      "sigma_pos": 0.07,
+      "bands": {
+       "-2s": 107.8093,
+       "-1s": 107.9788,
+       "+1s": 108.318,
+       "+2s": 108.4876
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 19.99% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.07σ от VWAP); VWAP 108.1484, полосы {'-2s': 107.8093, '-1s': 107.9788, '+1s': 108.318, '+2s': 108.4876}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 65,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Микротренд отрицательный, что подтверждает сигнал на продажу. GPT: HOLD 76% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 104.85,
+    "take_profit_price": 109.23,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "kind": "buy",
+    "price": 2470.0,
+    "score": 46.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 27.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 2349.4643,
+    "atr_pct": 3.25,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 35.28,
+     "vol_parkinson_pct": 38.42,
+     "hurst": 0.67,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 35.28% годовых; Хёрст 0.67 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 46,
+    "reason": "Техскор нейтральный, согласие стратегий низкое.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BANE",
+    "kind": "buy",
+    "price": 1179.0,
+    "score": 45.2,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 31.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 1132.7143,
+    "atr_pct": 2.62,
+    "lot_size": 1,
+    "micro_chg": 0.17,
+    "micro_trend": "за 25 мин: +0.17%",
+    "quant": {
+     "vol_yz_pct": 21.07,
+     "vol_parkinson_pct": 24.32,
+     "hurst": 0.56,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 1175.5156,
+      "sd": 1.714,
+      "sigma_pos": 0.57,
+      "bands": {
+       "-2s": 1172.0876,
+       "-1s": 1173.8016,
+       "+1s": 1177.2296,
+       "+2s": 1178.9436
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 21.07% годовых; Хёрст 0.56 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.57σ от VWAP); VWAP 1175.5156, полосы {'-2s': 1172.0876, '-1s': 1173.8016, '+1s': 1177.2296, '+2s': 1178.9436}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 69,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 40,
+   "skipped": 18,
+   "source": "выборка (свежесть 19 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "IVAT",
+    "LSNGP",
+    "FEES",
+    "GECO",
+    "TIRA",
+    "GMKN",
+    "PLDRUB_TOM",
+    "BANE"
+   ],
+   "snoozed": [
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB",
+    "CNRU"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "отложена: GPT: HOLD 84% — не для микроколебаний — ещё 233 мин"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "отложена: GPT: HOLD 86% — не для микроколебаний — ещё 234 мин"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "отложена: GPT: HOLD 88% — не для микроколебаний — ещё 234 мин"
+   },
+   {
+    "ticker": "FEES",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TMON",
+    "decision": "в запрете автопокупки (кэш/валюта)"
+   },
+   {
+    "ticker": "TIRA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: GPT: HOLD 78% — не для микроколебаний — ещё 203 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 16:51",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "OZON",
+    "kind": "buy",
+    "price": 3462.5,
+    "score": 53.6,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 51.7,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 3301.5179,
+    "atr_pct": 3.1,
+    "lot_size": 1,
+    "micro_chg": 0.51,
+    "micro_chg_1h": 0.13,
+    "micro_trend": "за 365 мин: +0.51%, последний час: +0.13%",
+    "quant": {
+     "vol_yz_pct": 27.88,
+     "vol_parkinson_pct": 30.98,
+     "hurst": 0.55,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 3476.6099,
+      "sd": 5.3038,
+      "sigma_pos": 0.83,
+      "bands": {
+       "-2s": 3466.0023,
+       "-1s": 3471.3061,
+       "+1s": 3481.9137,
+       "+2s": 3487.2175
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.88% годовых; Хёрст 0.55 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.83σ от VWAP); VWAP 3476.6099, полосы {'-2s': 3466.0023, '-1s': 3471.3061, '+1s': 3481.9137, '+2s': 3487.2175}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "HOLD",
+    "confidence": 68,
+    "reason": "Бумага волатильная с глубокими просадками, текущая цена находится в середине исторического коридора. Технические сигналы противоречивы.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MRKC",
+    "kind": "buy",
+    "price": 0.69,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 65.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 0.655,
+    "atr_pct": 3.35,
+    "lot_size": 1000,
+    "micro_chg": -0.61,
+    "micro_chg_1h": 0.5,
+    "micro_trend": "за 145 мин: -0.61%, последний час: +0.50%",
+    "quant": {
+     "vol_yz_pct": 31.1,
+     "vol_parkinson_pct": 35.46,
+     "hurst": 0.59,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.6863,
+      "sd": 0.0034,
+      "sigma_pos": 1.1,
+      "bands": {
+       "-2s": 0.6796,
+       "-1s": 0.6829,
+       "+1s": 0.6897,
+       "+2s": 0.693
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.1% годовых; Хёрст 0.59 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (1.1σ от VWAP); VWAP 0.6863, полосы {'-2s': 0.6796, '-1s': 0.6829, '+1s': 0.6897, '+2s': 0.693}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Технический стоп для лонга находится ниже текущей цены.",
+    "stop_loss_price": 0.655,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "GCHE",
+    "kind": "buy",
+    "price": 3544.0,
+    "score": 54.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.4,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 3384.3571,
+    "atr_pct": 3.0,
+    "lot_size": 1,
+    "micro_chg": -0.14,
+    "micro_chg_1h": -0.39,
+    "micro_trend": "за 75 мин: -0.14%, последний час: -0.39%",
+    "quant": {
+     "vol_yz_pct": 27.96,
+     "vol_parkinson_pct": 29.77,
+     "hurst": 0.7,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 3505.7822,
+      "sd": 22.6217,
+      "sigma_pos": 2.0,
+      "bands": {
+       "-2s": 3460.5387,
+       "-1s": 3483.1604,
+       "+1s": 3528.4039,
+       "+2s": 3551.0256
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 27.96% годовых; Хёрст 0.7 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена у +2σ — растянута вверх, в коридоре жди отскок вниз; VWAP 3505.7822, полосы {'-2s': 3460.5387, '-1s': 3483.1604, '+1s': 3528.4039, '+2s': 3551.0256}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": 3480.5387,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MOEX",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "MRKY",
+    "kind": "buy",
+    "price": 0.07,
+    "score": 53.3,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 0.0689,
+    "atr_pct": 2.76,
+    "lot_size": 10000,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 28.76,
+     "vol_parkinson_pct": 29.98,
+     "hurst": 0.45,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 28.76% годовых; Хёрст 0.45 (случайное блуждание — сигналы слабые, нужны новости/объём).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 69,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "CBOM",
+    "kind": "buy",
+    "price": 10.2,
+    "score": 52.1,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 30.8,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 9.6806,
+    "atr_pct": 3.41,
+    "lot_size": 100,
+    "micro_chg": 0.21,
+    "micro_trend": "за 30 мин: +0.21%",
+    "quant": {
+     "vol_yz_pct": 31.02,
+     "vol_parkinson_pct": 36.23,
+     "hurst": 0.68,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 10.2235,
+      "sd": 0.0211,
+      "sigma_pos": 0.78,
+      "bands": {
+       "-2s": 10.1814,
+       "-1s": 10.2024,
+       "+1s": 10.2446,
+       "+2s": 10.2657
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.02% годовых; Хёрст 0.68 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.78σ от VWAP); VWAP 10.2235, полосы {'-2s': 10.1814, '-1s': 10.2024, '+1s': 10.2446, '+2s': 10.2657}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга активирован. GPT: HOLD 84% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "KLSB",
+    "kind": "buy",
+    "price": 21.1,
+    "score": 53.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 63.6,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.69,
+    "atr_stop_recommended": 20.2429,
+    "atr_pct": 2.71,
+    "lot_size": 100,
+    "micro_chg": 2.01,
+    "micro_trend": "за 20 мин: +2.01%",
+    "quant": {
+     "vol_yz_pct": 31.02,
+     "vol_parkinson_pct": 31.93,
+     "hurst": 0.46,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 21.31,
+      "sd": 0.2846,
+      "sigma_pos": 0.18,
+      "bands": {
+       "-2s": 20.7409,
+       "-1s": 21.0254,
+       "+1s": 21.5946,
+       "+2s": 21.8791
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.02% годовых; Хёрст 0.46 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (0.18σ от VWAP); VWAP 21.31, полосы {'-2s': 20.7409, '-1s': 21.0254, '+1s': 21.5946, '+2s': 21.8791}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 69,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: HOLD 86% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SBCB",
+    "kind": "buy",
+    "price": 1460.5,
+    "score": 52.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 27.6,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 1432.0536,
+    "atr_pct": 1.3,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 12.95,
+     "vol_parkinson_pct": 14.6,
+     "hurst": 0.83,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 12.95% годовых; Хёрст 0.83 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. Рынок в целом движется вниз. GPT: HOLD 88% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 235,
+   "fit": 69,
+   "skipped": 18,
+   "source": "ПОЛНЫЙ скан всей биржи (пересборка)"
+  },
+  "pool": {
+   "analyzed": [
+    "OZON",
+    "MRKC",
+    "GCHE",
+    "MOEX",
+    "MRKY",
+    "CBOM",
+    "KLSB",
+    "SBCB"
+   ],
+   "snoozed": [
+    "IVAT",
+    "LSNGP"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "OZON",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GCHE",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 13 мин"
+   },
+   {
+    "ticker": "MRKY",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CBOM",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KLSB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBCB",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 16:42",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "SBCN",
+    "kind": "buy",
+    "error": "502: Не удалось получить свечи ни от T-Invest, ни с MOEX: database is locked"
+   },
+   {
+    "ticker": "KZOSP",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "LSNGP",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "SBLB",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "price": 872.2,
+    "score": 52.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 23.7,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.72,
+    "atr_stop_recommended": 855.7857,
+    "atr_pct": 1.25,
+    "lot_size": 1,
+    "micro_chg": -1.26,
+    "micro_chg_1h": -0.23,
+    "micro_trend": "за 300 мин: -1.26%, последний час: -0.23%",
+    "quant": {
+     "vol_yz_pct": 14.7,
+     "vol_parkinson_pct": 15.3,
+     "hurst": 0.57,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 866.567,
+      "sd": 5.285,
+      "sigma_pos": -0.83,
+      "bands": {
+       "-2s": 855.997,
+       "-1s": 861.282,
+       "+1s": 871.8519,
+       "+2s": 877.1369
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 14.7% годовых; Хёрст 0.57 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.83σ от VWAP); VWAP 866.567, полосы {'-2s': 855.997, '-1s': 861.282, '+1s': 871.8519, '+2s': 877.1369}.",
+    "hot_words": [
+     "санкции",
+     "повышение ставки ФРС"
+    ],
+    "hot_score": -2,
+    "hot_details": [
+     {
+      "word": "санкции",
+      "tone": -3,
+      "title": "Bloomberg: ответ КНР на санкции США против полупроводников будет ограниченным",
+      "source": "Ведомости"
+     },
+     {
+      "word": "повышение ставки ФРС",
+      "tone": 1,
+      "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+      "source": "CNBC"
+     }
+    ],
+    "action": "SELL",
+    "confidence": 72,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: HOLD 78% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 851.34,
+    "take_profit_price": 890.6,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v30.30.0",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "тихо переподключён по ходу прогона — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 126,
+   "fit": 34,
+   "skipped": 11,
+   "source": "выборка (свежесть 7 мин)"
+  },
+  "cost_note": "акции не влезают в кассу 5000 ₽ — ближайшие по цене: LKOH (лот ≈5084 ₽), KRKNP (лот ≈5800 ₽), GLDRUB_TOM (лот ≈9480 ₽)",
+  "pool": {
+   "analyzed": [
+    "APTK",
+    "IVAT",
+    "SBCN",
+    "KZOSP",
+    "LSNGP",
+    "PLDRUB_TOM",
+    "SBLB",
+    "CNRU"
+   ],
+   "snoozed": []
+  },
+  "decisions": [
+   {
+    "ticker": "APTK",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBCN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KZOSP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LSNGP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "PLDRUB_TOM",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBLB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
   "ts": "2026-12-31 16:22",
   "trigger": "auto",
   "advice": [
