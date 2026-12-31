@@ -1797,6 +1797,15 @@ def test_backfill_run(tmp_path, monkeypatch):
             raise RuntimeError("нет свечей")
         return {"ticker": t, "candles": 750, "source": "T-INVEST"}
 
+    # 31.12: изоляция от боевого data/candles_backfill.json — файл приходит
+    # с git (реальный прогресс заливки: сотни тикеров, ~220 тыс. свечей),
+    # и тест прибавлял свои 1500 к накопленному счётчику.
+    monkeypatch.setattr(cb, "_STATE_PATH", tmp_path / "cb_state.json")
+    monkeypatch.setattr(cb, "_done_set", set())
+    monkeypatch.setattr(cb, "_state", {**cb._state, "total": 0, "done": 0,
+                                       "candles": 0, "failed": 0,
+                                       "skipped_done": 0, "errors": []})
+
     saved: list[str] = []
     monkeypatch.setattr(cb, "_save_state", lambda: saved.append("x"))
     cb._run(lambda: ["AAA", "BAD", "BBB"], fetch_store, throttle_s=0)
