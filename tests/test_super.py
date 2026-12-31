@@ -2660,6 +2660,50 @@ def test_news_gpt_classify_parse():
     assert parsed[5]["tickers"] == "МТС"
 
 
+def test_news_gpt_tickers_rows(tmp_path, monkeypatch):
+    """Красно-зелёная таблица и тон из РАЗМЕТКИ БД: сеть «+»/«−», мусор
+    («ПУСТО» и непривязанные) в таблицу не попадает, сила растёт от числа
+    новостей, тон карты ±1."""
+    import datetime as _dt
+    from app import config as cfg
+    from app import main
+    from app.database import create_connection, init_db, save_news_gpt
+    db = tmp_path / "news_tick.db"
+    conn = create_connection(str(db))
+    init_db(conn)
+    # config в main — ЭКЗЕМПЛЯР Config, а не модуль: патчим именно его
+    monkeypatch.setattr(cfg.config, "DB_PATH", db, raising=False)
+    now = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cases = [
+        ("n1", "SBER, GAZP", "pos", "прибыль выше прогноза"),
+        ("n2", "SBER", "neg", "башня продаёт пакет"),
+        ("n3", "SBER", "pos", "дивиденды"),
+        ("n4", "GAZP", "neg", "пошлина"),
+        ("n5", "-", "empty", "реклама банка"),
+        ("n6", "LKOH", "neutral", "без новостей по сути"),
+    ]
+    for link, tick, sent, note in cases:
+        conn.execute("INSERT INTO news(ts, source, title, link) VALUES(?,?,?,?)",
+                     (now, "Тест", "заголовок " + link, link))
+        save_news_gpt(conn, link, tick, sent, note)
+    conn.commit()
+    conn.close()
+    rows = {r["ticker"]: r for r in main._gpt_ticker_rows(hours=24)}
+    # SBER: 2 «+» против 1 «−» → вверх
+    assert rows["SBER"]["dir"] == "up" and rows["SBER"]["pos"] == 2 \
+        and rows["SBER"]["neg"] == 1
+    # сила растёт: 3 новости ≥ порога
+    assert rows["SBER"]["strength"] >= 2
+    # GAZP: 1 и 1 → flat; «empty» и «neutral»-без-новостей не ломают
+    assert rows["GAZP"]["dir"] == "flat"
+    assert "LKOH" in rows and rows["LKOH"]["dir"] == "flat"
+    # тон-карта: SBER +1, GAZP 0, LKOH 0
+    tm = main._gpt_tone_map(hours=24)
+    assert tm.get("SBER") == 1 and tm.get("GAZP", 0) == 0
+    assert main._gpt_tone_for_ticker("sber") == 1
+    assert main._gpt_tone_for_ticker("VTBR") == 0
+
+
 def test_max_notify_format_trade():
     """Текст уведомления: покупка без PnL, продажа с PnL, метка источника."""
     from app.max_notify import format_trade

@@ -1182,6 +1182,9 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
             all_news = fetch_news(feeds=_parse_feeds())
         except Exception:  # noqa: BLE001
             all_news = []
+        # ТОН ОТ GPT (31.12): разметка классификатора — один запрос на весь
+        # скан, потоки получают готовый словарь (в _scan_row из БД не ходим)
+        gpt_tone_map = _gpt_tone_map()
         rows = []
 
         def _scan_row(t: str) -> dict:
@@ -1219,6 +1222,7 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                     "score": card.get("score"), "verdict": card.get("verdict"),
                     "ensemble_vote": ens.get("vote"), "ensemble_score": ens.get("score"),
                     "news_tone": tone,
+                    "gpt_tone": gpt_tone_map.get(t, 0),
                     "instrument_type": inst.get("instrument_type", "share"),
                     "atr_pct": atr_pct, "swing_vote": sw.get("vote"),
                     "price": round(price, 2), "lot": lot,
@@ -1244,7 +1248,10 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                 -3.0 if r.get("swing_vote") == "SELL" else 0.0)
             r["rank"] = round((r.get("score") or 50)
                               + (r.get("ensemble_score") or 0) / 12.0
-                              + _TONE_BONUS.get(r.get("news_tone") or 0, 0)
+                              # тон от GPT-разметки важнее ключевых слов:
+                              # если он есть — берём его
+                              + _TONE_BONUS.get(r.get("gpt_tone")
+                                                or r.get("news_tone") or 0, 0)
                               + min(r.get("atr_pct") or 0.0, 5.0) * 2.0
                               + swing_bonus, 1)
         _REC_CACHE[key] = (_time.time(), rows, regime_trend)
@@ -1329,11 +1336,18 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     except Exception:  # noqa: BLE001 — свинг не роняет совет
         sw = {}
     _, tone = digest_for_ticker(all_news, ticker)
+    # ТОН ОТ GPT (31.12, владелец: «анализ новостей должен быть одинаковым
+    # и в ручнике, и при автотрейдинге»): разметка классификатора умнее
+    # ключевых слов — если она есть, именно она задаёт тон в совете
+    gtone = _gpt_tone_for_ticker(ticker)
+    if gtone:
+        tone = gtone
     price = float(raw[-1]["close"])
     base: dict = {
         "ticker": ticker, "kind": kind, "price": round(price, 2),
         "score": card.get("score"), "ensemble_vote": ens.get("vote"),
-        "ensemble_score": ens.get("score"), "news_tone": tone, "source": source,
+        "ensemble_score": ens.get("score"), "news_tone": tone,
+        "gpt_tone": gtone, "source": source,
         "swing_vote": sw.get("vote"), "swing_agree": sw.get("agree"),
     }
     if position:
@@ -2244,6 +2258,10 @@ def _gpt_consult(ticker: str, action: str, adv: dict,
         # ОШИБКА ≠ УСПЕХ (разбор Gemini 29.12): сбою — короткий ретрай-кулдаун
         # 15 минут, а не 3 часа; после ответа бумага «остынет» по БД сама
         _GPT_ERR_TS[key] = _time.time()
+        # 31.12 (владелец: «по журналу посмотри, почему совет не удался»):
+        # в ленте был только кулдаун-скип, а САМА причина падения — нигде.
+        # Реальный текст исключения — прямо в журнал GPT.
+        _gpt_log_skip(f"по {ticker} {action} Merlin упал: {exc}")
         return {"error": str(exc)}
 
 
@@ -4062,14 +4080,17 @@ def _news_gpt_classify_question(items: list[dict]) -> str:
         title = " ".join(str(it.get("title") or "").split())[:160]
         lines.append(f"{i}. {ts} {src}: {title}")
     return (
-        "Привет! Ниже свежие новости с наших лент. Пройди по ним по одной "
-        "и для КАЖДОЙ выдай ровно одну строку в формате:\n"
+        "Ты — опытный трейдер-аналитик Московской биржи (и финансист тоже). "
+        "Ниже свежие новости с наших лент. Пройди по ним по одной и для "
+        "КАЖДОЙ выдай ровно одну строку в формате:\n"
         "N | ТИКЕРЫ | ЗНАК | СУТЬ\n"
         "ТИКЕРЫ — тикеры бумаг MOEX, на которые новость влияет (пример: "
-        "SBER, GAZP), через запятую; если конкретных бумаг нет — «-».\n"
-        "ЗНАК: «+» — положительно, «-» — отрицательно, «0» — нейтрально "
-        "или неясно, «ПУСТО» — новость пустая (рынок не касается: реклама, "
-        "пиар, шоу-бизнес, происшествия без рыночных последствий).\n"
+        "SBER, GAZP), через запятую; влияние на весь рынок — IMOEX, на "
+        "рубль — RUB; если конкретных бумаг нет — «-».\n"
+        "ЗНАК: «+» — положительно (цена вверх), «-» — отрицательно (вниз), "
+        "«0» — нейтрально или неясно, «ПУСТО» — новость пустая (рынок не "
+        "касается: реклама, пиар, шоу-бизнес, происшествия без рыночных "
+        "последствий) — такие уйдут в мусорку.\n"
         "СУТЬ — своими словами до 60 знаков, почему такой знак.\n"
         "Ничего не пропускай и ничего не добавляй: строк ровно столько же, "
         "сколько новостей.\n\n"
@@ -4228,6 +4249,131 @@ def news_gpt_day() -> dict:
     agent._log_act("gpt", f"итог дня: {len(items)} новостей, "
                           f"ответ {len(answer)} зн.")
     return {"ok": True, "count": len(items), "answer": answer}
+
+
+# ===== ВСЕ НОВОСТИ → ВЛИЯНИЕ НА ТИКЕРЫ (владелец 31.12): «прям кнопка,
+# отправить все новости в GPT… проанализируй новости и дай их как влияние
+# на тикеры, красные вниз, зелёные вверх»; «важно, чтобы одни и те же
+# новости не выводились в GPT — один прогон кусок, новый прогон — новый
+# кусок»; «а потом их уже разбираешь сам с помощью ЛЛМ» =====
+
+def _split_gpt_tickers(raw: str) -> set[str]:
+    """Строку «SBER, GAZP» из разметки GPT → множество тикеров."""
+    return {t.strip().upper() for t in str(raw or "").split(",")
+            if t.strip()}
+
+
+def _gpt_tone_map(hours: int = 24) -> dict[str, int]:
+    """{тикер: −1|0|+1} из GPT-разметки новостей за окно — ОДИН запрос
+    на весь скан (в _scan_row ходит 8 потоков, им разметку отдаём готовой).
+
+    Это тот самый «одинаковый анализ новостей» (владелец 31.12): разметка,
+    которую расставил классификатор GPT (кнопка «Все новости → тикеры» и
+    авто-прогон), теперь влияет и на подборку, и на советы автопилота,
+    а не только на ленту вкладки Новости."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            rows = conn.execute(
+                "SELECT gpt_tickers, gpt_sentiment FROM news "
+                "WHERE ts >= datetime('now', 'localtime', ?) "
+                "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
+                "AND gpt_sentiment IN ('pos','neg')",
+                (f"-{int(hours)} hours",)).fetchall()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 — без разметки просто без тона
+        return {}
+    score: dict[str, int] = {}
+    for tick, sent in rows:
+        w = 1 if sent == "pos" else -1
+        for t in _split_gpt_tickers(tick):
+            if re.fullmatch(r"[A-Z0-9_]{2,12}", t):
+                score[t] = score.get(t, 0) + w
+    return {t: (1 if s > 0 else -1 if s < 0 else 0) for t, s in score.items()}
+
+
+def _gpt_tone_for_ticker(ticker: str, hours: int = 24) -> int:
+    """Тон GPT-разметки по одной бумаге (для советов _advice_for)."""
+    return _gpt_tone_map(hours).get(str(ticker).upper(), 0)
+
+
+def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
+    """Красно-зелёная таблица «новости → тикеры» из РАЗМЕТКИ в БД.
+
+    Собирается на стороне приложения из всех отмеченных новостей за окно:
+    по каждой бумаге — сколько «+» и «−» новостей, итоговое направление
+    (dir: up/down/flat) и сила 1–5 (сеть перевешивает одиночку). Один и
+    тот же кусок новостей в GPT НЕ уходит повторно — таблица растёт из
+    копилки разметки (владелец 31.12)."""
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            rows = conn.execute(
+                "SELECT gpt_tickers, gpt_sentiment, gpt_note FROM news "
+                "WHERE ts >= datetime('now', 'localtime', ?) "
+                "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
+                "AND gpt_sentiment IN ('pos','neg','neutral') "
+                "ORDER BY id DESC", (f"-{int(hours)} hours",)).fetchall()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 — без БД просто пустая таблица
+        return []
+    agg: dict[str, dict] = {}
+    for tick, sent, note in rows:
+        s = {"pos": "pos", "neg": "neg"}.get(str(sent or ""), "neutral")
+        for t in _split_gpt_tickers(tick):
+            if not re.fullmatch(r"[A-Z0-9_]{2,12}", t):
+                continue
+            a = agg.setdefault(t, {"pos": 0, "neg": 0, "neutral": 0,
+                                   "news": 0, "notes": []})
+            a[s] += 1
+            a["news"] += 1
+            if note and note not in a["notes"] and len(a["notes"]) < 3:
+                a["notes"].append(str(note))
+    out = []
+    for t, a in agg.items():
+        net = a["pos"] - a["neg"]
+        out.append({
+            "ticker": t,
+            "dir": "up" if net > 0 else ("down" if net < 0 else "flat"),
+            "strength": min(5, max(1, abs(net) + (1 if a["news"] >= 3 else 0))),
+            "pos": a["pos"], "neg": a["neg"], "news": a["news"],
+            "note": " • ".join(a["notes"]),
+        })
+    # сверху — самые сильные движения (в любую сторону), затем остальные
+    out.sort(key=lambda r: (-int(r["strength"]), r["ticker"]))
+    return out
+
+
+@app.post("/api/news/gpt-tickers")
+def news_gpt_tickers() -> dict:
+    """Кнопка «📈 Все новости → GPT: тикеры ↑↓» на вкладке Новости.
+
+    ЕДИНЫЙ КОНВЕЙЕР (владелец 31.12): (1) в GPT уходит ТОЛЬКО новый кусок
+    — новости копилки ещё без вердикта (без повторов!); (2) каждой —
+    тикер(ы) MOEX и знак, непривязанные («ПУСТО») — в мусорку; (3) всё
+    фиксируется в БД; (4) красно-зелёная таблица собирается из ВСЕЙ
+    разметки за 24 ч — она же питает подборку и автопилот (_gpt_tone_map)."""
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        items = news_list_unmarked(conn, limit=_CLASSIFY_BATCH)
+    finally:
+        conn.close()
+    sent_n, classified_n, empty_n = 0, 0, 0
+    if items:
+        res = _run_news_gpt_classify()
+        if not res.get("ok"):
+            return {**res, "rows": _gpt_ticker_rows()}
+        sent_n = int(res.get("total") or 0)
+        classified_n = int(res.get("classified") or 0)
+        empty_n = int(res.get("empty") or 0)
+    rows = _gpt_ticker_rows()
+    agent._log_act("gpt", f"все новости→тикеры: в GPT ушло {sent_n} новых, "
+                          f"размечено {classified_n}, мусор {empty_n}; "
+                          f"таблица по 24 ч: {len(rows)} бумаг")
+    return {"ok": True, "sent": sent_n, "classified": classified_n,
+            "empty": empty_n, "rows": rows}
 
 
 # ============================== экономика → курс рубля ==============================
