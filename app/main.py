@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.27 (31.12: кабина без трёх кнопок КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ — они звали один и тот же разбор; осталась одна «Спроси модель», вердикт учитывает, есть ли бумага в портфеле: держать/продать или ждать/не покупать; исполнима только реальная продажа)"
+APP_VERSION = "v30.27.2 (31.12: чинён самоперезапуск «⤓ Обновить» — «Windows не удалось найти \\» и HTTP 500: новый бэкенд стартует pythonw напрямую с абсолютными путями, cmd/start с относительным путём больше не используется)"
 
 
 @app.get("/api/health")
@@ -5767,12 +5767,28 @@ def git_pull_restart() -> dict:
         raise HTTPException(
             500, "Код обновлен, но перезапустить бэкенд не удалось: не найден "
                  f"{new_pyw}. Запусти ЗАПУСК.bat вручную.")
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    # отложенный старт отдельной cmd: старый процесс успевает отдать порт
-    subprocess.Popen(
-        ['cmd', '/c', 'timeout /t 2 /nobreak >nul & start "" '
-         '".venv\\scripts\\pythonw.exe" run.py'],
-        cwd=str(REPO_DIR), creationflags=flags)
+    # 31.12 (владелец: «Windows не удалось найти \\…», HTTP 500): раньше новый
+    # бэкенд поднимала cmd /c start с ОТНОСИТЕЛЬНЫМ путём — на кириллице в пути
+    # проекта («Трекер_manrep») cmd его не находил, старый процесс уже гас, а
+    # новый не поднимался. Теперь pythonw стартует НАПРЯМУЮ с абсолютными
+    # путями (без cmd/start — ломаться нечему): через 2 с (порт освободится)
+    # он поднимет run.py рядом с собой.
+    flags = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
+             | getattr(subprocess, "DETACHED_PROCESS", 0)
+             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    run_py = str(REPO_DIR / "run.py")
+    wrapper = (
+        "import subprocess, sys, time\n"
+        "time.sleep(2)\n"
+        f"subprocess.Popen([sys.executable, {run_py!r}], cwd={str(REPO_DIR)!r})\n"
+    )
+    try:
+        subprocess.Popen([str(new_pyw), "-c", wrapper],
+                         cwd=str(REPO_DIR), creationflags=flags, close_fds=True)
+    except OSError as exc:
+        raise HTTPException(
+            500, f"Код обновлён, но pythonw не запустился: {exc}. "
+                 f"Запусти ЗАПУСК.bat вручную — он поднимет всё заново.")
     def _bye() -> None:
         log.warning("Самоперезапуск после git pull (кнопка «Обновить»)")
         os._exit(0)
