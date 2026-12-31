@@ -141,15 +141,21 @@ def test_api_agent_mode(monkeypatch):
 
 def test_position_age_hours(tmp_path, monkeypatch):
     from app import main as m
-    # фейковая БД: сделка BUY 30 часов назад
+    # фейковая БД: сделка BUY 30 часов назад (возраст читается из agent_trades —
+    # реальные сделки автопилота/ручника, а не журнал гипотетических deals)
     import sqlite3
     db = tmp_path / "market.db"
     conn = sqlite3.connect(db)
-    conn.execute("CREATE TABLE deals (id INTEGER PRIMARY KEY, ticker TEXT, "
-                 "datetime TEXT, action TEXT, price REAL, quantity INTEGER, reason TEXT)")
-    old = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
-    conn.execute("INSERT INTO deals (ticker, datetime, action, price, quantity) "
-                 "VALUES ('SBER', ?, 'BUY', 280.0, 10)", (old,))
+    conn.execute("CREATE TABLE agent_trades (id INTEGER PRIMARY KEY, ts TEXT, "
+                 "ticker TEXT, action TEXT, lots INTEGER, lot_size INTEGER, "
+                 "price REAL, commission REAL, pnl REAL, source TEXT, "
+                 "order_id TEXT, reason TEXT)")
+    # наивное время в agent_trades — московское (см. докстринг _position_age_hours)
+    old = (datetime.now(timezone.utc) - timedelta(hours=30)) \
+        .astimezone(timezone(timedelta(hours=3))).strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute("INSERT INTO agent_trades (ts, ticker, action, lots, "
+                 "lot_size, price) VALUES (?, 'SBER', 'BUY', 10, 1, 280.0)",
+                 (old,))
     conn.commit()
     conn.close()
     orig = m.create_connection

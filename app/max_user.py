@@ -318,16 +318,55 @@ class _UiSmsCode:
         raise RuntimeError("Код из SMS не введён за 10 минут — запустите вход заново")
 
 
-class _Env2faPassword:
-    """2FA-пароль, если аккаунт MAX им защищён (Настройки → MAX, в .env)."""
+class _Ui2faPassword:
+    """Пароль 2FA: connect() ждёт, пока пароль не введут в Настройках.
+
+    31.12 (владелец: «код из смс сразу окно для 2аф»): раньше 2FA-пароль
+    брали только из .env (MAX_2FA_PASSWORD) — если аккаунт защищён паролем,
+    вход падал без внятной причины. Теперь пароль вводится в том же окне,
+    что и код из SMS. Провайдер версионный, как _UiSmsCode: если MAX
+    отклонил пароль и переспросил — ждём НОВЫЙ ввод.
+
+    Фолбэк: UI-пароль не введён, но MAX_2FA_PASSWORD сохранён в .env —
+    берём его (старое поведение не ломается).
+    """
+
+    def __init__(self) -> None:
+        self._password = ""
+        self._seq = 0            # сколько паролей уже ввели (версия)
+        self._served = False     # первый пароль уже отдан в PyMax?
+
+    def submit(self, password: str) -> None:
+        self._password = (password or "").strip()
+        self._seq += 1           # будит ждущий get_password
 
     async def get_password(self, hint: str | None = None) -> str:
-        return config.MAX_2FA_PASSWORD
+        _login_state["status"] = "2fa"          # UI показывает поле пароля
+        # ВАЖНО (гонка): пароль мог быть введён ДО того, как PyMax спросил.
+        # Первый запрос отдаёт уже введённый пароль; повторный (MAX отклонил
+        # и переспросил) — ждёт НОВЫЙ ввод.
+        if not self._served and self._password:
+            self._served = True
+            return self._password
+        # фолбэк на .env: UI-пароля нет, но пароль сохранён в настройках
+        if not self._password and config.MAX_2FA_PASSWORD:
+            self._served = True
+            return config.MAX_2FA_PASSWORD
+        self._served = True
+        seq0 = self._seq
+        for _ in range(600):                    # ждём пароль не дольше 10 минут
+            if self._seq != seq0:
+                if not self._password:
+                    raise RuntimeError("Пустой пароль 2FA — введите пароль аккаунта MAX")
+                return self._password
+            await asyncio.sleep(1.0)            # не держим loop занятым
+        raise RuntimeError("Пароль 2FA не введён за 10 минут — запустите вход заново")
 
 
 def login_status() -> dict:
-    """Статус входа для UI: idle/connecting/sms/ok/error."""
-    return {k: v for k, v in _login_state.items() if k != "provider"}
+    """Статус входа для UI: idle/connecting/sms/2fa/ok/error."""
+    return {k: v for k, v in _login_state.items()
+            if k not in ("provider", "provider_pwd")}
 
 
 def login_start(phone: str) -> dict:
@@ -339,7 +378,7 @@ def login_start(phone: str) -> dict:
     if not phone:
         return {"ok": False, "error": "Введите телефон (+7XXXXXXXXXX) и сохраните его"}
     with _login_lock:
-        if _login_state["status"] in ("connecting", "sms"):
+        if _login_state["status"] in ("connecting", "sms", "2fa"):
             return {"ok": False, "error": "Вход уже идёт — введите код из SMS"}
         _login_state.update(status="connecting", phone=phone, error="", chat_id=None)
     threading.Thread(target=_login_run, args=(phone,), daemon=True,
@@ -349,9 +388,11 @@ def login_start(phone: str) -> dict:
 
 def _login_run(phone: str) -> None:
     provider = _UiSmsCode()
+    pwd_provider = _Ui2faPassword()
     _login_state["provider"] = provider      # код из UI попадёт сюда
+    _login_state["provider_pwd"] = pwd_provider  # пароль 2FA из UI — сюда
     try:
-        asyncio.run(_login_flow(phone, provider))
+        asyncio.run(_login_flow(phone, provider, pwd_provider))
     except Exception as exc:  # noqa: BLE001 — показываем владельцу в UI
         err = str(exc)[:200]
         low = err.lower()
@@ -371,14 +412,17 @@ def _login_run(phone: str) -> None:
                 error="Вход не завершился — MAX не подтвердил сессию. Запусти вход заново.")
     finally:
         _login_state.pop("provider", None)
+        _login_state.pop("provider_pwd", None)
 
 
-async def _login_flow(phone: str, provider: _UiSmsCode) -> None:
-    kwargs: dict = {}
-    if config.MAX_2FA_PASSWORD:
-        kwargs["password_provider"] = _Env2faPassword()
+async def _login_flow(phone: str, provider: _UiSmsCode,
+                      pwd_provider: _Ui2faPassword | None = None) -> None:
+    # провайдер 2FA передаём ВСЕГДА: MAX спросит пароль только если аккаунт
+    # им защищён; без пароля в .env провайдер дождётся ввода в окне
+    # (31.12, владелец: «код из смс сразу окно для 2аф»)
     client = Client(phone=phone, work_dir=str(DATA_DIR),
-                    session_name=SESSION.name, sms_code_provider=provider, **kwargs)
+                    session_name=SESSION.name, sms_code_provider=provider,
+                    password_provider=pwd_provider)
     try:
         # 31.12 (владелец: «ввёл код — уже 10 минут подключается»): если MAX
         # не подтверждает вход, connect() висел вечно и UI показывал
@@ -408,5 +452,20 @@ def login_submit_code(code: str) -> dict:
         return {"ok": False,
                 "error": "Вход не запущен или код уже не ждётся — начните заново"}
     provider.submit(code)
+    _login_state["status"] = "connecting"    # ждём завершения connect
+    return {"ok": True, "status": "connecting"}
+
+
+def login_submit_password(password: str) -> dict:
+    """Пароль 2FA, введённый в Настройках, — провайдеру ждущего connect().
+
+    Симметрично login_submit_code: MAX запросил пароль (статус «2fa»,
+    владелец видит поле) → ввод из окна уходит в провайдер.
+    """
+    provider = _login_state.get("provider_pwd")
+    if provider is None or _login_state["status"] not in ("2fa", "connecting"):
+        return {"ok": False,
+                "error": "Вход не запущен или пароль 2FA уже не ждётся — начните заново"}
+    provider.submit(password)
     _login_state["status"] = "connecting"    # ждём завершения connect
     return {"ok": True, "status": "connecting"}

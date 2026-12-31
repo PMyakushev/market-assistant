@@ -698,11 +698,12 @@ def test_max_user() -> dict:
 class MaxUserLoginIn(BaseModel):
     phone: str | None = None
     code: str | None = None
+    password: str | None = None
 
 
 @app.get("/api/settings/max-user-login")
 def max_user_login_status() -> dict:
-    """Статус входа в MAX через приложение: idle/connecting/sms/ok/error."""
+    """Статус входа в MAX через приложение: idle/connecting/sms/2fa/ok/error."""
     return max_user.login_status()
 
 
@@ -716,6 +717,12 @@ def max_user_login_start(body: MaxUserLoginIn | None = None) -> dict:
 def max_user_login_code(body: MaxUserLoginIn | None = None) -> dict:
     """Код из SMS, введённый в Настройках, передаётся ждущему connect()."""
     return max_user.login_submit_code((body or MaxUserLoginIn()).code or "")
+
+
+@app.post("/api/settings/max-user-login/password")
+def max_user_login_password(body: MaxUserLoginIn | None = None) -> dict:
+    """Пароль 2FA, введённый в Настройках, передаётся ждущему connect()."""
+    return max_user.login_submit_password((body or MaxUserLoginIn()).password or "")
 
 
 # --- Явный счёт T-Invest (волна v30.23, урок 31.12) ---
@@ -1033,12 +1040,18 @@ def _mark_sold(ticker: str) -> None:
     _SOLD_COOLDOWN[str(ticker).upper()] = _time.time()
 
 
-def _sold_recently(ticker: str) -> str | None:
+def _sold_recently(ticker: str, hours: float | None = None) -> str | None:
+    """Анти-перемотка после продажи. hours=None — дефолт 4 ч; 0 — выключена
+    (шкала рисков 31.12: справа перемотки нет)."""
+    if hours is not None and hours <= 0:
+        _SOLD_COOLDOWN.pop(str(ticker).upper(), None)
+        return None
     ts = _SOLD_COOLDOWN.get(str(ticker).upper())
     if not ts:
         return None
     elapsed = _time.time() - ts
-    if elapsed >= SOLD_COOLDOWN_S:
+    ttl = (hours * 3600.0) if hours is not None else SOLD_COOLDOWN_S
+    if elapsed >= ttl:
         _SOLD_COOLDOWN.pop(str(ticker).upper(), None)
         return None
     return (f"продана автопилотом {int(elapsed // 60)} мин назад — "
@@ -1936,6 +1949,7 @@ def _agent_cycle() -> dict:
 
 
 from . import agent  # noqa: E402  — после определения _agent_cycle нет цикла
+from . import risk_profile  # noqa: E402  — шкала рисков (слайдер 0..100)
 
 agent.set_runner(_agent_cycle)
 
@@ -2493,7 +2507,10 @@ def _agent_auto_execute(entry: dict) -> list:
     # у каждого режима (day/week/month), переключается в UI автоторговля
     mode = agent.current_mode()
     mp = agent.mode_params()
-    conf_min = int(mp["conf_min"])
+    # ШКАЛА РИСКОВ (слайдер 31.12): сдвиг порога, лимиты позиций/сделок,
+    # EV-гейт, GPT-вето, перемотка — из профиля уровня 0..100
+    rp = risk_profile.profile(agent.current_risk_level())
+    conf_min = max(40, int(mp["conf_min"]) + int(rp["conf_min_shift"]))
 
     # --- ЧАСЫ БИРЖИ: вне сессии не торгуем ---
     session_open, session_txt = _market_session_now()
@@ -2512,15 +2529,16 @@ def _agent_auto_execute(entry: dict) -> list:
 
     # --- ПРОХОД 1: SELL — сначала освобождаем деньги ---
     for adv in entry.get("advice", []):
-        if len(executions) >= 3:
-            break  # не больше 3 сделок за прогон
+        if len(executions) >= int(rp["max_sells_per_run"]):
+            break  # лимит сделок за прогон (шкала рисков)
         act = str(adv.get("action", "")).upper()
         ticker = adv.get("ticker", "")
         if not ticker or act != "SELL" or adv.get("kind") != "have":
             continue
         if (adv.get("confidence") or 0) < 50:
             continue   # неуверенная продажа — тихо держим
-        veto = _gpt_gate(ticker, act, adv, entry, learning)
+        veto = (_gpt_gate(ticker, act, adv, entry, learning)
+                if rp["gpt_veto"] else None)
         if veto:
             executions.append({"ticker": ticker, "action": "SELL",
                                "skipped": veto,
@@ -2564,7 +2582,7 @@ def _agent_auto_execute(entry: dict) -> list:
     if hold_limit > 0 and session_open:
         done_tickers = {str(e.get("ticker") or "") for e in executions}
         for adv in entry.get("advice", []):
-            if len(executions) >= 3:
+            if len(executions) >= int(rp["max_sells_per_run"]):
                 break
             act1 = str(adv.get("action", "")).upper()
             hold_t = str(adv.get("ticker") or "")
@@ -2600,10 +2618,12 @@ def _agent_auto_execute(entry: dict) -> list:
     # --- ПРОХОД 2: BUY — распределяем ВЕСЬ remaining_cash по profit_score ---
     approved: list[dict] = []
     msk_now = datetime.now(timezone.utc) + timedelta(hours=3)
-    late_txt = _late_session_block_for_mode(mode, msk_now.weekday(),
-                                            msk_now.hour * 100 + msk_now.minute)
+    # шкала рисков: справа (≥70) вечерние/пятничные покупки разрешены
+    late_txt = (_late_session_block_for_mode(mode, msk_now.weekday(),
+                                             msk_now.hour * 100 + msk_now.minute)
+                if rp["late_session_block"] else None)
     for adv in entry.get("advice", []):
-        if len(executions) >= 6:
+        if len(executions) >= int(rp["max_buys_per_run"]):
             break
         act = str(adv.get("action", "")).upper()
         ticker = adv.get("ticker", "")
@@ -2624,10 +2644,11 @@ def _agent_auto_execute(entry: dict) -> list:
                             f"(режим «{mp['title']}») — сигнал слабый"),
                 "confidence": conf})
             continue
-        if open_positions >= 5:
+        if rp["max_positions"] is not None and open_positions >= int(rp["max_positions"]):
             executions.append({
                 "ticker": ticker, "action": "BUY",
-                "skipped": "лимит позиций: максимум 5 открытых"})
+                "skipped": f"лимит позиций: максимум {rp['max_positions']} открытых "
+                           f"(шкала рисков {rp['level']}/100)"})
             continue
         if str(ticker).upper() in NO_AUTOBUY_TICKERS:
             executions.append({
@@ -2641,7 +2662,8 @@ def _agent_auto_execute(entry: dict) -> list:
                 "ticker": ticker, "action": "BUY",
                 "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
             continue
-        cooldown = _sold_recently(ticker)
+        cooldown = (_sold_recently(ticker, rp["sold_cooldown_hours"])
+                    if rp["sold_cooldown_hours"] > 0 else None)
         if cooldown:
             executions.append({
                 "ticker": ticker, "action": "BUY",
@@ -2659,38 +2681,46 @@ def _agent_auto_execute(entry: dict) -> list:
                             f"1 лот (≈{round(lot_cost, 2)} ₽)"),
                 "confidence": conf})
             continue
-        veto = _gpt_gate(ticker, act, adv, entry, learning)
+        # GPT-вето — один раз, ниже (гейтится шкалой рисков: справа ≥85 его нет)
+        # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
+        # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
+        # агент покупал «уверенно» с малым потенциалом — минус за счёт комиссий.
+        # ШКАЛА РИСКОВ: порог EV интерполируется (строгий 3% → баланс 1.5%),
+        # справа (≥80) гейт снят вовсе; GPT-вето тоже по шкале.
+        veto = (_gpt_gate(ticker, act, adv, entry, learning)
+                if rp["gpt_veto"] else None)
         if veto:
             executions.append({"ticker": ticker, "action": "BUY",
                                "skipped": veto,
                                "gpt_verdict": adv.get("gpt_verdict"),
                                "gpt_opinion": str(adv.get("gpt_opinion") or "")[:200]})
             continue
-        # МАТЕМАТИКА СДЕЛКИ: ожидаемая доходность должна окупить комиссию
-        # туда-обратно (0.6%) + спред/проскальзывание (~0.5%). Урок 28.12:
-        # агент покупал «уверенно» с малым потенциалом — минус за счёт комиссий.
         ev = _expected_value_pct(adv.get("price"), conf,
                                  adv.get("stop_loss_price"),
                                  adv.get("take_profit_price"))
-        if ev is not None and ev < MIN_EV_PCT + MIN_EV_EDGE_PCT:
-            executions.append({
-                "ticker": ticker, "action": "BUY",
-                "skipped": f"математика не сходится: ожидаемая доходность "
-                           f"{round(ev * 100, 2)}% ниже порога "
-                           f"~{round((MIN_EV_PCT + MIN_EV_EDGE_PCT) * 100, 1)}% "
-                           f"(издержки ~{round(MIN_EV_PCT * 100, 1)}% + запас "
-                           f"на чистую прибыль {round(MIN_EV_EDGE_PCT * 100, 1)}пп, "
-                           f"стоп/тейк по совету)", "confidence": conf})
-            continue
-        if ev is None and conf < 75:
-            # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
-            # заметно больше уверенности, чем обычный порог 60
-            executions.append({
-                "ticker": ticker, "action": "BUY",
-                "skipped": "стоп/тейк не заданы, а уверенность < 75 — "
-                           "окупаемость сделки проверить нельзя",
-                "confidence": conf})
-            continue
+        if rp["ev_gate"]:
+            if ev is not None and ev < float(rp["ev_min_pct"]):
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": f"математика не сходится: ожидаемая доходность "
+                               f"{round(ev * 100, 2)}% ниже порога "
+                               f"~{round(rp['ev_min_pct'] * 100, 1)}% "
+                               f"(издержки ~{round(MIN_EV_PCT * 100, 1)}% + запас "
+                               f"на чистую прибыль "
+                               f"{round((rp['ev_min_pct'] - MIN_EV_PCT) * 100, 1)}пп, "
+                               f"стоп/тейк по совету; шкала рисков "
+                               f"{rp['level']}/100)", "confidence": conf})
+                continue
+            if ev is None and conf < int(rp["ev_conf_floor"]):
+                # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
+                # повышенную уверенность (по шкале: строгий 85 → баланс 75)
+                executions.append({
+                    "ticker": ticker, "action": "BUY",
+                    "skipped": f"стоп/тейк не заданы, а уверенность < "
+                               f"{rp['ev_conf_floor']} — окупаемость сделки "
+                               f"проверить нельзя",
+                    "confidence": conf})
+                continue
         # ИНДЕКС ОЖИДАЕМОЙ ВЫРУЧКИ (волна 23): ожидаемый ход вверх в %
         # (тейк тех-карты; нет тейка — размах ATR%) минус двойная комиссия,
         # взвешенный уверенности. Деньги идут к самым доходным и надёжным.
@@ -2746,8 +2776,11 @@ def _agent_auto_execute(entry: dict) -> list:
                 a["profit_score"] = 1.0
             total_score = float(len(approved))
         # ПРОХОД 2а: доля кассы пропорционально profit_score (лимит
-        # концентрации: одна бумага ≤90%, две ≤55%, три+ ≤40% кэша)
-        share_cap = {1: 0.9, 2: 0.55}.get(len(approved), 0.40)
+        # концентрации: одна бумага ≤90%, две ≤55%, три+ ≤40% кэша;
+        # шкала рисков интерполирует эти капы: строгий скромнее, справа шире)
+        share_cap = {1: float(rp["share_cap_single"]),
+                     2: float(rp["share_cap_two"])}.get(
+            len(approved), float(rp["share_cap_many"]))
         for adv in sorted(approved, key=lambda a: -a["profit_score"]):
             # отказ брокера в этом же прогоне (30049/30051/90002) — второй ордер
             # не шлём: _maybe_block_from_error уже поставил бумагу в блок,
@@ -2771,7 +2804,11 @@ def _agent_auto_execute(entry: dict) -> list:
             if lots >= 1 and 0 < stop_f < px:
                 risk_per_lot = (px - stop_f) * lot
                 if risk_per_lot > 0:
-                    lots = min(lots, int(config.MAX_RISK_PER_TRADE_RUB // risk_per_lot))
+                    # потолок риска на сделку × множитель шкалы рисков
+                    # (строгий 0.6×, баланс 1×, без рамок 3×)
+                    lots = min(lots, int(config.MAX_RISK_PER_TRADE_RUB
+                                         * float(rp["risk_per_trade_mult"])
+                                         // risk_per_lot))
             if lots >= 1 and _buy(adv, lots):
                 remaining_cash -= lots * lot_cost
         # ПРОХОД 2б: добивка остатка — кэш, не влезший в дорогие лоты,
@@ -3004,6 +3041,25 @@ def agent_mode(body: AgentModeIn) -> dict:
         return agent.set_mode(str(body.mode).lower().strip())
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+class AgentRiskIn(BaseModel):
+    level: int   # 0..100: 0 — самые жёсткие рамки, 50 — баланс, 100 — без лимитов
+
+
+@app.post("/api/agent/risk")
+def agent_risk(body: AgentRiskIn) -> dict:
+    """Сдвинуть шкалу рисков автоторговли (слайдер, 31.12).
+
+    0 = торговля в жёстких рамках (выше порог, меньше позиций, строже EV),
+    50 = баланс (как было до шкалы), 100 = без лимитов и ограничений по риску
+    (остаются только физические: часы биржи, чёрный список, запрет шорта).
+    Переживает рестарт; ответ — полный статус агента с профилем рисков.
+    """
+    try:
+        return agent.set_risk_level(int(body.level))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, f"уровень риска: {exc}") from exc
 
 
 class AgentExecuteIn(BaseModel):
@@ -3989,7 +4045,8 @@ def candles(ticker: str, days: int = 30) -> dict:
 
 
 @app.get("/api/news")
-def news(limit: int = 40, include_empty: bool = False) -> dict:
+def news(limit: int = 40, include_empty: bool = False,
+         gpt_only: bool = False) -> dict:
     """Свежие RSS-новости (РБК, Интерфакс, Ведомости, Ъ — или из .env RSS_FEEDS).
 
     Каждая новость помечается привязками к бумагам: поле tickers — список
@@ -4002,7 +4059,10 @@ def news(limit: int = 40, include_empty: bool = False) -> dict:
     gpt_tickers / gpt_sentiment (pos/neg/neutral/empty) / gpt_note — если
     разметка уже была. Пустые (empty) по умолчанию СПРЯТАНЫ: владелец —
     «если GPT говорит что новость пустая — уберём её»; вернуть можно
-    ?include_empty=1.
+    ?include_empty=1. gpt_only=1 (главная вкладка, владелец 31.12: «новости
+    на главной должны быть уже прогнаны через GPT, мусора там не должно
+    быть») — показываем ТОЛЬКО размеченное GPT: неразмеченные и мусор
+    скрыты, список по мере прогонов GPT замещается чистой разметкой.
     """
     items = fetch_news(feeds=_parse_feeds(), limit_per_feed=limit)
     # вселенная тикеров: словарь сущностей + позиции портфеля (что реально держим)
@@ -4043,7 +4103,11 @@ def news(limit: int = 40, include_empty: bool = False) -> dict:
         g = gpt_map.get(str(it.get("link") or ""))
         if g:
             it.update(g)
-    if not include_empty:
+    if gpt_only:
+        # главная вкладка: только прогнанное через GPT (мусор и неразмеченное — мимо)
+        items = [it for it in items
+                 if it.get("gpt_sentiment") in ("pos", "neg", "neutral")]
+    elif not include_empty:
         items = [it for it in items
                  if it.get("gpt_sentiment") != "empty"]
     # v30.29 (владелец: «должна быть чёткая структура по дате и времени»):
@@ -4506,12 +4570,17 @@ def news_direction(name: str, hours: int = 24) -> dict:
     try:
         conn = create_connection(str(config.DB_PATH))
         try:
+            # 31.12 (владелец: «накопительная история»): окно копилки — по
+            # параметру hours (не жёсткие 48 ч): 24 → сутки, 72 → 3 дня,
+            # 168 → неделя. Часы клэмпим (SQL-инъекция через hours невозможна —
+            # int, но и разумные пределы держим).
+            hh = max(1, min(int(hours or 24), 24 * 30))
             rows = conn.execute(
                 "SELECT ts, source, title, link, gpt_tickers, gpt_sentiment, "
                 "gpt_note FROM news "
                 "WHERE gpt_sentiment IN ('pos','neg','neutral') "
-                "AND ts >= datetime('now', 'localtime', '-48 hours') "
-                "ORDER BY id DESC LIMIT 300").fetchall()
+                f"AND ts >= datetime('now', 'localtime', '-{hh} hours') "
+                "ORDER BY id DESC LIMIT 600").fetchall()
         finally:
             conn.close()
     except Exception:  # noqa: BLE001 — без БД только свежий срез
@@ -5850,6 +5919,27 @@ def git_pull_restart() -> dict:
         raise HTTPException(
             500, "Код обновлен, но перезапустить бэкенд не удалось: не найден "
                  f"{new_pyw}. Запусти ЗАПУСК.bat вручную.")
+    # 31.12 (владелец: «сбрасывала старый бекенд и работало только в новом»):
+    # после серии ручных запусков жили ДВА бэкенда — дрались за одну базу
+    # SQLite («database is locked» советам) и писали вперемешку в журналы.
+    # Перед подъёмом нового прибиваем ВСЕ прочие процессы run.py (кроме
+    # себя — он ещё отвечает на этот запрос). Best-effort: не убилось — не беда.
+    kill_me = os.getpid()
+    kill_cmd = (
+        "Get-CimInstance Win32_Process "
+        "| Where-Object { $_.CommandLine -match 'run\\.py' "
+        f"-and $_.ProcessId -ne {kill_me} }} "
+        "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force "
+        "-ErrorAction SilentlyContinue }")
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command", kill_cmd],
+            timeout=15, capture_output=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        parts.append("старые процессы бэкенда остановлены")
+    except Exception as exc:  # noqa: BLE001 — не убились, обновление всё равно идёт
+        parts.append(f"не удалось прибить старые процессы ({exc}) — "
+                     f"проверь диспетчер задач")
     # 31.12 (владелец: «Windows не удалось найти \\…», HTTP 500): раньше новый
     # бэкенд поднимала cmd /c start с ОТНОСИТЕЛЬНЫМ путём — на кириллице в пути
     # проекта («Трекер_manrep») cmd его не находил, старый процесс уже гас, а

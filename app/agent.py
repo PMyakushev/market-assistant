@@ -34,6 +34,7 @@ _last_run: str | None = None
 _last_error: str | None = None
 _was_alive = False                                  # для журнала: логируем только переходы
 _mode = "day"                                       # торговый режим (волна 25)
+_risk_level = 50                                    # шкала рисков 0..100 (31.12)
 
 # --- ТРИ ТОРГОВЫХ РЕЖИМА (волна 25, просьба владельца 29.12: «1 — быстрый
 # на микро-колебаниях дня, 2 — недельный, 3 — месячный строй»; переключаю
@@ -107,6 +108,28 @@ _stop = threading.Event()
 _wake = threading.Event()
 _enable = threading.Event()
 _thread: threading.Thread | None = None
+
+
+def current_risk_level() -> int:
+    return _risk_level
+
+
+def set_risk_level(level: int) -> dict:
+    """Сдвинуть шкалу рисков 0..100 (слайдер, переживает рестарт)."""
+    global _risk_level
+    from . import risk_profile
+    lvl = max(risk_profile.MIN_LEVEL, min(risk_profile.MAX_LEVEL, int(level)))
+    changed = lvl != _risk_level
+    _risk_level = lvl
+    _save_state()
+    if changed:
+        rp = risk_profile.profile(lvl)
+        _log_act("switch", f"🎚 шкала рисков → {lvl}/100 «{rp['title']}»: "
+                           f"{rp['short']}; порог {rp['conf_min_shift']:+d} к "
+                           f"режиму, позиций ≤ {rp['max_positions'] or '∞'}, "
+                           f"риск/сделка ×{rp['risk_per_trade_mult']}")
+        _enable.set()
+    return status()
 
 # --- Журнал действий «что агент делает прямо сейчас» (просьба владельца
 # 28.12: «чтобы я понимал, что она работает — нашла позицию, жду покупки,
@@ -192,7 +215,7 @@ def _save_state() -> None:
         _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
         _STATE_PATH.write_text(json.dumps({
             "enabled": _enabled, "interval_min": _interval_min, "auto": _auto,
-            "mode": _mode,
+            "mode": _mode, "risk_level": _risk_level,
         }, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass  # журнал/состояние не должны ронять агент
@@ -200,7 +223,7 @@ def _save_state() -> None:
 
 def _restore_state() -> None:
     """При старте поднять сохранённые тумблеры и режим (если файл есть)."""
-    global _enabled, _interval_min, _auto, _mode
+    global _enabled, _interval_min, _auto, _mode, _risk_level
     try:
         if not _STATE_PATH.exists():
             return
@@ -210,6 +233,10 @@ def _restore_state() -> None:
         _auto = bool(st.get("auto"))
         m = str(st.get("mode") or "day")
         _mode = m if m in MODES else "day"
+        if st.get("risk_level") is None:
+            _risk_level = 50
+        else:
+            _risk_level = max(0, min(100, int(st.get("risk_level"))))
     except (json.JSONDecodeError, OSError, ValueError):
         pass  # битое состояние — стартуем выключенными, это безопасно
 
@@ -447,7 +474,8 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
 
 def status() -> dict:
     mp = MODES.get(_mode, MODES["day"])
-    return {
+    from . import risk_profile
+    out = {
         "enabled": _enabled,
         "interval_min": _interval_min,
         "adaptive": _interval_min == 0,
@@ -467,6 +495,13 @@ def status() -> dict:
                       "max_holding_hours": v["max_holding_hours"]}
                   for k, v in MODES.items()},
     }
+    # ШКАЛА РИСКОВ (31.12): слайдер 0..100 + эффективный профиль предохранителей
+    try:
+        out["risk_level"] = _risk_level
+        out["risk"] = risk_profile.profile(_risk_level)
+    except Exception:  # noqa: BLE001 — статус не должен падать на шкале
+        pass
+    return out
 
 
 def history(limit: int = 20) -> list:

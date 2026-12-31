@@ -279,6 +279,30 @@ _NEWS_MIGRATIONS = (
     "ALTER TABLE news ADD COLUMN gpt_note text DEFAULT ''",
 )
 
+# 31.12, УРОК С ЖИВОЙ БАЗЫ: у владельца колонок gpt_* НЕТ (бэкенд жил на
+# старом коде, init_db не добегал) — прогон новостей через GPT отвечал, но
+# save_news_gpt падал на «no such column: gpt_sentiment», и результат ГПТ
+# терялся молча («куда складывается — не пойму»). Миграции теперь не только
+# в init_db: каждая новостная GPT-функция самозалечивает колонку при входе.
+_news_gpt_cols_ready = False
+
+
+def ensure_news_gpt_columns(conn) -> None:
+    """Гарантирует колонки gpt_* в news (однократно за процесс, идемпотентно)."""
+    global _news_gpt_cols_ready
+    if _news_gpt_cols_ready:
+        return
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(news)")}
+        for ddl in _NEWS_MIGRATIONS:
+            name = ddl.split("ADD COLUMN ")[1].split(" ")[0]
+            if name not in cols:
+                conn.execute(ddl)
+        conn.commit()
+        _news_gpt_cols_ready = True
+    except sqlite3.Error:
+        pass  # не смогли — как раньше: функции поймают свою ошибку
+
 
 def init_db(conn):
     """Создаёт все таблицы + уникальный индекс news.link.
@@ -334,6 +358,7 @@ def save_news_gpt(conn, link: str, tickers: str, sentiment: str,
     """Вердикт GPT по новости (волна v30.21): тикер(ы), настроение
     (pos/neg/neutral/empty) и суть. Ключ — link (лента читается заново
     при каждом запросе, id строк RSS не стабилен)."""
+    ensure_news_gpt_columns(conn)
     conn.execute(
         "UPDATE news SET gpt_tickers=?, gpt_sentiment=?, gpt_note=? WHERE link=?",
         (tickers, sentiment, note, link))
@@ -342,6 +367,7 @@ def save_news_gpt(conn, link: str, tickers: str, sentiment: str,
 
 def news_gpt_map(conn, links: list[str]) -> dict[str, dict]:
     """Вердикты GPT по ссылкам: {link: {gpt_tickers, gpt_sentiment, gpt_note}}."""
+    ensure_news_gpt_columns(conn)
     out: dict[str, dict] = {}
     links = [l for l in links if l]
     if not links:
@@ -362,6 +388,7 @@ def news_list_unmarked(conn, limit: int = 100) -> list[dict]:
     NEWS_GPT_CLASSIFY_HOURS часов — всё, что накопил сборщик, а не только
     свежий срез RSS.
     """
+    ensure_news_gpt_columns(conn)
     rows = conn.execute(
         "SELECT ts, source, title, link FROM news "
         "WHERE (gpt_sentiment IS NULL OR gpt_sentiment = '') "

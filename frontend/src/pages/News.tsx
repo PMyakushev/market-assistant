@@ -68,6 +68,26 @@ function fmtTs(ts: string): string {
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${hm}`;
 }
 
+// Ключ дневной секции «стрелочка текущего дня» (владелец 31.12): группируем
+// разметку по календарным дням — ЛОКАЛЬНЫЙ день (ts приходит в UTC, показываем
+// местное время) — YYYY-MM-DD, «?» для битого времени
+function dayKeyOf(ts: string): string {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '?';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+// Заголовок секции: «Сегодня», «Вчера», иначе «ДД.ММ»
+function dayLabel(key: string): string {
+  if (key === '?') return 'без даты';
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const yest = new Date(today); yest.setDate(yest.getDate() - 1);
+  if (dt.getTime() === today.getTime()) return 'Сегодня';
+  if (dt.getTime() === yest.getTime()) return 'Вчера';
+  return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
+}
+
 const DIRECTIONS = ['econ', 'валюта', 'нефтегаз', 'банки', 'металлы', 'тех',
   'ритейл', 'энергетика', 'облигации'];
 const DIRECTION_LABELS: Record<string, string> = {
@@ -90,12 +110,16 @@ export default function News() {
   const [digest, setDigest] = useState<TickerDigest | null>(null);
   const [digestLoading, setDigestLoading] = useState(false);
 
-  // Фильтр по направлению: выбираем — новости перестраиваются
+  // Фильтр по направлению: выбираем — новости перестраиваются.
+  // dirHours — накопительная история (31.12): 24 ч / 3 дня / 7 дней;
+  // dirOpen — какие дневные секции раскрыты (текущий день открыт по умолчанию).
   const [direction, setDirection] = useState('econ');
+  const [dirHours, setDirHours] = useState(24);
   const [dirResp, setDirResp] = useState<DirectionResp | null>(null);
   const [dirLoading, setDirLoading] = useState(false);
   const [dirSummary, setDirSummary] = useState<DirectionSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [dirOpen, setDirOpen] = useState<Record<string, boolean>>({});
 
   // Влияние новостей на открытые позиции портфеля
   const [impact, setImpact] = useState<ImpactItem[] | null>(null);
@@ -149,7 +173,7 @@ export default function News() {
       .finally(() => {
         setGptTickBusy(false);
         // лента, направления и влияние обновятся по свежей разметке
-        load(); loadDirection(direction); loadImpact();
+        load(); loadDirection(direction, dirHours); loadImpact();
       });
   };
 
@@ -172,19 +196,28 @@ export default function News() {
       .finally(() => setDigestLoading(false));
   };
 
-  const loadDirection = (d: string) => {
+  const loadDirection = (d: string, hours = 24) => {
     setDirLoading(true); setDirResp(null); setDirSummary(null); setError('');
-    api.get<DirectionResp>(`/api/news/direction/${encodeURIComponent(d)}?hours=24`)
-      .then(setDirResp)
+    api.get<DirectionResp>(
+      `/api/news/direction/${encodeURIComponent(d)}?hours=${hours}`)
+      .then((r) => {
+        setDirResp(r);
+        // раскрыта только самая свежая секция дня; остальные — стрелочкой
+        const days = dayKeyOf((r.items[0] ?? {}).ts || '');
+        setDirOpen(days ? { [days]: true } : {});
+      })
       .catch((e) => setError((e as Error).message))
       .finally(() => setDirLoading(false));
   };
-  useEffect(() => { loadDirection(direction); }, [direction]);   // выбор направления → новости перестраиваются
+  useEffect(() => { loadDirection(direction, dirHours); },
+    [direction, dirHours]);   // выбор направления/глубины → новости перестраиваются
 
   const loadSummary = () => {
     setSummaryLoading(true); setDirSummary(null);
+    // обзор следует выбранному окну ленты (24/72/168/720 ч) — иначе кнопка
+    // всегда суммировала дефолтные 24 ч, не совпадая с селектором (аудит 31.12)
     api.post<DirectionSummary>(
-      `/api/news/direction/${encodeURIComponent(direction)}/summary`)
+      `/api/news/direction/${encodeURIComponent(direction)}/summary?hours=${dirHours}`)
       .then(setDirSummary)
       .catch((e) => setError((e as Error).message))
       .finally(() => setSummaryLoading(false));
@@ -290,6 +323,14 @@ export default function News() {
             {DIRECTIONS.map((d) =>
               <option key={d} value={d}>{DIRECTION_LABELS[d] ?? d}</option>)}
           </select>
+          {/* накопительная история (31.12): глубина окна разметки */}
+          <select value={dirHours} title="Глубина накопительной истории: сколько дней размеченной GPT истории показывать"
+                  onChange={(e) => setDirHours(Number(e.target.value))}>
+            <option value={24}>за 24 часа</option>
+            <option value={72}>за 3 дня</option>
+            <option value={168}>за 7 дней</option>
+            <option value={720}>за месяц</option>
+          </select>
           <button className="primary" onClick={loadSummary} disabled={summaryLoading || dirLoading}
                   title="Плоский обзор: модель сделает короткую выжимку по выбранному направлению (макро, нефтегаз, банки…) — главные события и как они влияют на рынок. Занимает ~1 минуту.">
             {summaryLoading ? 'Модель думает (~1 мин)...' : 'Сухой обзор от LLM'}
@@ -298,9 +339,9 @@ export default function News() {
         <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
           Здесь — всё, что прошло через GPT (кнопка «🧠 Разобрать свежие
           новости» в «Корзине» ниже или авто-прогон каждые 3 ч): тикер(ы),
-          знак и суть каждой новости — и свежие, и из копилки за 48 ч.
-          Выбрали направление — список перестроился. Разметка питает
-          и подборку «Анализа», и автопилот.
+          знак и суть каждой новости; мусор («ПУСТО») в список не попадает
+          вообще. Текущий день раскрыт, более старые — стрелочкой. Разметка
+          питает и подборку «Анализа», и автопилот.
         </p>
         {error && <div className="error">{error}</div>}
         {dirResp && (
@@ -321,54 +362,73 @@ export default function News() {
             )}
             {dirResp.items.length === 0
               ? <p className="muted">Размеченных GPT новостей по направлению
-                  за 24 ч нет — нажми «🧠 Разобрать свежие новости» выше или
-                  жди авто-прогон (каждые 3 ч)</p>
-              : groupBy(dirResp.items, (n) => n.theme).map(([theme, news]) => (
-                <div key={theme} style={{ marginBottom: 14 }}>
-                  <h3 style={{ margin: '10px 0 4px', fontSize: 14 }}>
-                    {theme} <span className="muted">({news.length})</span>
-                  </h3>
-                  <ul className="news-list">
-                    {news.map((n, i) => {
-                      const aff = affectsLabel(n.affects);
-                      const imp = Number(n.impact ?? 0);
-                      const kindRu: Record<string, string> = {
-                        macro: 'макро', exchange: 'биржа',
-                        company: 'компания', noise: 'шум' };
-                      return (
-                        <li key={i}>
-                          <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
-                          <div className="news-meta">
-                            {n.source} · {fmtTs(n.ts)}
-                            {' '}<span className={toneClass(n.tone)}>{n.tone > 0 ? '▲' : n.tone < 0 ? '▼' : '—'}</span>
-                            {imp > 0 && (
-                              <span title={`Вес новости ${imp}/10 (${kindRu[n.impact_kind ?? ''] ?? n.impact_kind}) — влияет на рынок/биржу/компанию`}>
-                                {' '}· ⚡{imp} {kindRu[n.impact_kind ?? ''] ?? n.impact_kind}
-                              </span>
-                            )}
-                          </div>
-                          {aff && (
-                            <div className="muted" style={{ fontSize: 11, marginTop: 2 }}
-                                 title="Автоматическая привязка: какие тикеры упоминаются прямо, какие отрасли задевает, касается ли весь рынок. Клик по тикеру — смотреть его график во вкладке «Анализ».">
-                              → затрагивает: {aff}
-                            </div>
-                          )}
-                          {n.gpt_sentiment && (
-                            <div className="news-meta" style={{ fontSize: 11, marginTop: 2 }}
-                                 title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
-                              {n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}
-                              {n.gpt_tickers && n.gpt_tickers !== '-' && (
-                                <> → {n.gpt_tickers}</>
-                              )}
-                              {n.gpt_note ? ` · ${n.gpt_note}` : ''}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
+                  нет — нажми «🧠 Разобрать свежие новости» выше или жди
+                  авто-прогон (каждые 3 ч)</p>
+              : /* ДНЕВНЫЕ СЕКЦИИ (владелец 31.12: «новости под стрелочкой
+                   текущего дня + накопительная история»): свежий день раскрыт,
+                   старые сворачиваются стрелочкой */
+                (() => {
+                  const byDay = new Map<string, DirectionItem[]>();
+                  for (const n of dirResp.items) {
+                    const k = dayKeyOf(n.ts);
+                    if (!byDay.has(k)) byDay.set(k, []);
+                    byDay.get(k)!.push(n);
+                  }
+                  return [...byDay.entries()].map(([day, list]) => {
+                    const open = !!dirOpen[day];
+                    return (
+                      <div key={day} style={{ marginBottom: 10 }}>
+                        <h3 style={{ margin: '10px 0 4px', fontSize: 14, cursor: 'pointer', userSelect: 'none' }}
+                            onClick={() => setDirOpen((o) => ({ ...o, [day]: !o[day] }))}
+                            title={open ? 'Свернуть день' : 'Развернуть день'}>
+                          {open ? '▾' : '▸'} {dayLabel(day)}
+                          <span className="muted"> ({list.length})</span>
+                        </h3>
+                        {open && (
+                          <ul className="news-list">
+                            {list.map((n, i) => {
+                              const aff = affectsLabel(n.affects);
+                              const imp = Number(n.impact ?? 0);
+                              const kindRu: Record<string, string> = {
+                                macro: 'макро', exchange: 'биржа',
+                                company: 'компания', noise: 'шум' };
+                              return (
+                                <li key={i}>
+                                  <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
+                                  <div className="news-meta">
+                                    {n.source} · {fmtTs(n.ts)}
+                                    {' '}<span className={toneClass(n.tone)}>{n.tone > 0 ? '▲' : n.tone < 0 ? '▼' : '—'}</span>
+                                    {imp > 0 && (
+                                      <span title={`Вес новости ${imp}/10 (${kindRu[n.impact_kind ?? ''] ?? n.impact_kind}) — влияет на рынок/биржу/компанию`}>
+                                        {' '}· ⚡{imp} {kindRu[n.impact_kind ?? ''] ?? n.impact_kind}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {aff && (
+                                    <div className="muted" style={{ fontSize: 11, marginTop: 2 }}
+                                         title="Автоматическая привязка: какие тикеры упоминаются прямо, какие отрасли задевает, касается ли весь рынок. Клик по тикеру — смотреть его график во вкладке «Анализ».">
+                                      → затрагивает: {aff}
+                                    </div>
+                                  )}
+                                  {n.gpt_sentiment && (
+                                    <div className="news-meta" style={{ fontSize: 11, marginTop: 2 }}
+                                         title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
+                                      {n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}
+                                      {n.gpt_tickers && n.gpt_tickers !== '-' && (
+                                        <> → {n.gpt_tickers}</>
+                                      )}
+                                      {n.gpt_note ? ` · ${n.gpt_note}` : ''}
+                                    </div>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  });
+                })()}
           </div>
         )}
         {dirLoading && <p className="muted">Загрузка направления...</p>}

@@ -4,6 +4,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 
+interface RiskProfile {
+  level: number; title: string; short: string; desc: string;
+  conf_min_shift: number; max_positions: number | null;
+  max_sells_per_run: number; max_buys_per_run: number;
+  share_cap_single: number; share_cap_two: number; share_cap_many: number;
+  ev_gate: boolean; ev_min_pct: number; ev_conf_floor: number;
+  gpt_veto: boolean; late_session_block: boolean;
+  sold_cooldown_hours: number; risk_per_trade_mult: number;
+}
 interface AgentStatus {
   enabled: boolean; interval_min: number; adaptive: boolean;
   effective_interval_min: number; running: boolean; auto: boolean;
@@ -13,6 +22,8 @@ interface AgentStatus {
   mode_conf_min: number; mode_max_holding_hours: number;
   modes: Record<string, { title: string; desc: string; conf_min: number;
     session_interval: number; max_holding_hours: number }>;
+  // шкала рисков (слайдер 0..100, 31.12)
+  risk_level?: number; risk?: RiskProfile;
 }
 interface Advice { ticker?: string; kind?: string; action?: string; confidence?: number;
   stop_loss_price?: number | null; take_profit_price?: number | null;
@@ -74,6 +85,42 @@ export default function AutoTrader() {
   // РАЗБОР ЖУРНАЛОВ МОДЕЛЬЮ (30.12, владелец: «сделай кнопку попросить
   // модель или GPT разобрать журнал действий и журнал прогонов»)
   const [review, setReview] = useState<{ runs?: string; activity?: string }>({});
+  // ШКАЛА РИСКОВ (31.12): draft = локальное положение ползунка, пока палец
+  // не отпущен (commit на pointerup/keyup — не дёргаем бэкенд на каждый чих)
+  const [riskDraft, setRiskDraft] = useState<number | null>(null);
+  // ТОНКАЯ ПОДСТРОЙКА ЛИМИТОВ (под слайдером): значения из /api/settings
+  const [limOpen, setLimOpen] = useState(false);
+  const [lim, setLim] = useState<Record<string, string>>({});
+  const [limLoaded, setLimLoaded] = useState(false);
+
+  const loadLimits = useCallback(() => {
+    api.get<Record<string, unknown>>('/api/settings')
+      .then((s) => setLim({
+        min_confidence: String(s.min_confidence ?? ''),
+        min_risk_reward: String(s.min_risk_reward ?? ''),
+        max_risk_per_trade_rub: String(s.max_risk_per_trade_rub ?? ''),
+        max_issuer_percent: String(s.max_issuer_percent ?? ''),
+        daily_max_loss_percent: String(s.daily_max_loss_percent ?? ''),
+      }))
+      .then(() => setLimLoaded(true))
+      .catch(() => { /* настройки не критичны — можно повторить */ });
+  }, []);
+
+  useEffect(() => { if (limOpen && !limLoaded) loadLimits(); }, [limOpen, limLoaded, loadLimits]);
+
+  const saveLimit = (key: string) =>
+    act(`lim-${key}`, async () => {
+      await api.post('/api/settings', { [key]: Number(lim[key]) });
+      loadLimits();
+    }, 'Лимит сохранён — действует сразу и переживает рестарт (пишется в .env).');
+
+  // Отпустили ползунок — сдвигаем шкалу рисков на бэкенде
+  const commitRisk = () => {
+    if (riskDraft == null || !st || riskDraft === st.risk_level) { setRiskDraft(null); return; }
+    act('risk', () => api.post('/api/agent/risk', { level: riskDraft }),
+      `Шкала рисков → ${riskDraft}/100.`);
+    setRiskDraft(null);
+  };
 
   const reload = useCallback(async () => {
     try {
@@ -223,6 +270,82 @@ export default function AutoTrader() {
             </div>
           </div>
         )}
+        {/* ===== ШКАЛА РИСКОВ (слайдер 31.12): 0 = жёсткие рамки,
+             50 = баланс («как было»), 100 = пофиг на риске, без лимитов ===== */}
+        {st?.risk && (() => {
+          const shown = riskDraft ?? st.risk_level ?? 50;
+          const rp = riskDraft != null ? null : st.risk;   // живой профиль — только не во время перетаскивания
+          const zoneKey = shown <= 29 ? 'strict' : shown <= 69 ? 'balanced' : shown <= 84 ? 'brave' : 'wild';
+          const confEff = (st.mode_conf_min ?? 60) + (riskDraft != null ? (shown <= 29 ? 12 : shown <= 69 ? 0 : -12) : rp!.conf_min_shift);
+          return (
+            <div style={{ margin: '12px 0 2px', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                <b style={{ fontSize: 15 }}>🎚 Шкала рисков</b>
+                <span className={`badge ${zoneKey === 'strict' ? 'hold' : zoneKey === 'wild' ? 'sell' : 'buy'}`}>
+                  {shown <= 29 ? '🛡 Строгий' : shown <= 69 ? '⚖️ Баланс' : shown <= 84 ? '🎲 Смелый' : '🔥 Без рамок'}
+                </span>
+                <span className="muted" style={{ fontSize: 12 }}>{shown}/100 — {shown <= 29 ? 'жёсткие рамки' : shown <= 69 ? 'как было' : shown <= 84 ? 'предохранители снимаются' : 'пофиг на риске'}</span>
+              </div>
+              <input type="range" min={0} max={100} step={1} value={shown} disabled={busy !== ''}
+                     aria-label="Шкала рисков автоторговли"
+                     style={{ width: '100%', margin: '8px 0 0' }}
+                     onChange={(e) => setRiskDraft(Number(e.target.value))}
+                     onPointerUp={commitRisk} onKeyUp={commitRisk} onBlur={commitRisk} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)' }}>
+                <span>🛡 минимум: жёсткие рамки</span><span>⚖️ середина: баланс</span><span>🔥 максимум: без лимитов</span>
+              </div>
+              <div style={{ background: 'var(--bg-soft, rgba(127,127,127,.08))', borderRadius: 8, padding: '8px 12px', margin: '8px 0', fontSize: 13 }}>
+                <b>Что значит «середина»:</b> сегодняшнее поведение автопилота — все предохранители на местах.
+                Влево — торговля с самыми жёсткими рамками (меньше сделок, больше запас). Вправо — «вообще пофиг
+                на риске»: ни лимитов, ни ограничений (остаются только физические: часы биржи, чёрный список
+                брокерских отказов, запрет шорта).{rp ? '' : ' Отпусти ползунок — покажу точные параметры.'}
+                {rp && <div style={{ marginTop: 4, color: 'var(--muted)' }}>{rp.desc}</div>}
+              </div>
+              {/* ЭФФЕКТИВНЫЕ ПАРАМЕТРЫ при текущем уровне */}
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6, fontSize: 12 }}>
+                <span className="badge hold">порог уверенности {Math.max(40, confEff)}{(riskDraft == null && rp && rp.conf_min_shift) ? ` (${rp.conf_min_shift > 0 ? '+' : ''}${rp.conf_min_shift} к режиму)` : ''}</span>
+                <span className="badge hold">позиций ≤ {(riskDraft == null && rp?.max_positions != null) ? rp.max_positions : (shown >= 70 ? 'без лимита' : shown <= 29 ? 3 : 5)}</span>
+                <span className="badge hold">покупок ≤ {(riskDraft == null && rp) ? rp.max_buys_per_run : (shown <= 29 ? 4 : shown <= 69 ? 6 : 30)} за прогон</span>
+                <span className="badge hold">риск/сделка ×{(riskDraft == null && rp) ? rp.risk_per_trade_mult : (shown <= 29 ? 0.6 : shown <= 69 ? 1 : 3)}</span>
+                <span className={`badge ${zoneKey === 'wild' || zoneKey === 'brave' && shown >= 80 ? 'sell' : 'buy'}`}>EV-гейт {(riskDraft == null ? rp?.ev_gate : shown < 80) === false ? 'выкл' : 'вкл'}</span>
+                <span className={`badge ${(riskDraft == null ? rp?.gpt_veto : shown < 85) ? 'buy' : 'sell'}`}>GPT-вето {(riskDraft == null ? rp?.gpt_veto : shown < 85) ? 'вкл' : 'выкл'}</span>
+                <span className={`badge ${(riskDraft == null ? rp?.late_session_block : shown < 70) ? 'buy' : 'sell'}`}>вечерние покупки {(riskDraft == null ? rp?.late_session_block : shown < 70) ? 'закрыты' : 'открыты'}</span>
+                <span className="badge hold">перемотка после продажи {(riskDraft == null && rp) ? rp.sold_cooldown_hours : (shown <= 29 ? 8 : shown <= 69 ? 4 : 0)} ч</span>
+              </div>
+              {/* ===== ТОНКАЯ ПОДСТРОЙКА ЛИМИТОВ (снизу, под слайдером) ===== */}
+              <div style={{ marginTop: 8 }}>
+                <button className="secondary" style={{ padding: '4px 12px', fontSize: 13 }}
+                        onClick={() => setLimOpen((v) => !v)}
+                        title="Точные числовые лимиты: что каждый значит и на что влияет. Действуют на ручные сделки (кабина) и как база для шкалы рисков.">
+                  ⚙️ Подстройка лимитов {limOpen ? '▲' : '▼'}
+                </button>
+                {limOpen && (
+                  <div style={{ marginTop: 8 }}>
+                    {([
+                      { key: 'min_confidence', label: 'Порог уверенности (ручной анализ)', desc: 'Минимальная уверенность модели (0–100), при которой кнопки КУПИТЬ/ПРОДАТЬ в кабине проходят риск-фильтр. Ниже порога — ордер отклоняется. Не влияет на автоторговлю напрямую (у неё свой порог от режима + шкалы рисков).' },
+                      { key: 'min_risk_reward', label: 'Минимум «прибыль/риск»', desc: 'Во сколько раз расстояние до тейка должно быть больше расстояния до стопа. 1.5 = потенциальная прибыль в полтора раза больше возможного убытка. Меньше — сделка отклоняется.' },
+                      { key: 'max_risk_per_trade_rub', label: 'Риск на сделку, ₽', desc: 'Сколько рублей можно потерять на одной сделке при срабатывании стопа (цена × лоты × лот × (цена − стоп)). Для автоторговли умножается на шкалу рисков (×0.6 строгий … ×3 без рамок). Размер позиции считается от этого числа.' },
+                      { key: 'max_issuer_percent', label: 'Лимит эмитента, % портфеля', desc: 'Больше этого процента портфеля в одной бумаге быть не может: докупка заблокируется. Защита от «всё в одной акции».' },
+                      { key: 'daily_max_loss_percent', label: 'Стоп по дневной просадке, %', desc: 'Если счёт за день просел на столько процентов — новые покупки до завтра блокируются. Продажи не блокируются (защита убытка важнее).' },
+                    ] as { key: string; label: string; desc: string }[]).map((f) => (
+                      <div key={f.key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+                        <span style={{ flex: '0 0 240px', fontSize: 13 }} title={f.desc}><b>{f.label}</b></span>
+                        <input value={lim[f.key] ?? ''} onChange={(e) => setLim((p) => ({ ...p, [f.key]: e.target.value }))}
+                               inputMode="decimal" style={{ width: 90, padding: '4px 8px' }} title={f.desc} />
+                        <button className="secondary" style={{ padding: '3px 10px' }} disabled={busy !== '' || !lim[f.key]}
+                                title={f.desc}
+                                onClick={() => saveLimit(f.key)}>
+                          {busy === `lim-${f.key}` ? '⏳' : '✓ Сохранить'}
+                        </button>
+                        <span className="muted" style={{ flex: 1, minWidth: 200, fontSize: 12 }}>{f.desc}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
         {/* ПОЧЕМУ НЕТ СДЕЛОК: разбор последнего прогона человеческим языком */}
         {(() => {
           const last = history[0];
@@ -288,6 +411,7 @@ export default function AutoTrader() {
         </div>
         <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
           💡 Схема простая: <b>режим</b> задаёт «как агрессивно» (порог уверенности, срок позиции, частота прогонов),
+          <b> шкала рисков</b> — насколько свободны предохранители (слева жёсткие рамки, справа без лимитов, середина — баланс),
           <b> автоторговля</b> включает цикл целиком — анализ → вопрос GPT → сделка. Отдельный таймер не нужен:
           расписание уже внутри. Наведи курсор на кнопку — подсказка расскажет подробности.
         </p>

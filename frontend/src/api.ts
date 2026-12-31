@@ -12,10 +12,12 @@ const CONTROL_TIMEOUT_MS = 30_000;
 
 function isControlPath(path: string): boolean {
   return path.startsWith('/api/agent/mode')
+    || path.startsWith('/api/agent/risk')
     || path.startsWith('/api/agent/schedule')
     || path.startsWith('/api/agent/auto')
     || path.startsWith('/api/agent/blacklist')
-    || path.startsWith('/api/agent/history-clear');
+    || path.startsWith('/api/agent/history-clear')
+    || path.startsWith('/api/settings');
 }
 
 async function request<T>(path: string, options?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
