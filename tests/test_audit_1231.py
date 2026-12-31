@@ -404,6 +404,30 @@ def test_run_news_gpt_classify_drains_whole_pool(tmp_path, monkeypatch):
         conn.close()
 
 
+def test_parse_classify_merged_single_line():
+    """31.12, баг «разметил 1 из 100»: Merlin рендерит ответ markdown'ом —
+    одиночные переводы строк склеиваются в пробелы, список из N строк
+    приезжает ОДНОЙ строкой. Парсер должен резать по границам «N | … | … |»,
+    а не только по переводам строк."""
+    from app.main import _parse_news_gpt_classify
+    merged = (
+        "Gemini 4 Argon\n"
+        "1 | - | ПУСТО | Городское предупреждение в США, к рынку РФ не относится "
+        "2 | POSI, ASTR | + | Рост глобальных киберугроз поддерживает спрос на ИБ "
+        "3 | IMOEX | - | Новый санкционный пакет давит на рынок")
+    out = _parse_news_gpt_classify(merged)
+    assert set(out) == {1, 2, 3}
+    assert out[1]["sentiment"] == "empty"
+    assert out[2]["tickers"] == "POSI, ASTR" and out[2]["sentiment"] == "pos"
+    assert "киберугроз" in out[2]["note"]
+    assert out[3]["tickers"] == "IMOEX" and out[3]["sentiment"] == "neg"
+    # обычный многострочный ответ разбирается как раньше
+    lines = _parse_news_gpt_classify(
+        "1 | SBER | + | дивиденды\n2 | - | ПУСТО | мусор")
+    assert lines[1]["tickers"] == "SBER" and lines[1]["sentiment"] == "pos"
+    assert lines[2]["sentiment"] == "empty"
+
+
 def test_gpt_ticker_rows_carry_timestamps(tmp_path, monkeypatch):
     """Время выхода новости уезжает в выборку по тикерам: last_ts + events
     — по нему потом сопоставляют колебания биржи с новостями."""
