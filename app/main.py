@@ -5967,10 +5967,18 @@ def git_pull_restart() -> dict:
              | getattr(subprocess, "DETACHED_PROCESS", 0)
              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     run_py = str(REPO_DIR / "run.py")
+    # 31.12: если новый бэкенд падает на старте — раньше это было НЕВИДИМО
+    # (pythonw молчит, вывод в никуда). Перенаправляем его вывод в
+    # data/pyw_out.log / pyw_err.log — смерть видна в логе сразу.
+    out_log = str(REPO_DIR / "data" / "pyw_out.log")
+    err_log = str(REPO_DIR / "data" / "pyw_err.log")
     wrapper = (
         "import subprocess, sys, time\n"
         "time.sleep(2)\n"
-        f"subprocess.Popen([sys.executable, {run_py!r}], cwd={str(REPO_DIR)!r})\n"
+        f"out = open({out_log!r}, 'w', encoding='utf-8', errors='replace')\n"
+        f"err = open({err_log!r}, 'w', encoding='utf-8', errors='replace')\n"
+        f"subprocess.Popen([sys.executable, {run_py!r}], cwd={str(REPO_DIR)!r},"
+        f" stdout=out, stderr=err)\n"
     )
     try:
         subprocess.Popen([str(new_pyw), "-c", wrapper],
