@@ -2683,3 +2683,28 @@ def test_max_notify_no_recipient_raises(monkeypatch):
     monkeypatch.setattr(cfg.Config, "MAX_USER_ID", "", raising=False)
     with pytest.raises(RuntimeError, match="Получатель MAX"):
         max_notify.send("тест")
+
+
+def test_news_unmarked_and_day_pool(tmp_path):
+    """Пул классификации: только без вердикта; итог дня — без «пустых»."""
+    import datetime as _dt
+    from app.database import (create_connection, init_db, news_list_unmarked,
+                              news_of_day, save_news_gpt)
+    db = tmp_path / "news_pool.db"
+    conn = create_connection(str(db))
+    init_db(conn)
+    today = _dt.date.today().isoformat() + " 10:00:00"
+    for link, title in [("u1", "ЦБ поднял ставку"), ("u2", "кот вышел в поле")]:
+        conn.execute("INSERT INTO news(ts, source, title, link) VALUES(?,?,?,?)",
+                     (today, "Тест", title, link))
+    conn.commit()
+    # без вердикта — обе в пуле
+    assert {i["link"] for i in news_list_unmarked(conn)} == {"u1", "u2"}
+    # разметка: u1 позитив, u2 «ПУСТО»
+    save_news_gpt(conn, "u1", "SBER", "pos", "ставка")
+    save_news_gpt(conn, "u2", "-", "empty", "мусор")
+    assert [i["link"] for i in news_list_unmarked(conn)] == []
+    # итог дня: пустые выброшены
+    day = news_of_day(conn)
+    assert [i["link"] for i in day] == ["u1"]
+    conn.close()

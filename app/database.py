@@ -355,6 +355,35 @@ def news_gpt_map(conn, links: list[str]) -> dict[str, dict]:
     return out
 
 
+def news_list_unmarked(conn, limit: int = 100) -> list[dict]:
+    """Пул для классификации GPT: новости копилки БЕЗ вердикта (свежие сверху).
+
+    Именно отсюда берёт новости и ручная кнопка, и авто-прогон каждые
+    NEWS_GPT_CLASSIFY_HOURS часов — всё, что накопил сборщик, а не только
+    свежий срез RSS.
+    """
+    rows = conn.execute(
+        "SELECT ts, source, title, link FROM news "
+        "WHERE (gpt_sentiment IS NULL OR gpt_sentiment = '') "
+        "ORDER BY id DESC LIMIT ?", (int(limit),))
+    return [{"ts": r[0], "source": r[1], "title": r[2], "link": r[3]}
+            for r in rows]
+
+
+def news_of_day(conn, limit: int = 150) -> list[dict]:
+    """Все новости за сегодня (по дате ts) для «Итога дня через GPT».
+
+    Пустые (empty, непривязанные) исключаем — мусор в обзор дня не нужен.
+    """
+    rows = conn.execute(
+        "SELECT ts, source, title, link FROM news "
+        "WHERE date(ts) = date('now', 'localtime') "
+        "AND (gpt_sentiment IS NULL OR gpt_sentiment != 'empty') "
+        "ORDER BY id DESC LIMIT ?", (int(limit),))
+    return [{"ts": r[0], "source": r[1], "title": r[2], "link": r[3]}
+            for r in rows]
+
+
 def store_candles(conn, ticker, candles):
     """Сохраняет свечи тикера в SQLite (idempotent: старые значения
     по тому же datetime перезаписываются)."""
