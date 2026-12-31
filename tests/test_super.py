@@ -2868,6 +2868,18 @@ def test_only_gpt_marked_filter():
     assert [i["link"] for i in out] == ["a", "b", "c"]
 
 
+def test_classify_question_says_example():
+    """Вопрос классификации (пункт 6 владельца 31.12): список тикеров в
+    подсказке — ПРИМЕР, GPT не должен ограничиваться им."""
+    from app import main
+    q = main._news_gpt_classify_question([{"ts": "2026-12-31 10:00", "source": "Ъ",
+                                           "title": "Сбербанк повысил ставки"}])
+    assert "ПРИМЕР" in q
+    assert "не ограничивайся" in q.lower() or "НЕ ограничивайся" in q
+    # построчный формат ответа на месте
+    assert "N | ТИКЕРЫ | ЗНАК | СУТЬ" in q
+
+
 def test_news_direction_merges_gpt_pool(tmp_path, monkeypatch):
     """«Направление» собирает и свежий срез RSS, и копилку GPT-разметки из БД
     за 48 ч (владелец 31.12: «тут все новости, уже прошедшие через GPT»),
@@ -2903,6 +2915,13 @@ def test_news_direction_merges_gpt_pool(tmp_path, monkeypatch):
     assert "d2" not in links      # нерелевантная направлению — нет
     assert "r1" not in links      # неразмеченная RSS — нет (ждёт прогон)
     assert res["count"] == 1
+    # v30.30 (владелец: «прогнанные через GPT не подставляются в Направление»):
+    # направление-ТИКЕР подхватывает новость из копилки по разметке GPT,
+    # даже если заголовок не содержит тикер («Сбербанк…» ≠ «SBER»)
+    res_t = main.news_direction("SBER")
+    links_t = [i.get("link") for i in res_t["items"]]
+    assert "d1" in links_t
+    assert "d2" not in links_t
 
 
 def test_max_user_compose_journal():

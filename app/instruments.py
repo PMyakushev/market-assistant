@@ -134,9 +134,13 @@ def liquidity_order(items: list[dict], extra_limit: int = 60,
     class_rank = {"share": 0, "etf": 1, "currency": 2, "future": 3, "bond": 4}
     rest = [i for i in items if i["ticker"] not in head]
     rest.sort(key=lambda i: (class_rank.get(i["type"], 9), i["ticker"]))
-    # волна 28 (владелец 30.12: «анализируй всё — акции, валюты, металы»):
-    # квоты расширены ~вдвое, чтобы в прогон попадали все классы инструментов
-    caps = {"share": 60, "etf": 30, "currency": 15, "future": 30, "bond": 10}
+    # v30.30 (владелец 31.12: «пытается покупать дорогие акции, а не
+    # анализирует весь рынок»): автопилот фильтрует вселенную до
+    # акций/фондов/валют (AUTO_TYPES), а старые квоты отдавали 40 слотов
+    # фьючерсам и облигациям, которые выкидывались сразу после — в скан
+    # попадало ~126 бумаг вместо сотен. Квоты подняты под реальный рынок,
+    # мёртвые классы обнулены.
+    caps = {"share": 260, "etf": 60, "currency": 20, "future": 0, "bond": 0}
     used: dict[str, int] = {}
     picked: list[str] = []
     for i in rest:

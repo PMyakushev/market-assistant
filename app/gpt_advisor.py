@@ -293,17 +293,57 @@ def _click_send(driver) -> bool:
     from selenium.webdriver.common.by import By
     sels = ["button[type='submit']", "form button",
             "button[aria-label*='Send']", "button[aria-label*='send']",
-            "button[aria-label*='отправ']"]
+            "button[aria-label*='отправ']", "button[class*='send' i]",
+            "button[data-testid*='send']"]
     for s in sels:
         try:
             for b in driver.find_elements(By.CSS_SELECTOR, s):
                 try:
                     if b.is_displayed() and b.is_enabled():
-                        b.click()
+                        try:
+                            b.click()
+                        except Exception:  # noqa: BLE001 — перекрыт оверлеем?
+                            driver.execute_script("arguments[0].click();", b)
                         return True
                 except Exception:  # noqa: BLE001 — кнопка могла смениться
                     continue
         except Exception:  # noqa: BLE001 — селектор не подошёл
+            continue
+    return False
+
+
+def _send_enter_js(driver, inp) -> None:
+    """Enter БЕЗ send_keys: «element not interactable» (владелец 31.12,
+    автопрогон перестал спрашивать GPT) — send_keys по невидимому/перекрытому
+    полю падает. JS-событие keydown/keyup доходит до React-обработчика чата
+    независимо от геометрии элемента."""
+    driver.execute_script(
+        "const ev = (t) => new KeyboardEvent(t, {key: 'Enter', code: 'Enter',"
+        " keyCode: 13, which: 13, bubbles: true, cancelable: true});"
+        "arguments[0].dispatchEvent(ev('keydown'));"
+        "arguments[0].dispatchEvent(ev('keyup'));", inp)
+
+
+def _generation_busy(driver) -> bool:
+    """GPT прямо сейчас печатает ответ? Ищем кнопку «стоп генерации».
+
+    Баг 31.12 (владелец: «разметил 1 из 100 новостей»): во время генерации
+    длинного ответа _send_ready считала готовым ЛЮБОЙ застывший кусок —
+    ловушка возвращала первые 1–2 строки ответа (16-секундные «прогоны
+    100 новостей» в журнале). Пока виден стоп-генерацию — ответ точно
+    ещё пишется, каким бы «застывшим» ни казался текст."""
+    from selenium.webdriver.common.by import By
+    for s in ("button[aria-label*='стоп']", "button[aria-label*='Stop']",
+              "button[aria-label*='stop']", "button[class*='stop']",
+              "button[title*='стоп']", "button[title*='Stop']"):
+        try:
+            for b in driver.find_elements(By.CSS_SELECTOR, s):
+                try:
+                    if b.is_displayed():
+                        return True
+                except Exception:  # noqa: BLE001
+                    continue
+        except Exception:  # noqa: BLE001
             continue
     return False
 
@@ -316,6 +356,8 @@ def _send_ready(driver) -> bool:
     самый надёжный признак конца ответа (длинные ответы GPT идут с паузами,
     на «тишине в 4 секунды» ловушка отхватывала кусок)."""
     from selenium.webdriver.common.by import By
+    if _generation_busy(driver):
+        return False   # ответ ещё печатается — кнопка «отправить» вернётся позже
     for s in ("button[type='submit']", "form button"):
         try:
             for b in driver.find_elements(By.CSS_SELECTOR, s):
@@ -402,6 +444,40 @@ def _looks_logged_in(driver) -> bool | None:
         return v == "yes"
     except Exception:  # noqa: BLE001 — сайт чужой, может не дать
         return None
+
+
+_last_reconnect = 0.0
+_RECONNECT_COOLDOWN_S = 10 * 60.0
+
+
+def ensure_connected(force: bool = False) -> bool:
+    """Тихо вернуть сессию, если она слетела (владелец 31.12: «автотрейдер
+    не видит подключённый GPT, хотя тест ушёл»).
+
+    Сценарий: владелец подключил GPT, потом бэкенд перезапустился
+    («⤓ Обновить») — состояние в памяти умерло, logged_in=False, и автопрогон
+    молча переставал задавать вопросы, хотя окно Chrome с живой сессией
+    открывалось кнопкой теста. Здесь: не чаще раза в 10 минут открываем окно
+    заново — если вход живёт в профиле Chrome, _looks_logged_in сразу ставит
+    logged_in=True без участия человека. True — можно спрашивать."""
+    global _last_reconnect
+    if not config.GPT_ADVISOR_ENABLED or not available():
+        return False
+    st = _get_state()
+    if st.get("logged_in") or st.get("opening"):
+        return bool(st.get("logged_in"))
+    now = time.time()
+    if not force and now - _last_reconnect < _RECONNECT_COOLDOWN_S:
+        return False
+    _last_reconnect = now
+    _log_event("ask", text="сессия GPT не активна — тихо переподключаю окно "
+                           "(профиль Chrome хранит вход)")
+    try:
+        start(manual_ok=False)
+    except Exception as exc:  # noqa: BLE001 — не роняем вызывающий прогон
+        _log_event("error", text=f"переподключение GPT не удалось: {exc}")
+        return False
+    return bool(_get_state().get("logged_in"))
 
 
 def start(manual_ok: bool = True) -> dict:
@@ -571,7 +647,10 @@ def _ask_impl(question: str, timeout: int = 240) -> str:
         _last_question = question
         time.sleep(0.4)
         if not _click_send(drv):
-            inp.send_keys(Keys.RETURN)   # фолбэк: кнопки не нашлось
+            try:
+                inp.send_keys(Keys.RETURN)   # фолбэк: кнопки не нашлось
+            except Exception:  # noqa: BLE001 — «element not interactable»
+                _send_enter_js(drv, inp)   # Enter событием, без фокуса
         # ДИАЛОГ АВТОМАТОМ (правка владельца 28.12: «ты должен сам считывать,
         # что он печатает»): следим за стримом — последний «чужой» текст растёт.
         # Ответ готов, когда текст НЕ меняется несколько замеров подряд И
@@ -600,7 +679,10 @@ def _ask_impl(question: str, timeout: int = 240) -> str:
                     before = set(_read_bubbles(drv))
                     _set_text(drv, inp2, question)
                     if not _click_send(drv):
-                        inp2.send_keys(Keys.RETURN)
+                        try:
+                            inp2.send_keys(Keys.RETURN)
+                        except Exception:  # noqa: BLE001
+                            _send_enter_js(drv, inp2)
                     quiet_since = time.time()
                     continue
             if cur:
@@ -613,7 +695,10 @@ def _ask_impl(question: str, timeout: int = 240) -> str:
                 # «связь есть» игнорировались и ловушка висела весь таймаут);
                 # или (б) длинный текст замер надолго даже без кнопки (страховка
                 # от кривых DOM, где _send_ready не находит кнопку).
-                if (stable_n >= 2 and ready) or (len(stable) > 20 and stable_n >= 6):
+                # 31.12 (баг «разметил 1 из 100»): застывших замеров нужно
+                # БОЛЬШЕ — генерация длинного ответа часто паузится на 4–8 с,
+                # и старый порог (2 замера ≈ 6 с) отхватывал первые строки.
+                if (stable_n >= 4 and ready) or (len(stable) > 20 and stable_n >= 10):
                     _log_event("answer", chars=len(stable), text=stable[:160],
                                how="стрим дочитан автоматом")
                     return stable   # стрим закончился — текст не растёт
