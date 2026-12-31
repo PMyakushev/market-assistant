@@ -340,7 +340,16 @@ export default function SettingsPage() {
   type MaxLoginSt = { status: 'idle' | 'connecting' | 'sms' | 'ok' | 'error'; phone?: string; error?: string; chat_id?: number | null };
   const [maxLogin, setMaxLogin] = useState<MaxLoginSt | null>(null);
   const [maxCode, setMaxCode] = useState('');
+  // ошибка входа показывается ПРЯМО ЗДЕСЬ, в панели MAX: владелец смотрит на
+  // панель, а не наверх страницы («нажимаю — ничего не происходит», 31.12)
+  const [maxLoginMsg, setMaxLoginMsg] = useState('');
 
+  const loginErrText = (e: unknown): string => {
+    const m = (e as Error).message || String(e);
+    return /404|Not Found/i.test(m)
+      ? 'Бэкенд ещё старый — нажми «⤓ Обновить» в шапке, подожди 5 секунд и попробуй снова.'
+      : m;
+  };
   const maxLoginPoll = async () => {
     try { setMaxLogin(await api.get<MaxLoginSt>('/api/settings/max-user-login')); } catch { /* старый бэкенд */ }
   };
@@ -351,31 +360,41 @@ export default function SettingsPage() {
     }
     if (maxLogin?.status === 'ok') {
       setMaxCode('');
+      setMaxLoginMsg('');
       maxUserRefresh();
       setMessage('MAX подключён прямо из приложения — МАКС_ВХОД.bat больше не нужен.');
     }
   }, [maxLogin?.status]);
 
   const maxLoginStart = async () => {
-    setBusy('mu-login'); setMessage(''); setError('');
+    setBusy('mu-login'); setMessage(''); setError(''); setMaxLoginMsg('');
     try {
       // пустое поле = берём сохранённый телефон (бэкенд подставит сам)
       const r = await api.post<{ ok: boolean; error?: string }>(
         '/api/settings/max-user-login/start', { phone: maxPhone.trim() });
-      if (r.ok) { setMaxLogin({ status: 'connecting' }); setMessage('СМС с кодом отправлена — введи код ниже.'); }
-      else setError(r.error || 'Не удалось запустить вход');
-    } catch (e) { setError((e as Error).message); }
-    finally { setBusy(''); }
+      if (r.ok) {
+        setMaxLogin({ status: 'connecting' });
+        setMaxLoginMsg('📱 SMS с кодом отправлена — введи код в поле ниже.');
+      } else {
+        setMaxLoginMsg(r.error || 'Не удалось запустить вход');
+        setError(r.error || 'Не удалось запустить вход');
+      }
+    } catch (e) {
+      setMaxLoginMsg(loginErrText(e));
+      setError(loginErrText(e));
+    } finally { setBusy(''); }
   };
   const maxLoginSubmit = async () => {
-    setBusy('mu-code'); setMessage(''); setError('');
+    setBusy('mu-code'); setMessage(''); setError(''); setMaxLoginMsg('');
     try {
       const r = await api.post<{ ok: boolean; error?: string }>(
         '/api/settings/max-user-login/code', { code: maxCode.trim() });
-      if (r.ok) setMessage('Код принят — жду подтверждения MAX…');
-      else setError(r.error || 'Код не принят');
-    } catch (e) { setError((e as Error).message); }
-    finally { setBusy(''); }
+      if (r.ok) setMaxLoginMsg('✓ Код принят — жду подтверждения MAX…');
+      else { setMaxLoginMsg(r.error || 'Код не принят'); setError(r.error || 'Код не принят'); }
+    } catch (e) {
+      setMaxLoginMsg(loginErrText(e));
+      setError(loginErrText(e));
+    } finally { setBusy(''); }
   };
 
   // ===== Счета токена T-Invest: закрепить правильный =====
@@ -601,23 +620,30 @@ export default function SettingsPage() {
             теоретический риск для аккаунта. Всё выключается одной галочкой.
           </p>
           {/* вход через приложение: статус idle/connecting/sms/ok/error */}
-          {maxLogin && maxLogin.status !== 'idle' && maxLogin.status !== 'ok' && (
+          {(maxLoginMsg || (maxLogin && maxLogin.status !== 'idle' && maxLogin.status !== 'ok')) && (
             <div className="row" style={{ marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span className={`badge ${maxLogin.status === 'error' ? 'demo' : 'ok'}`}>
-                {maxLogin.status === 'connecting' ? 'подключаюсь…'
-                  : maxLogin.status === 'sms' ? 'ждём код из SMS'
-                  : `ошибка: ${maxLogin.error || '?'}`}
-              </span>
-              {(maxLogin.status === 'sms' || maxLogin.status === 'connecting') && (
+              {maxLoginMsg && (
+                <span style={{ color: 'var(--bad, #d64545)', fontSize: 13, fontWeight: 600 }}>{maxLoginMsg}</span>
+              )}
+              {maxLogin && maxLogin.status !== 'idle' && maxLogin.status !== 'ok' && (
                 <>
-                  <input
-                    type="text" style={{ maxWidth: 140 }} placeholder="код из SMS"
-                    value={maxCode}
-                    onChange={(e) => setMaxCode(e.target.value)}
-                  />
-                  <button className="primary" onClick={maxLoginSubmit} disabled={busy !== '' || !maxCode.trim()}>
-                    {busy === 'mu-code' ? 'Отправляю...' : 'Подтвердить код'}
-                  </button>
+                  <span className={`badge ${maxLogin.status === 'error' ? 'demo' : 'ok'}`}>
+                    {maxLogin.status === 'connecting' ? 'подключаюсь…'
+                      : maxLogin.status === 'sms' ? 'ждём код из SMS'
+                      : `ошибка: ${maxLogin.error || '?'}`}
+                  </span>
+                  {(maxLogin.status === 'sms' || maxLogin.status === 'connecting') && (
+                    <>
+                      <input
+                        type="text" style={{ maxWidth: 140 }} placeholder="код из SMS"
+                        value={maxCode}
+                        onChange={(e) => setMaxCode(e.target.value)}
+                      />
+                      <button className="primary" onClick={maxLoginSubmit} disabled={busy !== '' || !maxCode.trim()}>
+                        {busy === 'mu-code' ? 'Отправляю...' : 'Подтвердить код'}
+                      </button>
+                    </>
+                  )}
                 </>
               )}
             </div>
