@@ -108,7 +108,7 @@ class Config:
     MAX_SELF_CHAT_ID: str = os.getenv("MAX_SELF_CHAT_ID", "").strip()
     # Авто-прогон всех накопленных новостей через GPT (разметка
     # тикеры/настроение/пусто) каждые N часов; 0 = выключить (ручник остаётся)
-    NEWS_GPT_CLASSIFY_HOURS: int = int(_env_float("NEWS_GPT_CLASSIFY_HOURS", 4))
+    NEWS_GPT_CLASSIFY_HOURS: int = int(_env_float("NEWS_GPT_CLASSIFY_HOURS", 3))
 
     # --- Риск-лимиты (дефолты; совпадают с RiskLimits в risk_manager.py) ---
     MAX_RISK_PER_TRADE_RUB: float = _env_float("MAX_RISK_PER_TRADE_RUB", 15000)

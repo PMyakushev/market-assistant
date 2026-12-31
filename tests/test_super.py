@@ -2804,7 +2804,69 @@ def test_news_unmarked_and_day_pool(tmp_path):
     conn.close()
 
 
-# ------------------- v30.23: MAX «от своего имени» (PyMax) -------------------
+# ------------- v30.28: конвейер новостей — мусор стирается из БД -------------
+
+def test_news_classify_purges_empty_from_db(tmp_path, monkeypatch):
+    """Прогон GPT-классификации: размеченные остаются в БД, «ПУСТО» удаляются
+    ФИЗИЧЕСКИ (из ленты И памяти, владелец 31.12)."""
+    import datetime as _dt
+    from app import config as cfg
+    from app import main
+    from app.database import create_connection, init_db
+    db = tmp_path / "news_purge.db"
+    conn = create_connection(str(db))
+    init_db(conn)
+    now = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for link, title in [("k1", "ЦБ поднял ставку"),
+                        ("k2", "Сбербанк повысил дивиденды"),
+                        ("k3", "кот вышел в поле")]:
+        conn.execute("INSERT INTO news(ts, source, title, link) VALUES(?,?,?,?)",
+                     (now, "Тест", title, link))
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(cfg.config, "DB_PATH", db, raising=False)
+    monkeypatch.setattr(main.agent, "_log_act", lambda *a, **k: None)
+
+    class _FakeAdvisor:
+        @staticmethod
+        def ask(question, timeout=0):
+            # пул идёт по id DESC: 1=k3 (мусор), 2=k2 (SBER pos), 3=k1 (RUB neg)
+            return ("1 | - | ПУСТО | новость не касается рынка\n"
+                    "2 | SBER | + | дивиденды выше прогноза\n"
+                    "3 | RUB | - | ставка вверх, рубль под давлением")
+    monkeypatch.setattr(main, "gpt_advisor", _FakeAdvisor())
+
+    res = main._run_news_gpt_classify()
+    assert res["ok"] and res["total"] == 3 and res["classified"] == 3
+    assert res["empty"] == 1 and res["purged"] == 1
+    # в БД остались только размеченные; мусор стёрт
+    conn = create_connection(str(db))
+    try:
+        rows = {r[0]: r[1] for r in conn.execute(
+            "SELECT link, gpt_sentiment FROM news")}
+    finally:
+        conn.close()
+    assert rows == {"k1": "neg", "k2": "pos"}
+    # повторный прогон: пул пуст — все уже размечены
+    res2 = main._run_news_gpt_classify()
+    assert res2["ok"] and res2["total"] == 0
+
+
+def test_only_gpt_marked_filter():
+    """Выборка направлений: только размеченное GPT (pos/neg/neutral с
+    тикерами), неразмеченные и мусор не проходят."""
+    from app import main
+    items = [
+        {"link": "a", "gpt_sentiment": "pos", "gpt_tickers": "SBER"},
+        {"link": "b", "gpt_sentiment": "neg", "gpt_tickers": ""},
+        {"link": "c", "gpt_sentiment": "neutral"},
+        {"link": "d"},                                  # ещё не размечена
+        {"link": "e", "gpt_sentiment": "empty"},        # мусор
+        {"link": "f", "gpt_sentiment": ""},
+    ]
+    out = main._only_gpt_marked(items)
+    assert [i["link"] for i in out] == ["a", "b", "c"]
+
 
 def test_max_user_compose_journal():
     """Сборка журнала: сделки + события, пустой случай, обрезка по лимиту MAX."""
