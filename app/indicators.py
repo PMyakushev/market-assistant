@@ -3,6 +3,8 @@ import numpy as np
 from app.database import create_connection
 
 def calculate_indicators(df):
+    if df.empty or 'close' not in df.columns:
+        return df
     df['sma_10'] = df['close'].rolling(window=10).mean()
     df['ema_10'] = df['close'].ewm(span=10, adjust=False).mean()
     
