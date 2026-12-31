@@ -273,33 +273,48 @@ _login_state: dict = {"status": "idle", "phone": "", "error": "", "chat_id": Non
 
 
 class _UiSmsCode:
-    """Провайдер SMS-кода: connect() ждёт, пока код не введут в Настройках."""
+    """Провайдер SMS-кода: connect() ждёт, пока код не введут в Настройках.
+
+    31.12 (владелец: «неверный код, verify.code wrong»): если MAX отклонил
+    код, он может ПЕРЕСПРОСИТЬ код у провайдера — раньше провайдер был
+    одноразовым (Event), и повторного ввода не было. Теперь каждый вызов
+    get_code ждёт НОВЫЙ код (счётчик версий), а UI снова показывает поле.
+    """
 
     def __init__(self) -> None:
-        self._ev = threading.Event()
         self._code = ""
+        self._seq = 0            # сколько кодов уже ввели (версия)
+        self._served = False     # первый код уже отдан в PyMax?
 
     def submit(self, code: str) -> None:
         self._code = (code or "").strip()
-        self._ev.set()
+        self._seq += 1           # будит ждущий get_code
 
     async def get_code(self, phone: str) -> str:
         _login_state["status"] = "sms"          # UI показывает поле кода
+        # ВАЖНО (гонка): код мог быть введён ДО того, как PyMax спросил
+        # (владелец быстрый, а connect() ещё ставил соединение). Первый
+        # запрос отдаёт уже введённый код; повторный (MAX отклонил код и
+        # переспросил) — ждёт НОВЫЙ ввод.
+        if not self._served and self._code:
+            self._served = True
+            return self._code
+        self._served = True
+        seq0 = self._seq
         for _ in range(600):                    # ждём код не дольше 10 минут
-            if self._ev.wait(1.0):
+            if self._seq != seq0:
                 if not self._code:
                     raise RuntimeError("Пустой код — введите код из SMS")
                 return self._code
-            await asyncio.sleep(0)              # не держим loop занятым
+            await asyncio.sleep(1.0)            # не держим loop занятым
         raise RuntimeError("Код из SMS не введён за 10 минут — запустите вход заново")
 
 
 class _Env2faPassword:
-    """2FA-пароль, если аккаунт MAX им защищён (MAX_2FA_PASSWORD в .env)."""
+    """2FA-пароль, если аккаунт MAX им защищён (Настройки → MAX, в .env)."""
 
     async def get_password(self, hint: str | None = None) -> str:
-        import os
-        return os.getenv("MAX_2FA_PASSWORD", "").strip()
+        return config.MAX_2FA_PASSWORD
 
 
 def login_status() -> dict:
@@ -330,15 +345,20 @@ def _login_run(phone: str) -> None:
     try:
         asyncio.run(_login_flow(phone, provider))
     except Exception as exc:  # noqa: BLE001 — показываем владельцу в UI
-        _login_state.update(status="error", error=str(exc)[:200])
+        err = str(exc)[:200]
+        low = err.lower()
+        if "wrong" in low or "verify" in low or "invalid code" in low:
+            err = ("MAX отклонил код («неверный код»). Введи код из САМОЙ "
+                   "СВЕЖЕЙ SMS — каждый клик «Войти» гасит старые коды. "
+                   "Если снова не подойдёт — нажми «Войти (SMS)» заново.")
+        _login_state.update(status="error", error=err)
     finally:
         _login_state.pop("provider", None)
 
 
 async def _login_flow(phone: str, provider: _UiSmsCode) -> None:
-    import os
     kwargs: dict = {}
-    if os.getenv("MAX_2FA_PASSWORD", "").strip():
+    if config.MAX_2FA_PASSWORD:
         kwargs["password_provider"] = _Env2faPassword()
     client = Client(phone=phone, work_dir=str(DATA_DIR),
                     session_name=SESSION.name, sms_code_provider=provider, **kwargs)

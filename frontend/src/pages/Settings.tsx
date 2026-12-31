@@ -75,6 +75,8 @@ export default function SettingsPage() {
   const [merlinPassword, setMerlinPassword] = useState('');
   // MAX «от своего имени» (PyMax): телефон + журнал
   const [maxPhone, setMaxPhone] = useState('');
+  // пароль двойной аутентификации MAX (если включён) — только в .env
+  const [max2fa, setMax2fa] = useState('');
   const [maxUserSt, setMaxUserSt] = useState<MaxUserStatus | null>(null);
   // Счета T-Invest: закрепить правильный (30049 и «другая сумма»)
   const [tAccounts, setTAccounts] = useState<TAccount[]>([]);
@@ -298,10 +300,15 @@ export default function SettingsPage() {
   const maxUserSavePhone = async () => {
     setBusy('mu-phone'); setMessage(''); setError('');
     try {
-      const updated = await api.post<Settings>('/api/settings', { max_user_phone: maxPhone.trim() });
-      setSettings(updated); setMaxPhone('');
+      // телефон и пароль 2FA сохраняются одной кнопкой (пустой пароль не
+      // затирает сохранённый — write-only)
+      const updated = await api.post<Settings>('/api/settings', {
+        max_user_phone: maxPhone.trim(),
+        max_2fa_password: max2fa.trim() || undefined,
+      });
+      setSettings(updated); setMaxPhone(''); setMax2fa('');
       await maxUserRefresh();
-      setMessage('Телефон сохранён. Если сессии ещё нет — запусти МАКС_ВХОД.bat (спросит код из SMS, один раз).');
+      setMessage('Телефон (и пароль 2FA, если введён) сохранён. Если сессии ещё нет — нажми «Войти (SMS)».');
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   };
@@ -355,6 +362,11 @@ export default function SettingsPage() {
   };
   useEffect(() => {
     if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms')) {
+      // MAX отклонил код и переспросил → поле кода очищаем под новый ввод
+      if (maxLogin.status === 'sms') {
+        setMaxCode('');
+        setMaxLoginMsg('❌ Код не подошёл — введи код из САМОЙ СВЕЖЕЙ SMS.');
+      }
       const id = setInterval(maxLoginPoll, 2000);
       return () => clearInterval(id);
     }
@@ -655,8 +667,18 @@ export default function SettingsPage() {
               value={maxPhone}
               onChange={(e) => setMaxPhone(e.target.value)}
             />
+            <input
+              type="password" className="grow" style={{ maxWidth: 220 }}
+              placeholder={settings.max_2fa_password_set ? 'пароль 2FA сохранён — введите новый, чтобы заменить' : 'пароль MAX (если включена двойная аутентификация)'}
+              value={max2fa}
+              onChange={(e) => setMax2fa(e.target.value)}
+              title="Если в MAX включён пароль (двойная аутентификация), введи его здесь — без него вход может падать «неверный код». Хранится только в .env."
+            />
+            {settings.max_2fa_password_set && (
+              <span className="badge ok" title="Пароль 2FA сохранён в .env">2FA ✓</span>
+            )}
             <button className="primary" onClick={maxUserSavePhone} disabled={busy !== ''}
-                    title="Сохранить телефон в .env (MAX_USER_PHONE).">
+                    title="Сохранить телефон и пароль 2FA в .env.">
               {busy === 'mu-phone' ? 'Сохранение...' : 'Сохранить телефон'}
             </button>
             <button className="secondary" onClick={maxLoginStart} disabled={busy !== ''}
