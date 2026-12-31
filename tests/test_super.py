@@ -2902,13 +2902,13 @@ def test_max_user_login_flow(tmp_path, monkeypatch):
         r = max_user.login_submit_code("1234")
         assert not r["ok"]
 
-        # код при статусе sms — доставлен провайдеру (trim + событие)
+        # код при статусе sms — доставлен провайдеру (trim + новая версия)
         max_user._login_state["status"] = "sms"
         max_user._login_state["provider"] = max_user._UiSmsCode()
         r = max_user.login_submit_code(" 5678 ")
         assert r["ok"]
         prov = max_user._login_state["provider"]
-        assert prov._code == "5678" and prov._ev.is_set()
+        assert prov._code == "5678" and prov._seq == 1
 
         # статус наружу не отдаёт provider
         assert "provider" not in max_user.login_status()
@@ -2918,13 +2918,38 @@ def test_max_user_login_flow(tmp_path, monkeypatch):
 
 
 def test_max_user_sms_provider_returns_code():
-    """Контракт PyMax: async get_code возвращает введённый в UI код."""
+    """Контракт PyMax: async get_code возвращает введённый в UI код.
+    После отклонённого кода MAX переспрашивает — ждётся НОВЫЙ ввод."""
     import asyncio
     from app import max_user
 
     prov = max_user._UiSmsCode()
     prov.submit("2468")
     assert asyncio.run(prov.get_code("+79990000000")) == "2468"
+
+    # второй заход get_code (код MAX отклонил) ждёт новый submit
+    async def _second() -> str:
+        task = asyncio.get_running_loop().create_task(prov.get_code("+79990000000"))
+        await asyncio.sleep(0.05)          # провайдер ушёл в ожидание
+        assert max_user.login_status()["status"] == "sms"  # UI снова просит код
+        prov.submit("1357")
+        return await task
+
+    assert asyncio.run(_second()) == "1357"
+
+
+def test_max_user_2fa_provider_from_config(monkeypatch):
+    """31.12: пароль двойной аутентификации MAX берётся из config (Настройки),
+    а не напрямую из env — иначе введённый в UI пароль не подхватывался."""
+    import asyncio
+    from app import max_user
+
+    monkeypatch.setattr(max_user.config, "MAX_2FA_PASSWORD",
+                        "пароль-2fa", raising=False)
+    assert asyncio.run(max_user._Env2faPassword().get_password("подсказка")) == "пароль-2fa"
+    st = max_user.status()
+    assert "installed" in st  # статус жив; пароль наружу не отдаётся
+    assert "пароль-2fa" not in str(st)
 
 
 def test_max_user_login_endpoints(tmp_path, monkeypatch):

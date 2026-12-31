@@ -97,6 +97,10 @@ class Config:
     # в .env; сессия (data/max_user.db) создаётся один раз скриптом
     # МАКС_ВХОД.bat (SMS-код). Неофициальный API — выключатель под рукой.
     MAX_USER_PHONE: str = os.getenv("MAX_USER_PHONE", "").strip()
+    # 31.12 (владелец: «может, надо пароль вводить, двойная аутентификация?»):
+    # если в MAX включён пароль (2FA), PyMax спросит его при первом входе.
+    # Задаётся в Настройках, хранится ТОЛЬКО в .env, в git не попадает.
+    MAX_2FA_PASSWORD: str = os.getenv("MAX_2FA_PASSWORD", "").strip()
     MAX_SELF_ENABLED: bool = _env_bool("MAX_SELF_ENABLED", False)
     MAX_JOURNAL_HOURS: int = int(_env_float("MAX_JOURNAL_HOURS", 3))
     # id чата/канала-получателя (владелец создал канал «Traider»); пусто =
@@ -165,6 +169,7 @@ class Config:
             "max_user_id": cls.MAX_USER_ID,
             "max_notify_enabled": cls.MAX_NOTIFY_ENABLED,
             "max_user_phone_set": bool(cls.MAX_USER_PHONE),
+            "max_2fa_password_set": bool(cls.MAX_2FA_PASSWORD),
             "max_self_enabled": cls.MAX_SELF_ENABLED,
             "max_journal_hours": cls.MAX_JOURNAL_HOURS,
             "llm_timeout": cls.LLM_TIMEOUT,

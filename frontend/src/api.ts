@@ -137,6 +137,7 @@ export interface Settings {
   max_user_id: string;
   max_notify_enabled: boolean;
   max_user_phone_set: boolean;
+  max_2fa_password_set: boolean;
   max_self_enabled: boolean;
   max_journal_hours: number;
   t_invest_account_id: string;

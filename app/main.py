@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.27.2 (31.12: чинён самоперезапуск «⤓ Обновить» — «Windows не удалось найти \\» и HTTP 500: новый бэкенд стартует pythonw напрямую с абсолютными путями, cmd/start с относительным путём больше не используется)"
+APP_VERSION = "v30.27.3 (31.12: вход MAX с паролем двойной аутентификации — поле «пароль MAX (2FA)» в Настройках, хранится в .env; отклонённый код переспрашивается без перезапуска входа, «verify.code wrong» переводится на русский)"
 
 
 @app.get("/api/health")
@@ -495,6 +495,7 @@ class SettingsIn(BaseModel):
     max_user_id: str | None = None
     max_notify_enabled: bool | None = None
     max_user_phone: str | None = None
+    max_2fa_password: str | None = None
     max_self_enabled: bool | None = None
     max_journal_hours: float | None = None
     t_invest_account_id: str | None = None
@@ -522,6 +523,7 @@ _ENV_KEYS = {
     "max_user_id": "MAX_USER_ID",
     "max_notify_enabled": "MAX_NOTIFY_ENABLED",
     "max_user_phone": "MAX_USER_PHONE",
+    "max_2fa_password": "MAX_2FA_PASSWORD",
     "max_self_enabled": "MAX_SELF_ENABLED",
     "max_journal_hours": "MAX_JOURNAL_HOURS",
     "t_invest_account_id": "T_INVEST_ACCOUNT_ID",
@@ -555,9 +557,10 @@ def save_settings(body: SettingsIn) -> dict:
             continue
         if field == "t_invest_token" and not value.strip():
             continue  # пустой токен не записываем
-        if field in ("merlin_login", "merlin_password", "max_bot_token") \
+        if field in ("merlin_login", "merlin_password", "max_bot_token",
+                     "max_2fa_password") \
                 and not value.strip():
-            # пустые креды Merlin / токен бота MAX не затираем (write-only поля)
+            # пустые креды Merlin / MAX не затираем (write-only поля)
             continue
         updates[env_key] = str(value).strip()
         # сразу применяем к живому конфигу — перезапуск не нужен.
