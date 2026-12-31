@@ -83,7 +83,10 @@ sql_create_news_table = """ CREATE TABLE IF NOT EXISTS news (
                                     ts text NOT NULL,
                                     source text NOT NULL,
                                     title text NOT NULL,
-                                    link text NOT NULL UNIQUE
+                                    link text NOT NULL UNIQUE,
+                                    gpt_tickers text DEFAULT '',
+                                    gpt_sentiment text DEFAULT '',
+                                    gpt_note text DEFAULT ''
                                 ); """
 
 sql_create_llm_answers_table = """ CREATE TABLE IF NOT EXISTS llm_answers (
@@ -269,6 +272,13 @@ _LLM_ANSWERS_MIGRATIONS = (
     "ALTER TABLE llm_answers ADD COLUMN evaluated_at text",
 )
 
+# волна v30.21: вердикт GPT по новости (тикер(ы) + настроение + суть)
+_NEWS_MIGRATIONS = (
+    "ALTER TABLE news ADD COLUMN gpt_tickers text DEFAULT ''",
+    "ALTER TABLE news ADD COLUMN gpt_sentiment text DEFAULT ''",
+    "ALTER TABLE news ADD COLUMN gpt_note text DEFAULT ''",
+)
+
 
 def init_db(conn):
     """Создаёт все таблицы + уникальный индекс news.link.
@@ -288,7 +298,7 @@ def init_db(conn):
     create_table(conn, sql_create_journal_reviews_table)
     create_table(conn, sql_create_market_candles_table)
     cur = conn.cursor()
-    for ddl in _LLM_ANSWERS_MIGRATIONS:
+    for ddl in _LLM_ANSWERS_MIGRATIONS + _NEWS_MIGRATIONS:
         try:
             cur.execute(ddl)
             conn.commit()
@@ -317,6 +327,32 @@ def create_news(conn, item):
                       item.get("title", ""), item.get("link", "")))
     conn.commit()
     return cur.rowcount  # 1 = новая, 0 = дубликат
+
+
+def save_news_gpt(conn, link: str, tickers: str, sentiment: str,
+                  note: str) -> None:
+    """Вердикт GPT по новости (волна v30.21): тикер(ы), настроение
+    (pos/neg/neutral/empty) и суть. Ключ — link (лента читается заново
+    при каждом запросе, id строк RSS не стабилен)."""
+    conn.execute(
+        "UPDATE news SET gpt_tickers=?, gpt_sentiment=?, gpt_note=? WHERE link=?",
+        (tickers, sentiment, note, link))
+    conn.commit()
+
+
+def news_gpt_map(conn, links: list[str]) -> dict[str, dict]:
+    """Вердикты GPT по ссылкам: {link: {gpt_tickers, gpt_sentiment, gpt_note}}."""
+    out: dict[str, dict] = {}
+    links = [l for l in links if l]
+    if not links:
+        return out
+    qmarks = ",".join("?" * len(links))
+    for row in conn.execute(
+            f"SELECT link, gpt_tickers, gpt_sentiment, gpt_note "
+            f"FROM news WHERE link IN ({qmarks})", links):
+        out[row[0]] = {"gpt_tickers": row[1] or "",
+                       "gpt_sentiment": row[2] or "", "gpt_note": row[3] or ""}
+    return out
 
 
 def store_candles(conn, ticker, candles):

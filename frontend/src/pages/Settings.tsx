@@ -38,6 +38,15 @@ interface GitStatus {
   error?: string;
 }
 
+// MAX: чат «бот ↔ владелец», пойманный кнопкой «Найти чат»
+interface MaxChat {
+  chat_id: number;
+  chat_type: string;
+  user_id?: number | null;
+  sender?: string;
+  text?: string;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [collect, setCollect] = useState<CollectStatus | null>(null);
@@ -53,6 +62,9 @@ export default function SettingsPage() {
   const [claudeKey, setClaudeKey] = useState('');
   const [merlinLogin, setMerlinLogin] = useState('');
   const [merlinPassword, setMerlinPassword] = useState('');
+  // MAX (max.ru): уведомления о сделках — токен бота + выбранный чат
+  const [maxToken, setMaxToken] = useState('');
+  const [maxChats, setMaxChats] = useState<MaxChat[]>([]);
   const [models, setModels] = useState<string[]>([]);
   const [showToken, setShowToken] = useState(false);
   const [risk, setRisk] = useState({
@@ -238,14 +250,16 @@ export default function SettingsPage() {
     }
   };
 
-  const test = async (which: 'ollama' | 'tinkoff') => {
+  const test = async (which: 'ollama' | 'tinkoff' | 'max') => {
     setBusy(which); setError(''); setMessage('');
     try {
       const r = await api.post<Record<string, unknown>>(`/api/settings/test-${which}`);
       if (r.ok) {
         setMessage(which === 'ollama'
           ? `Ollama отвечает. Модели: ${(r.models as string[]).join(', ') || '(нет)'}`
-          : `T-Invest: ${r.instrument} — счёт боевой`);
+          : which === 'max'
+            ? `MAX отвечает: бот «${String(r.bot)}» — токен рабочий`
+            : `T-Invest: ${r.instrument} — счёт боевой`);
         if (which === 'ollama') loadModels();
       } else {
         setError(String(r.error));
@@ -255,6 +269,69 @@ export default function SettingsPage() {
     } finally {
       setBusy('');
     }
+  };
+
+  // ===== MAX (max.ru): уведомления о сделках =====
+  const maxSaveToken = async () => {
+    if (!maxToken.trim()) { setError('Введите токен бота'); return; }
+    setBusy('max-token'); setMessage(''); setError('');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        max_bot_token: maxToken,
+      });
+      setSettings(updated);
+      setMaxToken('');
+      setMessage('Токен бота MAX сохранён. Теперь напиши боту «старт» в MAX и нажми «Найти чат».');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxToggle = async (on: boolean) => {
+    setBusy('max-toggle');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        max_notify_enabled: on,
+      });
+      setSettings(updated);
+      setMessage(on ? 'Уведомления в MAX включены.' : 'Уведомления в MAX выключены.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  // Жмёшь кнопку → 25 секунд ловим сообщение боту: успей написать ему «старт»
+  const maxFind = async () => {
+    setBusy('max-find'); setMessage(''); setError(''); setMaxChats([]);
+    try {
+      const r = await api.post<{ ok: boolean; chats?: MaxChat[]; error?: string }>(
+        '/api/settings/max-chats', { wait_s: 25 });
+      if (r.ok && r.chats?.length) {
+        setMaxChats(r.chats);
+        setMessage('Нашёл сообщение(я) боту — выбери свой диалог из списка ниже.');
+      } else {
+        setError(r.error || 'Не дождался сообщения: напиши боту «старт» в MAX и нажми кнопку ещё раз.');
+      }
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxPick = async (c: MaxChat) => {
+    setBusy('max-pick');
+    try {
+      const updated = await api.post<Settings>('/api/settings', {
+        max_chat_id: String(c.chat_id),
+        max_user_id: c.user_id != null ? String(c.user_id) : undefined,
+      });
+      setSettings(updated);
+      setMaxChats([]);
+      setMessage(`Чат сохранён (${c.chat_type || 'диалог'}). Проверь кнопкой «Отправить тест».`);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxSendTest = async () => {
+    setBusy('max-send'); setMessage(''); setError('');
+    try {
+      const r = await api.post<{ ok: boolean; error?: string }>('/api/settings/max-send-test', {});
+      if (r.ok) setMessage('Тест отправлен — гляди в MAX.');
+      else setError(r.error || 'Не удалось отправить');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
   };
 
   // ===== Платный GPT: подключение, «Я вошёл», свободный вопрос =====
@@ -384,6 +461,75 @@ export default function SettingsPage() {
             ⚠ Реальные деньги: покупка/продажа через приложение исполняется на твоём
             счёте T-Invest. Отключить можно в любой момент снятием галочки.
           </p>
+        )}
+      </div>
+
+      <div className="panel">
+        <h2>💬 MAX — уведомления о сделках
+          <span className={`badge ${settings.max_token_set && (settings.max_chat_id || settings.max_user_id) && settings.max_notify_enabled ? 'ok' : 'demo'}`} style={{ marginLeft: 10 }}>
+            {settings.max_token_set && (settings.max_chat_id || settings.max_user_id)
+              ? (settings.max_notify_enabled ? 'включено' : 'выключено галочкой')
+              : 'не настроено'}
+          </span>
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          О каждой ФАКТИЧЕСКОЙ сделке (покупка/продажа с суммой и PnL) бот
+          пришлёт сообщение в твой MAX. Как подключить (5 минут):
+          1) в MAX найди бота-мастера (@MasterBot) → создай бота → скопируй токен
+          (или у бота «MAX для бизнеса» попроси команду «Получить токен»);
+          2) вставь токен сюда и сохрани;
+          3) в MAX открой своего бота и напиши ему «старт»;
+          4) в течение 25 секунд нажми здесь «🔍 Найти чат» и выбери свой диалог;
+          5) отправь тест — готово. Отключается галочкой в любой момент.
+        </p>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <input
+            type="password"
+            className="grow" style={{ maxWidth: 320 }}
+            placeholder={settings.max_token_set ? 'токен бота сохранён — введите новый, чтобы заменить' : 'токен бота MAX (Access token)'}
+            value={maxToken}
+            onChange={(e) => setMaxToken(e.target.value)}
+          />
+          <button className="primary" onClick={maxSaveToken} disabled={busy !== ''}
+                  title="Сохранить токен бота MAX в .env (в git не попадает). Перезапуск не нужен.">
+            {busy === 'max-token' ? 'Сохранение...' : 'Сохранить токен'}
+          </button>
+          <button className="secondary" onClick={() => test('max')} disabled={busy !== ''}
+                  title="Проверить токен: спросим у MAX API имя бота.">
+            {busy === 'max' ? 'Проверка...' : 'Проверить токен'}
+          </button>
+          <button className="secondary" onClick={maxFind} disabled={busy !== '' || !settings.max_token_set}
+                  title="Ждём (до 25 с) сообщение от тебя боту: напиши боту «старт» в MAX и сразу жми сюда — мы поймаем chat_id твоего диалога.">
+            {busy === 'max-find' ? '⏳ Жду сообщение боту... (напиши «старт»!)' : '🔍 Найти чат'}
+          </button>
+          <button className="secondary" onClick={maxSendTest} disabled={busy !== '' || !(settings.max_chat_id || settings.max_user_id)}
+                  title="Отправить тестовое сообщение в выбранный чат — проверить цепочку целиком.">
+            {busy === 'max-send' ? 'Отправляю...' : 'Отправить тест'}
+          </button>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input type="checkbox" checked={settings.max_notify_enabled}
+                   disabled={busy !== ''}
+                   onChange={(e) => maxToggle(e.target.checked)} /> включено
+          </label>
+        </div>
+        {settings.max_chat_id && (
+          <p className="muted" style={{ marginTop: 6 }}>
+            Чат выбран: chat_id {settings.max_chat_id}
+            {settings.max_user_id ? ` · user_id ${settings.max_user_id}` : ''}. Каждая фактическая
+            сделка из журнала (автопилот и ручник) уйдёт сюда.
+          </p>
+        )}
+        {maxChats.length > 0 && (
+          <div style={{ marginTop: 8 }}>
+            {maxChats.map((c) => (
+              <button key={c.chat_id} className="secondary" style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6 }}
+                      onClick={() => maxPick(c)} disabled={busy !== ''}
+                      title="Сохранить этот чат как получателя уведомлений">
+                💬 {c.sender || 'написавший'} ({c.chat_type || 'диалог'}) · chat_id {c.chat_id}
+                {c.text ? ` · «${c.text}»` : ''}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 

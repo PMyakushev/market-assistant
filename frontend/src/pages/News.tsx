@@ -150,6 +150,24 @@ export default function News() {
       .finally(() => setGptImpactBusy(false));
   };
 
+  // 🧹 Прогон ВСЕХ новостей через GPT (владелец 31.12): каждой новости —
+  // тикер(ы) и настроение (+/−/нейтрально), «ПУСТО» → убираем из ленты.
+  const [gptClassifyBusy, setGptClassifyBusy] = useState(false);
+  const [gptClassifyMsg, setGptClassifyMsg] = useState('');
+  const runGptClassify = () => {
+    setGptClassifyBusy(true); setGptClassifyMsg(''); setError('');
+    api.post<{ ok: boolean; total?: number; classified?: number; empty?: number;
+                error?: string }>('/api/news/gpt-classify')
+      .then((r) => {
+        if (r.ok) {
+          setGptClassifyMsg(
+            `Готово: GPT разметил ${r.classified} из ${r.total}, пустых убрано из ленты: ${r.empty}.`);
+        } else setError(r.error || 'GPT не ответил');
+      })
+      .catch((e) => setError((e as Error).message))
+      .finally(() => { setGptClassifyBusy(false); load(); });
+  };
+
   const load = () => {
     setLoading(true); setError('');
     api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
@@ -207,6 +225,11 @@ export default function News() {
                     onClick={askGptImpact} disabled={gptImpactBusy}>
               {gptImpactBusy ? '🧠 GPT читает новости…' : '🧠 На что влияют новости?'}
             </button>
+            <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
+                    title="Прогнать ВСЕ свежие новости через GPT по одной: каждая получит тикер(ы), настроение (+/−/нейтрально) и суть; новости с вердиктом «ПУСТО» исчезнут из ленты. Занимает пару минут."
+                    onClick={runGptClassify} disabled={gptClassifyBusy}>
+              {gptClassifyBusy ? '🧹 GPT размечает все новости…' : '🧹 Прогнать все через GPT'}
+            </button>
           </span>
         </h2>
         <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
@@ -220,6 +243,17 @@ export default function News() {
         {gptImpactBusy && (
           <p className="muted" style={{ fontSize: 13 }}>
             🧠 Собираю свежие деловые новости и отправляю GPT списком — до пары минут…
+          </p>
+        )}
+        {gptClassifyBusy && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            🧹 Отправляю все свежие новости GPT по одной строке — размечу тикеры и
+            настроение, пустые уберу. До нескольких минут…
+          </p>
+        )}
+        {gptClassifyMsg && (
+          <p className="badge ok" style={{ fontSize: 13, whiteSpace: 'normal' }}>
+            {gptClassifyMsg}
           </p>
         )}
         {gptImpact !== null && (
@@ -477,6 +511,18 @@ export default function News() {
                 {news.map((n, i) => (
                   <li key={i}>
                     <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
+                    {n.gpt_sentiment && (
+                      <div className="news-meta"
+                           title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
+                        {n.gpt_sentiment === 'pos' ? '🟢 положительно'
+                          : n.gpt_sentiment === 'neg' ? '🔴 отрицательно'
+                          : n.gpt_sentiment === 'empty' ? '🗑 пустая' : '⚪ нейтрально'}
+                        {n.gpt_tickers && n.gpt_tickers !== '-' && (
+                          <> → {n.gpt_tickers}</>
+                        )}
+                        {n.gpt_note ? ` · ${n.gpt_note}` : ''}
+                      </div>
+                    )}
                     <div className="news-meta">{n.ts.slice(11, 16)}</div>
                   </li>
                 ))}
