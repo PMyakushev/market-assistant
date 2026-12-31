@@ -1,5 +1,121 @@
 [
  {
+  "ts": "2026-12-31 13:30",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "SBCN",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "INCB",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "KZOSP",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "MOEX",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "LENT",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "PLTRUB_TOM",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   }
+  ],
+  "ver": "v30.19",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 53,
+   "skipped": 12,
+   "source": "ПОЛНЫЙ скан всей биржи (пересборка)"
+  },
+  "cost_note": "акции не влезают в кассу 5000 ₽ — ближайшие по цене: LKOH (лот ≈5084 ₽), AKH7 (лот ≈6577 ₽), AKM7 (лот ≈6820 ₽)",
+  "pool": {
+   "analyzed": [
+    "SBCN",
+    "INCB",
+    "AFRMPERPA",
+    "KZOSP",
+    "MOEX",
+    "LENT",
+    "APTK",
+    "PLTRUB_TOM"
+   ],
+   "snoozed": [
+    "AAH7"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "SBCN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LEAS",
+    "decision": "чёрный список: Брокер отвечает 30049 «Пользователь не найден» даже после перерезолва счёта. Проверьте в Т-Инвестициях: счёт открыт и активен, в токене включены права «Сделки» "
+   },
+   {
+    "ticker": "INCB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AFRMPERPA",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KZOSP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 12 мин"
+   },
+   {
+    "ticker": "MOEX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LENT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "APTK",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "PLTRUB_TOM",
+    "decision": "кандидат"
+   }
+  ]
+ },
+ {
   "ts": "2026-12-31 13:25",
   "trigger": "auto",
   "advice": [
