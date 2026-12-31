@@ -153,27 +153,50 @@ export default function News() {
   // в БД (питают таблицу, направления и автопилот), «ПУСТО» стирается.
   type TickRow = { ticker: string; dir: 'up' | 'down' | 'flat';
                    strength: number; pos: number; neg: number;
-                   news: number; note: string; last_ts?: string };
+                   news: number; note: string; last_ts?: string;
+                   events?: { ts: string; sent: string; note: string }[] };
   const [gptTick, setGptTick] = useState<{ sent: number; classified: number;
-                                           empty: number; purged: number;
-                                           rows: TickRow[] } | null>(null);
+                                           empty: number; purged: number } | null>(null);
   const [gptTickBusy, setGptTickBusy] = useState(false);
+  // ВЫБОРКА ПО ТИКЕРАМ (31.12, владелец: «выбрать все, раскрывающийся список
+  // со скроллом, выборка по календарю за день или дни»): блок читает
+  // разметку из БД лёгким GET (без прогона GPT); окно — быстрые кнопки
+  // или календарный диапазон; каждый тикер раскрывается в хронологию
+  // событий (ts, знак, суть) — по времени видно, как биржа дёргалась.
+  const [tickRows, setTickRows] = useState<TickRow[]>([]);
+  const [tickOpen, setTickOpen] = useState(true);
+  const [tickOpenRow, setTickOpenRow] = useState<string | null>(null);
+  const [tickMode, setTickMode] = useState<'24' | '72' | '168' | 'all' | 'cal'>('24');
+  const [tickFrom, setTickFrom] = useState('');
+  const [tickTo, setTickTo] = useState('');
+  const [tickLoading, setTickLoading] = useState(false);
+  const loadTickRows = () => {
+    setTickLoading(true);
+    const q = tickMode === 'cal'
+      ? `date_from=${encodeURIComponent(tickFrom || '2000-01-01')}`
+        + `&date_to=${encodeURIComponent(tickTo || '2100-01-01')}`
+      : tickMode === 'all' ? 'hours=87600' : `hours=${tickMode}`;
+    api.get<{ rows: TickRow[] }>(`/api/news/gpt-tickers-rows?${q}`)
+      .then((r) => setTickRows(r.rows || []))
+      .catch(() => setTickRows([]))
+      .finally(() => setTickLoading(false));
+  };
+  useEffect(loadTickRows, [tickMode, tickFrom, tickTo]);
   const askGptTickers = () => {
     setGptTickBusy(true); setGptTick(null); setError('');
     api.post<{ ok: boolean; sent?: number; classified?: number; empty?: number;
-                purged?: number; rows?: TickRow[]; error?: string }>(
+                purged?: number; error?: string }>(
       '/api/news/gpt-tickers')
       .then((r) => {
         if (r.ok) setGptTick({ sent: r.sent ?? 0, classified: r.classified ?? 0,
-                               empty: r.empty ?? 0, purged: r.purged ?? 0,
-                               rows: r.rows || [] });
+                               empty: r.empty ?? 0, purged: r.purged ?? 0 });
         else setError(r.error || 'GPT не ответил');
       })
       .catch((e) => setError((e as Error).message))
       .finally(() => {
         setGptTickBusy(false);
-        // лента, направления и влияние обновятся по свежей разметке
-        load(); loadDirection(direction, dirHours); loadImpact();
+        // лента, направления, влияние и выборка тикеров обновятся по свежей разметке
+        load(); loadDirection(direction, dirHours); loadImpact(); loadTickRows();
       });
   };
 
@@ -462,46 +485,112 @@ export default function News() {
             он определит тикеры и знак, мусор сотру насовсем. До нескольких минут…
           </p>
         )}
-        {gptTick !== null && (
-          <div style={{ border: '1px solid var(--border)', borderRadius: 8,
-                        padding: '10px 14px', marginBottom: 10 }}>
-            <b>📈 На какие тикеры влияют новости — разметка GPT за 24 ч</b>
-            <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
-              в GPT ушло новых: {gptTick.sent}, размечено: {gptTick.classified},
-              {' '}мусора стёрто из ленты и памяти: {gptTick.purged}
-            </span>
-            {gptTick.rows.length === 0 && (
-              <p className="muted" style={{ fontSize: 13 }}>
-                Разметки за сутки ещё нет — запусти прогон ещё раз через пару минут.
-              </p>
-            )}
-            {gptTick.rows.map((r) => {
-              const col = r.dir === 'up' ? '#2e9e5b'
-                : r.dir === 'down' ? '#d64545' : 'var(--muted, #888)';
-              const arrow = r.dir === 'up' ? '↑' : r.dir === 'down' ? '↓' : '•';
-              const bar = '●'.repeat(r.strength) + '○'.repeat(5 - r.strength);
-              return (
-                <div key={r.ticker}
-                     style={{ display: 'flex', gap: 10, alignItems: 'baseline',
-                              padding: '5px 0', borderBottom: '1px dashed var(--border)',
-                              fontSize: 13 }}>
-                  <span style={{ color: col, fontWeight: 700, fontSize: 15,
-                                 width: 16, textAlign: 'center' }}>{arrow}</span>
-                  <b style={{ minWidth: 60 }}>{r.ticker}</b>
-                  <span style={{ color: col, letterSpacing: 1, fontSize: 11,
-                                 minWidth: 60 }}>{bar}</span>
-                  <span className="muted" style={{ fontSize: 11,
-                                                   whiteSpace: 'nowrap' }}>
-                    {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
-                    ({r.news} нов.)
-                    {r.last_ts ? ` · последняя ${r.last_ts.slice(5, 16)}` : ''}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                      padding: '10px 14px', marginBottom: 10 }}>
+          <b style={{ cursor: 'pointer', userSelect: 'none' }}
+             onClick={() => setTickOpen(!tickOpen)}
+             title="Раскрывающийся список со скроллом: все тикеры, размеченные GPT. Клик по тикеру — хронология его новостей (время, знак, суть).">
+            {tickOpen ? '▾' : '▸'} 📈 Выборка по тикерам — разметка GPT
+          </b>
+          <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>
+            {tickRows.length} тикеров
+            {gptTick !== null && ` · последний прогон: в GPT ушло ${gptTick.sent}, размечено ${gptTick.classified}, мусора стёрто ${gptTick.purged}`}
+          </span>
+          {tickOpen && (
+            <>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap',
+                            alignItems: 'center', margin: '8px 0 4px' }}>
+                {([['24', 'День'], ['72', '3 дня'], ['168', 'Неделя'],
+                   ['all', 'Всё']] as const).map(([v, label]) => (
+                  <button key={v}
+                          className={tickMode === v ? 'primary' : 'secondary'}
+                          style={{ padding: '1px 8px', fontSize: 12 }}
+                          onClick={() => setTickMode(v)}
+                          title={`Разметка за ${label.toLowerCase()}`}>
+                    {label}
+                  </button>
+                ))}
+                <button className={tickMode === 'cal' ? 'primary' : 'secondary'}
+                        style={{ padding: '1px 8px', fontSize: 12 }}
+                        onClick={() => setTickMode('cal')}
+                        title="Выбрать диапазон дат календарём">
+                  📅 Даты
+                </button>
+                {tickMode === 'cal' && (
+                  <>
+                    <input type="date" value={tickFrom} style={{ fontSize: 12 }}
+                           onChange={(e) => setTickFrom(e.target.value)} />
+                    <span className="muted" style={{ fontSize: 12 }}>—</span>
+                    <input type="date" value={tickTo} style={{ fontSize: 12 }}
+                           onChange={(e) => setTickTo(e.target.value)} />
+                  </>
+                )}
+              </div>
+              <div style={{ maxHeight: 420, overflowY: 'auto',
+                            border: '1px dashed var(--border)', borderRadius: 6,
+                            padding: '2px 10px' }}>
+                {tickLoading && (
+                  <p className="muted" style={{ fontSize: 13 }}>Загружаю разметку…</p>
+                )}
+                {!tickLoading && tickRows.length === 0 && (
+                  <p className="muted" style={{ fontSize: 13 }}>
+                    Разметки за выбранное окно нет — запусти «🧠 Разобрать корзину».
+                  </p>
+                )}
+                {!tickLoading && tickRows.map((r) => {
+                  const col = r.dir === 'up' ? '#2e9e5b'
+                    : r.dir === 'down' ? '#d64545' : 'var(--muted, #888)';
+                  const arrow = r.dir === 'up' ? '↑' : r.dir === 'down' ? '↓' : '•';
+                  const bar = '●'.repeat(r.strength) + '○'.repeat(5 - r.strength);
+                  const open = tickOpenRow === r.ticker;
+                  return (
+                    <div key={r.ticker}>
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'baseline',
+                                    padding: '5px 0', cursor: 'pointer',
+                                    borderBottom: '1px dashed var(--border)',
+                                    fontSize: 13 }}
+                           onClick={() => setTickOpenRow(open ? null : r.ticker)}
+                           title="Клик — хронология новостей тикера: время выхода, знак и суть каждой">
+                        <span style={{ color: col, fontWeight: 700, fontSize: 15,
+                                       width: 16, textAlign: 'center' }}>{arrow}</span>
+                        <b style={{ minWidth: 60 }}>{r.ticker}</b>
+                        <span style={{ color: col, letterSpacing: 1, fontSize: 11,
+                                       minWidth: 60 }}>{bar}</span>
+                        <span className="muted" style={{ fontSize: 11,
+                                                         whiteSpace: 'nowrap' }}>
+                          {r.pos > 0 ? `▲${r.pos} ` : ''}{r.neg > 0 ? `▼${r.neg} ` : ''}
+                          ({r.news} нов.)
+                          {r.last_ts ? ` · последняя ${r.last_ts.slice(5, 16)}` : ''}
+                        </span>
+                        <span style={{ flex: 1, minWidth: 0 }}>{r.note}</span>
+                        <span className="muted" style={{ fontSize: 11 }}>
+                          {open ? '▾' : '▸'}
+                        </span>
+                      </div>
+                      {open && (r.events || []).map((ev, i) => (
+                        <div key={i} style={{ display: 'flex', gap: 8,
+                                              padding: '2px 0 2px 26px',
+                                              fontSize: 12 }}>
+                          <span className="muted" style={{ whiteSpace: 'nowrap' }}>
+                            {ev.ts.slice(5, 16)}
+                          </span>
+                          <span style={{ color: ev.sent === 'pos' ? '#2e9e5b'
+                                          : ev.sent === 'neg' ? '#d64545'
+                                          : 'var(--muted, #888)', width: 14 }}>
+                            {ev.sent === 'pos' ? '↑' : ev.sent === 'neg' ? '↓' : '•'}
+                          </span>
+                          <span className="muted" style={{ flex: 1 }}>
+                            {ev.note || '(без сути)'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
         <div className="row">
           <button className="secondary" onClick={load}
                   title="Загрузить свежие новости всех лент, сгруппированные блоками по источникам">Обновить</button>

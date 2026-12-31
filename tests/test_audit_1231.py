@@ -428,6 +428,41 @@ def test_parse_classify_merged_single_line():
     assert lines[2]["sentiment"] == "empty"
 
 
+def test_gpt_ticker_rows_calendar_window(tmp_path, monkeypatch):
+    """Выборка по календарю (владелец 31.12: «за день или дни»): окно
+    date_from/date_to (включительно) режет разметку по дате выхода новости
+    и не зависит от часов; без дат работает старое окно в часах."""
+    from app import main as m
+    from app import database as db
+    db_path = tmp_path / "cal.db"
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
+    try:
+        db.init_db(conn)
+        news = (("https://a/1", "2026-12-29T10:00:00+00:00"),
+                ("https://a/2", "2026-12-31T19:00:00+00:00"),
+                ("https://a/3", "2027-01-02T12:00:00+00:00"))
+        for i, (link, ts) in enumerate(news):
+            db.create_news(conn, {"ts": ts, "source": "Ъ",
+                                  "title": f"n{i}", "link": link})
+            db.save_news_gpt(conn, link, "SBER", "pos", "вверх")
+        conn.commit()
+        # каждый вызов — НОВОЕ соединение (код закрывает его после себя)
+        monkeypatch.setattr(
+            m, "create_connection",
+            lambda p: sqlite3.connect(str(db_path), check_same_thread=False))
+        # календарное окно за один день — только новость 31.12
+        rows = m._gpt_ticker_rows(date_from="2026-12-31", date_to="2026-12-31")
+        assert rows[0]["news"] == 1 and rows[0]["last_ts"].startswith("2026-12-31")
+        # диапазон из двух дней — 29 и 31 декабря, 2 января уже не входит
+        rows = m._gpt_ticker_rows(date_from="2026-12-29", date_to="2026-12-31")
+        assert rows[0]["news"] == 2
+        # только date_to — всё старше границы включительно
+        rows = m._gpt_ticker_rows(date_to="2026-12-31")
+        assert rows[0]["news"] == 2
+    finally:
+        conn.close()
+
+
 def test_gpt_ticker_rows_carry_timestamps(tmp_path, monkeypatch):
     """Время выхода новости уезжает в выборку по тикерам: last_ts + events
     — по нему потом сопоставляют колебания биржи с новостями."""
