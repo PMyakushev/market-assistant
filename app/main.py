@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.31.0 (31.12 аудит «снизу доверху»: 1) «⤓ Обновить» убивает прочие run.py-процессы — двойных бэкендов и «database is locked» больше нет; 2) колонки gpt_* в news самозалечиваются при старте — ответы GPT больше не терялись с «no such column»; 3) главная «Новости рынка» — только прогнанное через GPT (gpt_only), вердикты в мини-ленте; 4) «Направление»: накопительная история 24ч/3д/7д/месяц (окно из ?hours) + дневные секции со стрелками, обзор LLM следует выбранному окну; 5) vite-прокси читает API_PORT из .env; 6) MAX 2FA: окно пароля из UI; 7) шкала рисков 0..100; 8) 13 новых тестов кнопок UI, всего 251 passed)"
+APP_VERSION = "v30.31.1 (31.12 НАЙДЕН КОРЕНЬ «Обновить → HTTP 500, бэкенд умер», обе машины: бэкенд из .venv — это ДВА процесса (venv-launcher и его ребёнок-интерпретатор, слушающий порт); киллер кнопки по cmdline 'run\\.py' убивал НАШ launcher, а launcher держит ребёнка в job object kill-on-close — бэкенд умирал посреди запроса, wrapper даже не рождался. Теперь киллер исключает и родителя (os.getppid). Проверено живым прогоном: кнопка отвечает 200, новый бэкенд поднимается и не умирает; 252 passed)"
 
 
 @app.get("/api/health")
@@ -5941,11 +5941,23 @@ def git_pull_restart() -> dict:
     # SQLite («database is locked» советам) и писали вперемешку в журналы.
     # Перед подъёмом нового прибиваем ВСЕ прочие процессы run.py (кроме
     # себя — он ещё отвечает на этот запрос). Best-effort: не убилось — не беда.
+    # 31.12 (ГЛАВНЫЙ ВРАГ КНОПКИ, найден экспериментом на этом ПК): бэкенд из
+    # .venv — это ДВА процесса: venv-launcher (pythonw …run.py) и его ребёнок —
+    # базовый интерпретатор, который слушает порт. os.getpid() = ребёнок.
+    # Киллер по cmdline 'run\.py' убивал НАШ ЖЕ LAUNCHER (cmdline совпадает,
+    # pid другой), а launcher держит ребёнка в job object с kill-on-close:
+    # смерть launcher'а убивала работающий бэкенд ПРЯМО ПОСРЕДИ ЗАПРОСА —
+    # «HTTP 500» у владельца, wrapper даже не рождался. Исключаем и родителя.
     kill_me = os.getpid()
+    try:
+        parent_me = os.getppid()
+    except OSError:
+        parent_me = 0
     kill_cmd = (
         "Get-CimInstance Win32_Process "
         "| Where-Object { $_.CommandLine -match 'run\\.py' "
-        f"-and $_.ProcessId -ne {kill_me} }} "
+        f"-and $_.ProcessId -ne {kill_me} "
+        f"-and $_.ProcessId -ne {parent_me} }} "
         "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force "
         "-ErrorAction SilentlyContinue }")
     try:
@@ -5972,13 +5984,27 @@ def git_pull_restart() -> dict:
     # data/pyw_out.log / pyw_err.log — смерть видна в логе сразу.
     out_log = str(REPO_DIR / "data" / "pyw_out.log")
     err_log = str(REPO_DIR / "data" / "pyw_err.log")
+    # 31.12 (две машины, один симптом «Обновить → HTTP 500, бэкенд умер»):
+    # ребёнок wrapper-а наследует job-объект родительской цепочки запуска —
+    # когда wrapper завершается, работающий бэкенд убивается вместе с job
+    # (kill-on-close). Спавним с CREATE_BREAKAWAY_FROM_JOB (выйти из job);
+    # если job не разрешает breakaway — повтор без него.
+    inner_flags = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                   | getattr(subprocess, "DETACHED_PROCESS", 0)
+                   | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
     wrapper = (
         "import subprocess, sys, time\n"
         "time.sleep(2)\n"
         f"out = open({out_log!r}, 'w', encoding='utf-8', errors='replace')\n"
         f"err = open({err_log!r}, 'w', encoding='utf-8', errors='replace')\n"
-        f"subprocess.Popen([sys.executable, {run_py!r}], cwd={str(REPO_DIR)!r},"
-        f" stdout=out, stderr=err)\n"
+        f"flags = {inner_flags + breakaway}\n"
+        "args = [sys.executable, " + repr(run_py) + "]\n"
+        "kw = dict(cwd=" + repr(str(REPO_DIR)) + ", stdout=out, stderr=err)\n"
+        "try:\n"
+        "    subprocess.Popen(args, creationflags=flags, **kw)\n"
+        "except OSError:\n"
+        f"    subprocess.Popen(args, creationflags={inner_flags}, **kw)\n"
     )
     try:
         subprocess.Popen([str(new_pyw), "-c", wrapper],
@@ -5990,7 +6016,9 @@ def git_pull_restart() -> dict:
     def _bye() -> None:
         log.warning("Самоперезапуск после git pull (кнопка «Обновить»)")
         os._exit(0)
-    threading.Timer(0.8, _bye).start()
+    # 2.5 с (было 0.8): ответ должен УСПЕТЬ уйти браузеру до os._exit —
+    # иначе клиент видит сброс соединения как «HTTP 500» (31.12, две машины)
+    threading.Timer(2.5, _bye).start()
     return {"ok": True,
             "message": "Обновлено с гита, бэкенд перезапускается (~5 с). "
                        "Страница переподключится сама; если бейдж версии не "
