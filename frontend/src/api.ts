@@ -124,6 +124,8 @@ export interface Settings {
   merlin_password_set: boolean;
   gpt_advisor_enabled: boolean;
   llm_timeout: number;
+  llm_cpu_percent: number;
+  llm_keep_alive_min: number;
   max_risk_per_trade_rub: number;
   max_issuer_percent: number;
   daily_max_loss_percent: number;

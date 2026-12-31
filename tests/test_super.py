@@ -1,5 +1,6 @@
 """Тесты супер-проекта: Калман/анализ, стратегии/ансамбль, бэктест, скоринг, клиент v2."""
 import math
+import os
 
 import numpy as np
 import datetime
@@ -625,7 +626,53 @@ def test_llm_schema_fallback_on_old_ollama(monkeypatch):
         "ticker", "action", "quantity_lots", "confidence_score", "reason"}
 
 
-def test_market_regime_composite_and_penalty():
+def test_llm_70_percent_cpu_and_keep_alive(monkeypatch):
+    """31.12 (владелец: «проц/оперативку грузи на 70%, решения — быстро»):
+    payload несёт num_thread = 70% ядер и keep_alive (модель не выгружается)."""
+    from app import llm_client as lc
+
+    captured = {}
+
+    class FakeResp:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"message": {"content": "ok"}}
+
+    def fake_post(self, url, json=None, timeout=None):
+        captured.update(json or {})
+        return FakeResp()
+
+    monkeypatch.setattr("httpx.Client.post", fake_post)
+    lc.chat("sys", "user")
+
+    assert "keep_alive" in captured
+    assert captured["keep_alive"].endswith("m")
+    threads = captured["options"]["num_thread"]
+    cores = os.cpu_count() or 4
+    expected = max(1, round(cores * min(100.0, max(1.0, lc.config.LLM_CPU_PERCENT)) / 100.0))
+    assert threads == expected
+    # 70% по умолчанию: на 8 ядрах это 6 потоков, на 4 — 3 (не всё ядро в 1)
+    assert threads == max(1, round(cores * 0.7))
+    # keep_alive можно менять из Настроек
+    monkeypatch.setattr(lc.config, "LLM_KEEP_ALIVE_MIN", 90)
+    lc.chat("sys", "user")
+    assert captured["keep_alive"] == "90m"
+
+
+def test_llm_threads_clamps_to_config_bounds(monkeypatch):
+    """_llm_threads: зажим 1..100%, минимум 1 поток."""
+    from app import llm_client as lc
+    cores = 10
+    monkeypatch.setattr(os, "cpu_count", lambda: cores)
+    monkeypatch.setattr("os.sched_getaffinity", None, raising=False)
+    monkeypatch.setattr(lc.config, "LLM_CPU_PERCENT", 70)
+    assert lc._llm_threads() == 7
+    monkeypatch.setattr(lc.config, "LLM_CPU_PERCENT", 200)  # >100 — зажим
+    assert lc._llm_threads() == 10
+    monkeypatch.setattr(lc.config, "LLM_CPU_PERCENT", 0.5)  # <1 — минимум
+    assert lc._llm_threads() == 1
     """Композитный режим по большинству трендов + штраф лонгам при down."""
     from app.market_regime import composite_regime, long_penalty_points, trend_from_candles
 
@@ -2810,3 +2857,87 @@ def test_max_user_resolve_chat_priority(monkeypatch):
     monkeypatch.setattr(max_user, "SELF_CACHE", max_user.Path("/nonexistent"),
                         raising=False)
     assert asyncio.run(max_user._resolve_self_chat(_Client())) == 777
+
+
+def test_max_user_login_flow(tmp_path, monkeypatch):
+    """31.12: вход в MAX через приложение (вместо МАКС_ВХОД.bat):
+    без PyMax/без телефона — честная ошибка; фолбэк на сохранённый телефон;
+    повторный start отклоняется; код доставляется провайдеру."""
+    import asyncio
+    from app import max_user
+
+    def _cleanup():
+        max_user._login_state.update(status="idle", phone="", error="",
+                                     chat_id=None)
+        max_user._login_state.pop("provider", None)
+
+    try:
+        # PyMax не установлен — отказ без падения
+        monkeypatch.setattr(max_user, "Client", None)
+        r = max_user.login_start("+79990000000")
+        assert not r["ok"] and "PyMax" in r["error"]
+        # дальше — заглушка вместо библиотеки (в этом venv её может не быть)
+        monkeypatch.setattr(max_user, "Client", type("_FakeClient", (), {}))
+
+        # ни введённого, ни сохранённого телефона — отказ
+        monkeypatch.setattr(max_user.config, "MAX_USER_PHONE", "", raising=False)
+        r = max_user.login_start("")
+        assert not r["ok"] and "телефон" in r["error"]
+
+        # пустой ввод → фолбэк на сохранённый телефон, поток подменён
+        monkeypatch.setattr(max_user.config, "MAX_USER_PHONE",
+                            "+79277888318", raising=False)
+        started = {}
+        monkeypatch.setattr(max_user, "_login_run", lambda p: started.update(p=p))
+        r = max_user.login_start("")
+        assert r["ok"] and started.get("p") == "+79277888318"
+        assert max_user.login_status()["phone"] == "+79277888318"
+
+        # пока вход идёт — второй start отклоняется
+        max_user._login_state["status"] = "connecting"
+        r = max_user.login_start("+79990000001")
+        assert not r["ok"] and "уже идёт" in r["error"]
+
+        # код: без ждущего провайдера — отказ
+        r = max_user.login_submit_code("1234")
+        assert not r["ok"]
+
+        # код при статусе sms — доставлен провайдеру (trim + событие)
+        max_user._login_state["status"] = "sms"
+        max_user._login_state["provider"] = max_user._UiSmsCode()
+        r = max_user.login_submit_code(" 5678 ")
+        assert r["ok"]
+        prov = max_user._login_state["provider"]
+        assert prov._code == "5678" and prov._ev.is_set()
+
+        # статус наружу не отдаёт provider
+        assert "provider" not in max_user.login_status()
+        assert set(max_user.login_status()) >= {"status", "phone", "error", "chat_id"}
+    finally:
+        _cleanup()
+
+
+def test_max_user_sms_provider_returns_code():
+    """Контракт PyMax: async get_code возвращает введённый в UI код."""
+    import asyncio
+    from app import max_user
+
+    prov = max_user._UiSmsCode()
+    prov.submit("2468")
+    assert asyncio.run(prov.get_code("+79990000000")) == "2468"
+
+
+def test_max_user_login_endpoints(tmp_path, monkeypatch):
+    """GET статуса входа + отказ code без запущенного входа (через HTTP)."""
+    from fastapi.testclient import TestClient
+    import app.main as m
+    client = TestClient(m.app)
+    st = client.get("/api/settings/max-user-login").json()
+    assert st["status"] in ("idle", "connecting", "sms", "ok", "error")
+    r = client.post("/api/settings/max-user-login/code",
+                    json={"code": "1"}).json()
+    assert r["ok"] is False
+    r = client.post("/api/settings/max-user-login/start",
+                    json={}).json()
+    # без PyMax и без телефона — ошибка, но эндпоинт жив
+    assert r["ok"] is False and r.get("error")

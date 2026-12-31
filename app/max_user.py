@@ -258,3 +258,108 @@ def journal_loop() -> None:
         except Exception as exc:  # noqa: BLE001
             log.warning("MAX journal loop: %s", exc)
         time.sleep(hours * 3600 - 180 if hours * 3600 > 180 else 60)
+
+
+# ------------------- вход через приложение (31.12, вместо МАКС_ВХОД.bat) -------------------
+#
+# Владелец: «хочу через приложение входить в макс, а не через МАКС_ВХОД.bat».
+# Контракт PyMax (docs.pymax.org/auth.html): при первом connect() без сессии
+# библиотека вызывает async get_code(phone) у sms_code_provider и ждёт строку
+# с кодом. Значит: кнопка «Войти» в Настройках запускает connect в фоновом
+# потоке, владелец вводит код из SMS прямо в окне, провайдер его отдаёт.
+
+_login_lock = threading.Lock()
+_login_state: dict = {"status": "idle", "phone": "", "error": "", "chat_id": None}
+
+
+class _UiSmsCode:
+    """Провайдер SMS-кода: connect() ждёт, пока код не введут в Настройках."""
+
+    def __init__(self) -> None:
+        self._ev = threading.Event()
+        self._code = ""
+
+    def submit(self, code: str) -> None:
+        self._code = (code or "").strip()
+        self._ev.set()
+
+    async def get_code(self, phone: str) -> str:
+        _login_state["status"] = "sms"          # UI показывает поле кода
+        for _ in range(600):                    # ждём код не дольше 10 минут
+            if self._ev.wait(1.0):
+                if not self._code:
+                    raise RuntimeError("Пустой код — введите код из SMS")
+                return self._code
+            await asyncio.sleep(0)              # не держим loop занятым
+        raise RuntimeError("Код из SMS не введён за 10 минут — запустите вход заново")
+
+
+class _Env2faPassword:
+    """2FA-пароль, если аккаунт MAX им защищён (MAX_2FA_PASSWORD в .env)."""
+
+    async def get_password(self, hint: str | None = None) -> str:
+        import os
+        return os.getenv("MAX_2FA_PASSWORD", "").strip()
+
+
+def login_status() -> dict:
+    """Статус входа для UI: idle/connecting/sms/ok/error."""
+    return {k: v for k, v in _login_state.items() if k != "provider"}
+
+
+def login_start(phone: str) -> dict:
+    """Запустить вход в фоне. Если сессия уже есть — просто переподключение."""
+    if Client is None:
+        return {"ok": False,
+                "error": "PyMax не установлен: .venv\\Scripts\\pip install maxapi-python"}
+    phone = (phone or "").strip() or config.MAX_USER_PHONE  # пусто — сохранённый
+    if not phone:
+        return {"ok": False, "error": "Введите телефон (+7XXXXXXXXXX) и сохраните его"}
+    with _login_lock:
+        if _login_state["status"] in ("connecting", "sms"):
+            return {"ok": False, "error": "Вход уже идёт — введите код из SMS"}
+        _login_state.update(status="connecting", phone=phone, error="", chat_id=None)
+    threading.Thread(target=_login_run, args=(phone,), daemon=True,
+                     name="max-user-login").start()
+    return {"ok": True, "status": "connecting"}
+
+
+def _login_run(phone: str) -> None:
+    provider = _UiSmsCode()
+    _login_state["provider"] = provider      # код из UI попадёт сюда
+    try:
+        asyncio.run(_login_flow(phone, provider))
+    except Exception as exc:  # noqa: BLE001 — показываем владельцу в UI
+        _login_state.update(status="error", error=str(exc)[:200])
+    finally:
+        _login_state.pop("provider", None)
+
+
+async def _login_flow(phone: str, provider: _UiSmsCode) -> None:
+    import os
+    kwargs: dict = {}
+    if os.getenv("MAX_2FA_PASSWORD", "").strip():
+        kwargs["password_provider"] = _Env2faPassword()
+    client = Client(phone=phone, work_dir=str(DATA_DIR),
+                    session_name=SESSION.name, sms_code_provider=provider, **kwargs)
+    try:
+        await client.connect()
+        chat_id = await _resolve_self_chat(client)
+    finally:
+        try:
+            await client.close()
+        except Exception:  # noqa: BLE001
+            pass
+    SELF_CACHE.write_text(json.dumps({"chat_id": chat_id}), encoding="utf-8")
+    _login_state.update(status="ok", chat_id=chat_id, error="")
+
+
+def login_submit_code(code: str) -> dict:
+    """Код из SMS, введённый в Настройках, — провайдеру ждущего connect()."""
+    provider = _login_state.get("provider")
+    if provider is None or _login_state["status"] != "sms":
+        return {"ok": False,
+                "error": "Вход не запущен или код уже не ждётся — начните заново"}
+    provider.submit(code)
+    _login_state["status"] = "connecting"    # ждём завершения connect
+    return {"ok": True, "status": "connecting"}

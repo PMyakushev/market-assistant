@@ -58,6 +58,13 @@ class Config:
     LLM_TIMEOUT: int = int(_env_float("LLM_TIMEOUT", 300))
     # Контекст Ollama: 32k — влезает и промпт с новостями, и трёхлетняя история
     LLM_NUM_CTX: int = int(_env_float("LLM_NUM_CTX", 32768))
+    # 31.12 (владелец: «проц/оперативку/видеопамять грузи на 70%, чтобы решения
+    # принимались быстро и оперативно»): 70% логических ядер на поток LLM —
+    # Ollama быстрее отвечает и не душит систему целиком. Видеопамятью Ollama
+    # управляет сама (процента не существует), ускорение даёт keep_alive:
+    # модель живёт в VRAM/ОЗУ между запросами и не перезагружается.
+    LLM_CPU_PERCENT: float = _env_float("LLM_CPU_PERCENT", 70)
+    LLM_KEEP_ALIVE_MIN: int = int(_env_float("LLM_KEEP_ALIVE_MIN", 30))
 
     # --- Переключатель движка анализа: ollama | claude ---
     # ollama  — локальная модель на этом ПК (дефолт);
@@ -161,6 +168,8 @@ class Config:
             "max_self_enabled": cls.MAX_SELF_ENABLED,
             "max_journal_hours": cls.MAX_JOURNAL_HOURS,
             "llm_timeout": cls.LLM_TIMEOUT,
+            "llm_cpu_percent": cls.LLM_CPU_PERCENT,
+            "llm_keep_alive_min": cls.LLM_KEEP_ALIVE_MIN,
             "max_risk_per_trade_rub": cls.MAX_RISK_PER_TRADE_RUB,
             "max_issuer_percent": cls.MAX_ISSUER_PERCENT,
             "daily_max_loss_percent": cls.DAILY_MAX_LOSS_PERCENT,

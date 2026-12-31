@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.24.1 (31.12: ГЛАВНОЕ — вылечен NameError в _advice_for: после первой записи в блокнот уроков КАЖДЫЙ совет падал, автопилот весь день отвечал «КУПИТЬ 0»; возраст позиции теперь из agent_trades — лимит удержания ожил; выручка продажи × размер лота; тон GPT-разметки новостей в подборке и советах; единый конвейер «Все новости → тикеры ↑↓»)"
+APP_VERSION = "v30.26 (31.12: MAX-вход из приложения (SMS-код в Настройках, МАКС_ВХОД.bat не нужен) + агент грузит систему на 70% — num_thread=70% ядер и модель живёт в памяти 30 мин: решения принимаются быстро и оперативно)"
 
 
 @app.get("/api/health")
@@ -478,6 +478,8 @@ class SettingsIn(BaseModel):
     ollama_url: str | None = None
     llm_model: str | None = None
     llm_engine: str | None = None
+    llm_cpu_percent: float | None = None
+    llm_keep_alive_min: float | None = None
     anthropic_api_key: str | None = None
     max_risk_per_trade_rub: float | None = None
     max_issuer_percent: float | None = None
@@ -505,6 +507,8 @@ _ENV_KEYS = {
     "ollama_url": "OLLAMA_URL",
     "llm_model": "LLM_MODEL",
     "llm_engine": "LLM_ENGINE",
+    "llm_cpu_percent": "LLM_CPU_PERCENT",
+    "llm_keep_alive_min": "LLM_KEEP_ALIVE_MIN",
     "anthropic_api_key": "ANTHROPIC_API_KEY",
     "merlin_login": "MERLIN_LOGIN",
     "merlin_password": "MERLIN_PASSWORD",
@@ -570,7 +574,8 @@ def save_settings(body: SettingsIn) -> dict:
             updates[env_key] = engine
         elif field in ("max_risk_per_trade_rub", "max_issuer_percent",
                        "daily_max_loss_percent", "min_risk_reward",
-                       "max_journal_hours"):
+                       "max_journal_hours", "llm_cpu_percent",
+                       "llm_keep_alive_min"):
             setattr(cfg, env_key.upper(), float(value))
         elif field == "min_confidence":
             setattr(cfg, "MIN_CONFIDENCE", int(value))
@@ -685,6 +690,29 @@ def test_max_user() -> dict:
         return {"ok": True}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
+
+
+class MaxUserLoginIn(BaseModel):
+    phone: str | None = None
+    code: str | None = None
+
+
+@app.get("/api/settings/max-user-login")
+def max_user_login_status() -> dict:
+    """Статус входа в MAX через приложение: idle/connecting/sms/ok/error."""
+    return max_user.login_status()
+
+
+@app.post("/api/settings/max-user-login/start")
+def max_user_login_start(body: MaxUserLoginIn | None = None) -> dict:
+    """Вход «от своего имени» без МАКС_ВХОД.bat: телефон → SMS → код здесь же."""
+    return max_user.login_start((body or MaxUserLoginIn()).phone or "")
+
+
+@app.post("/api/settings/max-user-login/code")
+def max_user_login_code(body: MaxUserLoginIn | None = None) -> dict:
+    """Код из SMS, введённый в Настройках, передаётся ждущему connect()."""
+    return max_user.login_submit_code((body or MaxUserLoginIn()).code or "")
 
 
 # --- Явный счёт T-Invest (волна v30.23, урок 31.12) ---

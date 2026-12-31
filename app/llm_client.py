@@ -5,6 +5,7 @@
 """
 import json
 import logging
+import os
 from typing import Any
 
 import httpx
@@ -144,6 +145,17 @@ SUMMARY_SCHEMA: dict[str, Any] = {
 }
 
 
+def _llm_threads() -> int:
+    """70% логических ядер на поток модели (владелец 31.12: «грузи на 70%,
+    чтобы решения принимались быстро и оперативно»). Быстрее ответ и системе
+    остаётся воздух на торговые запросы."""
+    try:
+        cores = len(os.sched_getaffinity(0))  # Windows — нет такой функции
+    except (AttributeError, TypeError):
+        cores = os.cpu_count() or 4
+    return max(1, round(cores * min(100.0, max(1.0, config.LLM_CPU_PERCENT)) / 100.0))
+
+
 def _chat_ollama(system_prompt: str, user_prompt: str, fmt: dict | None = None) -> str:
     """Отправляет запрос в Ollama /api/chat, возвращает «сырой» текст ответа.
 
@@ -155,9 +167,13 @@ def _chat_ollama(system_prompt: str, user_prompt: str, fmt: dict | None = None) 
         "model": config.LLM_MODEL,
         "messages": build_messages(system_prompt, user_prompt),
         "stream": False,
+        # keep_alive: модель живёт в памяти между запросами — первые ответы
+        # больше не ждут перезагрузки весов (главный источник «медленно»)
+        "keep_alive": f"{max(1, int(config.LLM_KEEP_ALIVE_MIN))}m",
         "options": {
             "temperature": 0.1,
             "num_ctx": config.LLM_NUM_CTX,   # 32k: промпт + новости + история
+            "num_thread": _llm_threads(),    # 70% ядер (см. config.LLM_CPU_PERCENT)
         },
     }
     if fmt is not None:

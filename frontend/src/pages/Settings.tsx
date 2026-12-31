@@ -67,6 +67,9 @@ export default function SettingsPage() {
   const [ollamaUrl, setOllamaUrl] = useState('');
   const [llmModel, setLlmModel] = useState('');
   const [llmEngine, setLlmEngine] = useState('ollama');
+  // 31.12 (владелец: «грузи на 70% — чтобы решения принимались быстро»)
+  const [llmCpuPercent, setLlmCpuPercent] = useState(70);
+  const [llmKeepAliveMin, setLlmKeepAliveMin] = useState(30);
   const [claudeKey, setClaudeKey] = useState('');
   const [merlinLogin, setMerlinLogin] = useState('');
   const [merlinPassword, setMerlinPassword] = useState('');
@@ -99,6 +102,8 @@ export default function SettingsPage() {
       setOllamaUrl(s.ollama_url);
       setLlmModel(s.llm_model);
       setLlmEngine(s.llm_engine || 'ollama');
+      setLlmCpuPercent(s.llm_cpu_percent ?? 70);
+      setLlmKeepAliveMin(s.llm_keep_alive_min ?? 30);
       setRisk({
         max_risk_per_trade_rub: s.max_risk_per_trade_rub,
         max_issuer_percent: s.max_issuer_percent,
@@ -192,6 +197,8 @@ export default function SettingsPage() {
       const updated = await api.post<Settings>('/api/settings', {
         ollama_url: ollamaUrl, llm_model: llmModel,
         llm_engine: llmEngine,
+        llm_cpu_percent: llmCpuPercent,
+        llm_keep_alive_min: llmKeepAliveMin,
         anthropic_api_key: claudeKey || undefined,
         merlin_login: merlinLogin || undefined,
         merlin_password: merlinPassword || undefined,
@@ -325,6 +332,48 @@ export default function SettingsPage() {
       setSettings(updated);
       await maxUserRefresh();
       setMessage(hours > 0 ? `Журнал в MAX будет приходить раз в ${hours} ч.` : 'Журнал в MAX выключен (события сделок остаются).');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+
+  // --- Вход через приложение (31.12, вместо МАКС_ВХОД.bat): телефон → SMS → код здесь же ---
+  type MaxLoginSt = { status: 'idle' | 'connecting' | 'sms' | 'ok' | 'error'; phone?: string; error?: string; chat_id?: number | null };
+  const [maxLogin, setMaxLogin] = useState<MaxLoginSt | null>(null);
+  const [maxCode, setMaxCode] = useState('');
+
+  const maxLoginPoll = async () => {
+    try { setMaxLogin(await api.get<MaxLoginSt>('/api/settings/max-user-login')); } catch { /* старый бэкенд */ }
+  };
+  useEffect(() => {
+    if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms')) {
+      const id = setInterval(maxLoginPoll, 2000);
+      return () => clearInterval(id);
+    }
+    if (maxLogin?.status === 'ok') {
+      setMaxCode('');
+      maxUserRefresh();
+      setMessage('MAX подключён прямо из приложения — МАКС_ВХОД.bat больше не нужен.');
+    }
+  }, [maxLogin?.status]);
+
+  const maxLoginStart = async () => {
+    setBusy('mu-login'); setMessage(''); setError('');
+    try {
+      // пустое поле = берём сохранённый телефон (бэкенд подставит сам)
+      const r = await api.post<{ ok: boolean; error?: string }>(
+        '/api/settings/max-user-login/start', { phone: maxPhone.trim() });
+      if (r.ok) { setMaxLogin({ status: 'connecting' }); setMessage('СМС с кодом отправлена — введи код ниже.'); }
+      else setError(r.error || 'Не удалось запустить вход');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(''); }
+  };
+  const maxLoginSubmit = async () => {
+    setBusy('mu-code'); setMessage(''); setError('');
+    try {
+      const r = await api.post<{ ok: boolean; error?: string }>(
+        '/api/settings/max-user-login/code', { code: maxCode.trim() });
+      if (r.ok) setMessage('Код принят — жду подтверждения MAX…');
+      else setError(r.error || 'Код не принят');
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   };
@@ -527,7 +576,7 @@ export default function SettingsPage() {
         <p className="muted" style={{ marginTop: 0 }}>
           О каждой ФАКТИЧЕСКОЙ сделке (покупка/продажа с суммой и PnL) и журнал
           автопилота — в твой MAX <b>от твоего собственного имени</b> в канал
-          «Traider». Без ботов и токенов: один раз МАКС_ВХОД.bat — и всё.
+          «Traider». Вход — прямо здесь, без батников: телефон → код из SMS.
         </p>
 
         {/* ОТ СВОЕГО ИМЕНИ (v30.23, токен бота убран по решению владельца
@@ -546,12 +595,33 @@ export default function SettingsPage() {
             Сообщения будут приходить <b>от твоего собственного аккаунта</b> в твой
             канал (например «Traider») — без создания бота. Разница с ботом: тут
             ещё и <b>журнал автопилота раз в N часов</b>.
-            <br /><b>Подключение (один раз):</b> запусти <b>МАКС_ВХОД.bat</b> в папке
-            проекта → введи телефон → код из SMS → выбери канал «Traider» из
-            списка. Дальше всё работает без кода.
+            <br /><b>Подключение (один раз), всё в этом окне:</b> сохрани телефон →
+            нажми «Войти» → введи код из SMS. Дальше всё работает без кода.
             <br />⚠ PyMax — неофициальная библиотека: API MAX может измениться,
             теоретический риск для аккаунта. Всё выключается одной галочкой.
           </p>
+          {/* вход через приложение: статус idle/connecting/sms/ok/error */}
+          {maxLogin && maxLogin.status !== 'idle' && maxLogin.status !== 'ok' && (
+            <div className="row" style={{ marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className={`badge ${maxLogin.status === 'error' ? 'demo' : 'ok'}`}>
+                {maxLogin.status === 'connecting' ? 'подключаюсь…'
+                  : maxLogin.status === 'sms' ? 'ждём код из SMS'
+                  : `ошибка: ${maxLogin.error || '?'}`}
+              </span>
+              {(maxLogin.status === 'sms' || maxLogin.status === 'connecting') && (
+                <>
+                  <input
+                    type="text" style={{ maxWidth: 140 }} placeholder="код из SMS"
+                    value={maxCode}
+                    onChange={(e) => setMaxCode(e.target.value)}
+                  />
+                  <button className="primary" onClick={maxLoginSubmit} disabled={busy !== '' || !maxCode.trim()}>
+                    {busy === 'mu-code' ? 'Отправляю...' : 'Подтвердить код'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <input
               type="tel" className="grow" style={{ maxWidth: 240 }}
@@ -560,11 +630,15 @@ export default function SettingsPage() {
               onChange={(e) => setMaxPhone(e.target.value)}
             />
             <button className="primary" onClick={maxUserSavePhone} disabled={busy !== ''}
-                    title="Сохранить телефон в .env (MAX_USER_PHONE). Сам вход — через МАКС_ВХОД.bat.">
+                    title="Сохранить телефон в .env (MAX_USER_PHONE).">
               {busy === 'mu-phone' ? 'Сохранение...' : 'Сохранить телефон'}
             </button>
+            <button className="secondary" onClick={maxLoginStart} disabled={busy !== ''}
+                    title="Вход прямо здесь: пришлёт SMS с кодом, код введёшь в этом окне. МАКС_ВХОД.bat не нужен.">
+              {busy === 'mu-login' ? 'Отправляю SMS...' : 'Войти (SMS)'}
+            </button>
             <button className="secondary" onClick={maxUserTest} disabled={busy !== ''}
-                    title="Отправить тестовое сообщение от твоего имени в выбранный чат/канал. Требуется МАКС_ВХОД.bat один раз.">
+                    title="Отправить тестовое сообщение от твоего имени в выбранный чат/канал. Требуется выполненный вход (SMS).">
               {busy === 'mu-test' ? 'Отправляю...' : 'Отправить тест себе'}
             </button>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
@@ -590,7 +664,7 @@ export default function SettingsPage() {
             {maxUserSt?.self_chat_id ? (
               <span className="muted" style={{ fontSize: 12 }}>чат: {maxUserSt.self_chat_id}</span>
             ) : (
-              <span className="muted" style={{ fontSize: 12 }}>чат не выбран — запусти МАКС_ВХОД.bat</span>
+              <span className="muted" style={{ fontSize: 12 }}>чат не выбран — нажми «Войти (SMS)» выше</span>
             )}
           </div>
         </div>
@@ -624,6 +698,19 @@ export default function SettingsPage() {
                   title="Запросить у Ollama (localhost:11434) список установленных моделей для выбора. Если список пуст — Ollama не запущена: запустите её (ollama serve или АГЕНТ_АВТОЗАПУСК.bat) и нажмите снова.">
             {models.length ? '↻ Обновить список' : 'Получить список моделей'}
           </button>
+        </div>
+        <div className="row" style={{ marginTop: 8, alignItems: 'center' }}>
+          <label className="muted" title="Сколько процентов процессора отдавать модели. 70 = модель отвечает быстро и не душит систему (рекомендуется).">Нагрузка CPU, %:</label>
+          <input type="number" min={10} max={100} style={{ width: 70 }}
+                 value={llmCpuPercent}
+                 onChange={(e) => setLlmCpuPercent(Number(e.target.value))}
+          />
+          <label className="muted" title="Сколько минут модель живёт в памяти между запросами. Пока она в памяти — ответы мгновенные, без перезагрузки весов (это и есть главное ускорение видеопамяти/ОЗУ).">Модель в памяти, мин:</label>
+          <input type="number" min={1} max={1440} style={{ width: 80 }}
+                 value={llmKeepAliveMin}
+                 onChange={(e) => setLlmKeepAliveMin(Number(e.target.value))}
+          />
+          <span className="muted" style={{ fontSize: 12 }}>70% + 30 мин — быстро и оперативно</span>
         </div>
         <div className="row" style={{ marginTop: 8 }}>
           <label className="muted">Движок:</label>
