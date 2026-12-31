@@ -114,13 +114,18 @@ def send(text: str) -> dict:
     async def _one_shot() -> dict:
         client = Client(phone=config.MAX_USER_PHONE,
                         work_dir=str(DATA_DIR), session_name=SESSION.name)
-        await client.connect()
         try:
+            await client.connect()
             chat_id = await _resolve_self_chat(client)
             await client.send_message(chat_id=chat_id, text=text[:4000])
             return {"chat_id": chat_id}
         finally:
-            await client.close()
+            # 31.12: connect() был вне try — при сетевом сбое transport
+            # оставался недозакрытым (утечка соединений при сбоях MAX)
+            try:
+                await client.close()
+            except Exception:  # noqa: BLE001 — уже закрыт/не открывался
+                pass
 
     return asyncio.run(_one_shot())
 

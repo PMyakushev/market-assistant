@@ -139,11 +139,19 @@ def validate(decision: dict, portfolio: PortfolioState,
     if action in ("BUY", "SELL") and lots <= 0:
         reasons.append("quantity_lots не задан или 0 — размер сделки обязателен")
     if action in ("BUY", "SELL") and lots > 0:
+        # 31.12: цена — ЗА ШТУКУ, quantity_lots — в ЛОТАХ. Без множителя
+        # размера лота (SBER = 10 шт./лот) риск и стоимость занижались в
+        # lot_size раз — лимиты пропускали сделки в 10 раз жирнее дозволенного.
+        try:
+            lot_size = int(decision.get("lot_size") or 1)
+        except (TypeError, ValueError):
+            lot_size = 1
+        lot_size = max(1, lot_size)
         if price is None:
             reasons.append("Не удалось определить цену сделки — риск на сделку не проверить")
         elif stop is not None:
             try:
-                risk_rub = abs(float(price) - float(stop)) * lots
+                risk_rub = abs(float(price) - float(stop)) * lots * lot_size
                 if risk_rub > limits.max_risk_per_trade_rub:
                     reasons.append(
                         f"Риск на сделку {risk_rub:.0f} руб превышает лимит "
@@ -153,7 +161,7 @@ def validate(decision: dict, portfolio: PortfolioState,
         # денег должно хватать
         if action == "BUY" and price is not None:
             try:
-                cost = float(price) * lots
+                cost = float(price) * lots * lot_size
                 if cost > portfolio.available_cash_rub:
                     reasons.append(
                         f"Стоимость сделки {cost:.0f} руб превышает свободные средства "
@@ -176,7 +184,7 @@ def validate(decision: dict, portfolio: PortfolioState,
         order_value = 0.0
         if price is not None and lots > 0:
             try:
-                order_value = float(price) * lots
+                order_value = float(price) * lots * lot_size
             except (TypeError, ValueError):
                 pass
         current_pct = position_value / portfolio.total_rub * 100.0
@@ -203,7 +211,7 @@ def validate(decision: dict, portfolio: PortfolioState,
             order_value = 0.0
             if price is not None and lots > 0:
                 try:
-                    order_value = float(price) * lots
+                    order_value = float(price) * lots * lot_size
                 except (TypeError, ValueError):
                     pass
             sector_value = order_value

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import CandleChart from '../components/CandleChart';
 import DepthCharts from '../components/DepthCharts';
@@ -147,6 +147,9 @@ export default function Dashboard() {
   // каждый прогноз свечей-призраков пишется в журнал — потом сверится с фактом
   useEffect(() => {
     if (!data?.candles?.length) return;
+    // ГОНКА (31.12): если это ещё не подгруженные свечи текущего тикера —
+    // запись с чужой базой калечила самокалибровку band_mult/drift_scale
+    if (data.ticker && data.ticker !== ticker) return;
     const fc = shortForecast(data.candles, 60, 3, calib, true);
     if (!fc) return;
     // дешёвые бумаги (<10 ₽): 2 знака схлопывают коридор в ноль — берём 4
@@ -202,13 +205,21 @@ export default function Dashboard() {
 
   useEffect(() => { loadWatchlist(); loadNews(); }, [loadWatchlist, loadNews]);
 
+  // ГОНКА ЗАГРУЗКИ (31.12): быстрый клик по другому тикеру при медленном
+  // ответе по старому — устаревший ответ ложился на экран и в журнал
+  // прогнозов писались чужие свечи. Ref хранит АКТУАЛЬНЫЙ тикер.
+  const tickerRef = useRef(ticker);
+  useEffect(() => { tickerRef.current = ticker; }, [ticker]);
+
   const load = useCallback(async (t: string, days: number) => {
     setLoading(true); setError(''); setData(null);
     try {
       const resp = await api.get<CandlesResponse>(`/api/candles/${t}?days=${days}`);
+      // ответ по уже покинутому тикеру — не показываем и не записываем
+      if (resp.ticker && resp.ticker !== tickerRef.current) return;
       setData(resp);
     } catch (e) {
-      setError((e as Error).message);
+      if (t === tickerRef.current) setError((e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -513,6 +524,9 @@ export default function Dashboard() {
     try {
       const s = await api.post<AgentStatus>('/api/agent/auto', { enabled: on });
       setAgentSt(s);
+    } catch (e) {
+      // 31.12: тихий отказ критичного тумблера недопустим — показываем ошибку
+      setError(`Автоторговля не переключилась: ${(e as Error).message}`);
     } finally {
       setAgentBusy(false);
     }
@@ -659,6 +673,8 @@ export default function Dashboard() {
     try {
       await api.post('/api/agent/run', {});
       setTimeout(loadAgent, 2500);   // прогон фоновый — обновим статус чуть позже
+    } catch (e) {
+      setError(`Прогон не запустился: ${(e as Error).message}`);
     } finally {
       setAgentBusy(false);
     }
@@ -674,6 +690,8 @@ export default function Dashboard() {
       });
       setAgentSt(s);
       if (s.enabled) setTimeout(loadAgent, 4000);
+    } catch (e) {
+      setError(`Таймер агента не переключился: ${(e as Error).message}`);
     } finally {
       setAgentBusy(false);
     }

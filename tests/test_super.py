@@ -2,6 +2,7 @@
 import math
 
 import numpy as np
+import datetime
 import pytest
 
 from app.analysis import (analysis_summary, bollinger, drawdown, kalman_adaptive,
@@ -1480,14 +1481,6 @@ def test_get_order_state_demo():
     assert st["status"] == "FILL" and st["demo"] is True
 
 
-def test_get_order_state_demo():
-    """В DEMO статус всегда FILL — демо-журнал ведётся как раньше."""
-    from app.tinkoff_client import TinkoffClient
-    c = TinkoffClient(token="")   # без токена -> demo
-    st = c.get_order_state("DEMO-123")
-    assert st["status"] == "FILL" and st["demo"] is True
-
-
 def test_sold_cooldown():
     """Анти-перемотка: после автопродажи бумага не откупается 4 часа."""
     import app.main as m
@@ -2307,7 +2300,8 @@ def test_tax_endpoints(tmp_path, monkeypatch):
     _sandbox_db(tmp_path, monkeypatch)
     conn = m.create_connection(str(m.config.DB_PATH))
     try:
-        m.add_agent_trade(conn, "2026-03-01 10:00:00", "SBER", "SELL", 10, 1,
+        cur_year = datetime.now().strftime("%Y")  # УРОК 31.12: год реальный, не захардкоженный
+        m.add_agent_trade(conn, f"{cur_year}-03-01 10:00:00", "SBER", "SELL", 10, 1,
                           100.0, 3.0, 1000.0, "auto", "s1", "")
     finally:
         conn.close()
@@ -2509,12 +2503,12 @@ def test_blacklist_persist_and_remove(tmp_path, monkeypatch):
         m._AUTO_BLOCK.clear()
 
 
-def test_api_agent_blacklist(monkeypatch):
+def test_api_agent_blacklist(tmp_path, monkeypatch):
     """GET отдаёт активные блоки, POST remove убирает. Добавить вручную нельзя."""
     from app import main as m
     from fastapi.testclient import TestClient
     import pathlib
-    monkeypatch.setattr(m, "_AUTO_BLOCK_PATH", pathlib.Path("/tmp/_t29_blacklist.json"))
+    monkeypatch.setattr(m, "_AUTO_BLOCK_PATH", tmp_path / "_t29_blacklist.json")
     monkeypatch.setattr(m.config, "T_INVEST_TOKEN", "")
     client = TestClient(m.app)
     m._AUTO_BLOCK.clear()

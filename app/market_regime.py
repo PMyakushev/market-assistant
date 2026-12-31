@@ -94,6 +94,7 @@ def _closes_from_db(days: int) -> dict[str, list[dict]]:
 
     from .config import config
     out: dict[str, list[dict]] = {}
+    conn = None
     try:
         conn = sqlite3.connect(str(config.DB_PATH), timeout=15)
         conn.execute("PRAGMA busy_timeout=5000")
@@ -103,10 +104,20 @@ def _closes_from_db(days: int) -> dict[str, list[dict]]:
                 "SELECT datetime, close FROM candles WHERE ticker=? "
                 "ORDER BY datetime DESC LIMIT ?", (ticker, int(days) + 5))
             rows = cur.fetchall()
-            out[ticker] = [{"ts": r[0], "close": float(r[1])} for r in rows]
-        conn.close()
+            # 31.12: храним СТАРЫЕ → НОВЫЕ (анализаторы ряда ждут хронологию;
+            # раньше отдавали как из БД — новые сверху — и тренд Калмана
+            # считался по обращённому ряду: падающий рынок читался как рост)
+            out[ticker] = [{"ts": r[0], "close": float(r[1])}
+                           for r in reversed(rows)]
     except Exception as exc:  # noqa: BLE001
         log.warning("market regime db cache: %s", exc)
+    finally:
+        # 31.12: исключение на одном тикере не оставляет соединение открытым
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001
+                pass
     return out
 
 

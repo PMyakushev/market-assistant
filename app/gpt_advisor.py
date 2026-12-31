@@ -668,7 +668,10 @@ def fetch_answer() -> str:
 
 
 VERDICT_RE = re.compile(r"(КУПИТЬ|ПРОДАТЬ|ДЕРЖАТЬ|BUY|SELL|HOLD)", re.IGNORECASE)
-CONF_RE = re.compile(r"(\d{1,3})\s*%|уверенност[ья][:\s]*(\d{1,3})", re.IGNORECASE)
+# 31.12: раньше первая альтернатива матчит ЛЮБОЕ «число%» — если GPT написал
+# что-то до строки «УВЕРЕННОСТЬ: 75%» («рынок упал на 3%…»), уверенность
+# подменялась этим числом и ломала гейты. Ищем только строку «УВЕРЕННОСТЬ».
+CONF_RE = re.compile(r"уверенност[ья][^\d\n]{0,20}?(\d{1,3})", re.IGNORECASE)
 
 
 def parse_verdict(answer: str) -> tuple[str | None, int | None]:
@@ -682,8 +685,7 @@ def parse_verdict(answer: str) -> tuple[str | None, int | None]:
     c = CONF_RE.search(answer or "")
     conf = None
     if c:
-        conf = int(next(g for g in c.groups() if g))
-        conf = max(0, min(100, conf))
+        conf = max(0, min(100, int(c.group(1))))
     return verdict, conf
 
 

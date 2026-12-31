@@ -170,7 +170,12 @@ def impact_of(title: str) -> tuple[int, str]:
         return (9 if any(h in t for h in strong) else 6), "macro"
     if any(w in t for w in EXCHANGE_WORDS):
         return (8 if any(h in t for h in strong) else 6), "exchange"
-    hits = hot_words_for([{"title": title, "ts": "", "source": ""}], "", hours=24 * 30)
+    # 31.12: раньше передавали ts="" — _iso("") давал None и hot_words_for
+    # молча пропускал ВСЁ: ветка company была мертва, а prune_noise удалял
+    # такие заголовки как шум. Свежий ts — чтобы сработал только словарь.
+    hits = hot_words_for(
+        [{"title": title, "ts": datetime.now(timezone.utc).isoformat(),
+          "source": ""}], "", hours=24 * 30)
     if hits:
         power = max(abs(h["tone"]) for h in hits)
         return min(7, 3 * power), "company"

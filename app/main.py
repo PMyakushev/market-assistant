@@ -1408,14 +1408,14 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
     tone_word = ("нейтральный" if tone == 0 else
                  ("позитивный" if tone > 0 else "негативный"))
     # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): в каждый
-    # анализ уходят собственные уроки модели из её блокнота сделок
+    # анализ уходят собственные уроки модели из её блокнота сделок.
+    # 31.12, УРОК С ЖИВОГО ЖУРНАЛА: блок УБИРАН выше присваивания lines —
+    # после первой записи в lessons.json КАЖДЫЙ совет падал с NameError
+    # ('lines' is not defined) и автопилот весь день отвечал «КУПИТЬ 0»
     try:
         ls = lessons_mod.lessons_for(ticker, limit=4)
     except Exception:  # noqa: BLE001 — блокнот не роняет совет
         ls = []
-    if ls:
-        lines.append("Твои уроки из блокнота самосовершенствования (перечитай "
-                     "перед решением): " + " | ".join(ls))
     lines = [
         f"Тикер: {ticker}. Текущая цена: {price} руб.",
         f"Свободных денег на счёте: {round(cash, 2)} руб.",
@@ -1444,6 +1444,9 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
                      f"аргумент против покупки.")
     else:
         lines.append("Горячих новостных триггеров за 24 ч нет.")
+    if ls:
+        lines.append("Твои уроки из блокнота самосовершенствования (перечитай "
+                     "перед решением): " + " | ".join(ls))
     if position:
         lines.append(f"В портфеле: {position.get('lots')} лот(ов), "
                      f"PnL {round(float(position.get('unrealized_pnl_rub') or 0), 2)} руб.")
@@ -2326,21 +2329,30 @@ def _late_session_block() -> str | None:
 
 
 def _position_age_hours(ticker: str) -> float | None:
-    """Сколько часов назад открыта позиция — по последней BUY-сделке в deals.
+    """Сколько часов назад открыта позиция — по последней BUY-сделке.
 
     Для режимного лимита удержания (day ≤ 24 ч, week ≤ 5 дней, month ≤ 31).
-    Наивное время в deals считаем московским (так его пишет исполнитель).
+    31.12 (нашёл в живом журнале): читали таблицу deals, которую пополняет
+    ТОЛЬКО журнал гипотетических решений /api/analyze — реальные сделки
+    автопилота и ручника живут в agent_trades, поэтому возраст всегда был
+    None и принудительная продажа по лимиту режима не срабатывала никогда.
+    Наивное время в agent_trades считаем московским.
     """
     try:
         conn = create_connection(str(config.DB_PATH))
-        row = conn.execute(
-            "SELECT datetime FROM deals WHERE ticker=? AND action='BUY' "
-            "ORDER BY id DESC LIMIT 1", (str(ticker),)).fetchone()
-        conn.close()
+        try:
+            row = conn.execute(
+                "SELECT ts FROM agent_trades WHERE ticker=? AND action='BUY' "
+                "ORDER BY id DESC LIMIT 1", (str(ticker),)).fetchone()
+        finally:
+            conn.close()
         if not row or not row[0]:
             return None
-        dt = str(row[0]).strip().replace("Z", "+00:00")
-        ts = datetime.fromisoformat(dt)
+        dt = str(row[0]).strip().replace("T", " ")[:19]
+        try:
+            ts = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            ts = datetime.fromisoformat(str(row[0]).strip().replace("Z", "+00:00"))
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone(timedelta(hours=3)))
         return max(0.0, (datetime.now(timezone.utc) - ts).total_seconds() / 3600.0)
@@ -2492,10 +2504,13 @@ def _agent_auto_execute(entry: dict) -> list:
             # лимитка/зависшая заявка фактом не считается)
             if any(o.get("type") == "market_sell" for o in sold_orders):
                 _mark_sold(ticker)
+                # 31.12: выручка = цена ЗА ШТУКУ × лоты × размер лота —
+                # без множителя лота (SBER=10) в кассу падала 1/10 суммы
                 for o in sold_orders:
                     if o.get("type") == "market_sell" and o.get("price"):
                         remaining_cash += (float(o["price"])
                                            * float(o.get("lots") or 0)
+                                           * _safe_lot(ticker)
                                            * (1.0 - FEE_PCT))
         except (TinkoffError, HTTPException) as exc:
             err = str(getattr(exc, "detail", exc))
@@ -2534,6 +2549,7 @@ def _agent_auto_execute(entry: dict) -> list:
                         if o.get("type") == "market_sell" and o.get("price"):
                             remaining_cash += (float(o["price"])
                                                * float(o.get("lots") or 0)
+                                               * _safe_lot(hold_t)
                                                * (1.0 - FEE_PCT))
             except (TinkoffError, HTTPException) as exc:
                 err = str(getattr(exc, "detail", exc))
@@ -5016,6 +5032,9 @@ def analyze(body: AnalyzeIn) -> dict:
     # Базой R/R берём лимитную цену, если задана (та же логика в risk_manager).
     decision["ticker"] = ticker
     decision["_current_price"] = price
+    # 31.12: размер лота — в риск-менеджер (там цена за штуку, а quantity —
+    # лоты; без него риск/стоимость занижались в lot_size раз)
+    decision["lot_size"] = lot
     try:
         stop, target = decision.get("stop_loss_price"), decision.get("take_profit_price")
         if stop and target:
@@ -5035,6 +5054,7 @@ def analyze(body: AnalyzeIn) -> dict:
     trading_phase = TradingPhase(is_trading=phase_name == "TRADING", name=phase_name)
     risk_ok, reasons = validate(decision, portfolio, trading_phase, limits)
     decision.pop("_current_price", None)  # служебное поле — не в журнал и не в UI
+    decision.pop("lot_size", None)       # тоже служебное
 
     # 7. журналы: llm_answers (все ответы модели + скоринг для будущей
     #    разбивки винрейта по корзинам) + deals (пропущенные фильтром)
@@ -5337,11 +5357,14 @@ def advisor_ask(body: AdvisorAskIn) -> dict:
         lots = sum((t["lots"] if t["action"] == "BUY" else -t["lots"])
                    for t in mine)
         if lots > 0:
-            buys = [(t["lots"], t["price"]) for t in mine if t["action"] == "BUY"]
-            wsum = sum(l * p for l, p in buys)
-            avg = round(wsum / max(sum(l for l, _ in buys), 1), 2)
-            pnl = round((price - avg) * lots, 2)
-            position_txt = (f"{lots} лот(а), средняя цена {avg} ₽, "
+            buys = [(t["lots"], t["price"], int(t.get("lot_size") or 1))
+                    for t in mine if t["action"] == "BUY"]
+            wsum = sum(l * p for l, p, _ in buys)
+            avg = round(wsum / max(sum(l for l, _, _ in buys), 1), 2)
+            # 31.12: цена — за штуку, PnL = ×лоты×размер_лота (как в исполнителе)
+            lot = max((ls for _, _, ls in buys), default=1)
+            pnl = round((price - avg) * lots * lot, 2)
+            position_txt = (f"{lots} лот(а) (лот {lot} шт.), средняя цена {avg} ₽, "
                             f"плавающий PnL {pnl:+} ₽")
         elif lots < 0:
             position_txt = f"шорт {abs(lots)} лот(а)"
