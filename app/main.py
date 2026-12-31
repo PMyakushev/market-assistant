@@ -457,7 +457,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.32.1 (31.12 ФИКС «разметил 1 из 100»: Merlin склеивает строки ответа (markdown) — парсер разметки режет список по границам «N | ТИКЕРЫ | ЗНАК |», а не по переводам строк; в промпт добавлена пустая строка между пунктами как подстраховка; 256 passed)"
+APP_VERSION = "v30.32.2 (31.12 выборка по тикерам: календарное окно за день/дни (date_from/date_to или часы), лёгкий GET /api/news/gpt-tickers-rows без прогона GPT; фронт — раскрывающийся список со скроллом, у каждого тикера раскрывается хронология событий; плюс v30.32.1 — фикс парсера «разметил 1 из 100» (Merlin склеивает строки); 257 passed)"
 
 
 @app.get("/api/health")
@@ -4461,7 +4461,8 @@ def _gpt_tone_for_ticker(ticker: str, hours: int = 24) -> int:
     return _gpt_tone_map(hours).get(str(ticker).upper(), 0)
 
 
-def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
+def _gpt_ticker_rows(hours: int = 24, date_from: str = "",
+                     date_to: str = "") -> list[dict]:
     """Красно-зелёная таблица «новости → тикеры» из РАЗМЕТКИ в БД.
 
     Собирается на стороне приложения из всех отмеченных новостей за окно:
@@ -4475,16 +4476,31 @@ def _gpt_ticker_rows(hours: int = 24) -> list[dict]:
     несёт ХРОНОЛОГИЮ новостей бумаги — events [{ts, sent, note}] (свежие
     сверху) и время последней новости last_ts. Время — то же, что и в
     лентах (день, время выхода), метки живут в БД и переезжают вместе с
-    новостью в «Направление»."""
+    новостью в «Направление».
+
+    Окно выборки: по умолчанию последние `hours` часов; если заданы
+    date_from/date_to (ГГГГ-ММ-ДА, включительно) — календарный диапазон
+    по дате выхода новости (владелец 31.12: «выборка по календарю за день
+    или дни»)."""
     try:
         conn = create_connection(str(config.DB_PATH))
         try:
-            rows = conn.execute(
-                "SELECT gpt_tickers, gpt_sentiment, gpt_note, ts FROM news "
-                "WHERE ts >= datetime('now', 'localtime', ?) "
-                "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
-                "AND gpt_sentiment IN ('pos','neg','neutral') "
-                "ORDER BY id DESC", (f"-{int(hours)} hours",)).fetchall()
+            if date_from or date_to:
+                df = str(date_from or "2000-01-01")[:10]
+                dt = str(date_to or "2100-01-01")[:10]
+                rows = conn.execute(
+                    "SELECT gpt_tickers, gpt_sentiment, gpt_note, ts FROM news "
+                    "WHERE substr(ts, 1, 10) BETWEEN ? AND ? "
+                    "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
+                    "AND gpt_sentiment IN ('pos','neg','neutral') "
+                    "ORDER BY id DESC", (df, dt)).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT gpt_tickers, gpt_sentiment, gpt_note, ts FROM news "
+                    "WHERE ts >= datetime('now', 'localtime', ?) "
+                    "AND gpt_tickers IS NOT NULL AND gpt_tickers != '' "
+                    "AND gpt_sentiment IN ('pos','neg','neutral') "
+                    "ORDER BY id DESC", (f"-{int(hours)} hours",)).fetchall()
         finally:
             conn.close()
     except Exception:  # noqa: BLE001 — без БД просто пустая таблица
@@ -4531,6 +4547,19 @@ def _only_gpt_marked(items: list[dict]) -> list[dict]:
     с тикерами). Единый фильтр выборки направлений — тестируется отдельно."""
     return [i for i in items
             if i.get("gpt_sentiment") in ("pos", "neg", "neutral")]
+
+
+@app.get("/api/news/gpt-tickers-rows")
+def news_gpt_tickers_rows(hours: int = 24, date_from: str = "",
+                          date_to: str = "") -> dict:
+    """Выборка по тикерам БЕЗ прогона GPT — просто чтение разметки из БД.
+
+    31.12, владелец: «выборка по календарю за день или дни» + раскрывающийся
+    список. Окно: последние `hours` часов ИЛИ календарный диапазон
+    date_from/date_to (ГГГГ-ММ-ДА, включительно)."""
+    hours = max(1, min(int(hours), 24 * 366 * 10))
+    rows = _gpt_ticker_rows(hours=hours, date_from=date_from, date_to=date_to)
+    return {"ok": True, "count": len(rows), "rows": rows}
 
 
 @app.post("/api/news/gpt-tickers")
