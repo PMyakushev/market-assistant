@@ -1,5 +1,517 @@
 [
  {
+  "ts": "2026-12-31 12:21",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "HYDR",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "GAZP",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "SIBN",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "BANE",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "SBMX",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "GLRX",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "GTRK",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   }
+  ],
+  "ver": "v30.19",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 33,
+   "skipped": 35,
+   "source": "выборка (свежесть 54 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "HYDR",
+    "GAZP",
+    "SIBN",
+    "BANE",
+    "SBMX",
+    "SBER",
+    "GLRX",
+    "GTRK"
+   ],
+   "snoozed": [
+    "BYM000001818",
+    "AAH7",
+    "BYM000002469",
+    "GMKN",
+    "CNRU",
+    "ABNBF",
+    "DELI"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "LEAS",
+    "decision": "чёрный список: Брокер отвечает 30049 «Пользователь не найден» даже после перерезолва счёта. Проверьте в Т-Инвестициях: счёт открыт и активен, в токене включены права «Сделки» "
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "BYM000002469",
+    "decision": "отложена: GPT: HOLD 85% — не для микроколебаний — ещё 198 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "ABNBF",
+    "decision": "отложена: GPT: HOLD 90% — не для микроколебаний — ещё 199 мин"
+   },
+   {
+    "ticker": "DELI",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   },
+   {
+    "ticker": "HYDR",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GLRX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GTRK",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 12:16",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "BYM000001818",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "AAH7",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "GMKN",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "CNRU",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   },
+   {
+    "ticker": "DELI",
+    "kind": "buy",
+    "error": "cannot access local variable 'lines' where it is not associated with a value"
+   }
+  ],
+  "ver": "v30.19",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 33,
+   "skipped": 35,
+   "source": "выборка (свежесть 49 мин)"
+  },
+  "pool": {
+   "analyzed": [
+    "BYM000001818",
+    "AAH7",
+    "GMKN",
+    "CNRU",
+    "DELI"
+   ],
+   "snoozed": [
+    "BYM000002469",
+    "ABNBF",
+    "HYDR",
+    "GAZP",
+    "SIBN",
+    "BANE",
+    "SBMX",
+    "SBER",
+    "GLRX",
+    "GTRK"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "LEAS",
+    "decision": "чёрный список: Брокер отвечает 30049 «Пользователь не найден» даже после перерезолва счёта. Проверьте в Т-Инвестициях: счёт открыт и активен, в токене включены права «Сделки» "
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BYM000002469",
+    "decision": "отложена: GPT: HOLD 85% — не для микроколебаний — ещё 203 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "ABNBF",
+    "decision": "отложена: GPT: HOLD 90% — не для микроколебаний — ещё 204 мин"
+   },
+   {
+    "ticker": "DELI",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "HYDR",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "GLRX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "GTRK",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 4 мин"
+   },
+   {
+    "ticker": "KLVZ",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "ALABF",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "FLOT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "ASTR",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "GEMC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "AQUA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "ELFV",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "ADBEPERPA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 10 мин"
+   },
+   {
+    "ticker": "ABNBPERPA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "RU000A109KS6",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "SMLT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "HNFG",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "AAOIF",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "ABRD",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "LNZL",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "KMAZ",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 14 мин"
+   },
+   {
+    "ticker": "ETLN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2026-12-31 12:11",
+  "trigger": "auto",
+  "advice": [],
+  "ver": "v30.19",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 166,
+   "fit": 33,
+   "skipped": 35,
+   "source": "выборка (свежесть 44 мин)"
+  },
+  "pool": {
+   "analyzed": [],
+   "snoozed": [
+    "BYM000001818",
+    "AAH7",
+    "BYM000002469",
+    "GMKN",
+    "CNRU",
+    "ABNBF",
+    "DELI",
+    "HYDR",
+    "GAZP",
+    "SIBN"
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "LEAS",
+    "decision": "чёрный список: Брокер отвечает 30049 «Пользователь не найден» даже после перерезолва счёта. Проверьте в Т-Инвестициях: счёт открыт и активен, в токене включены права «Сделки» "
+   },
+   {
+    "ticker": "BYM000001818",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "AAH7",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "BYM000002469",
+    "decision": "отложена: GPT: HOLD 85% — не для микроколебаний — ещё 208 мин"
+   },
+   {
+    "ticker": "GMKN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "CNRU",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "ABNBF",
+    "decision": "отложена: GPT: HOLD 90% — не для микроколебаний — ещё 209 мин"
+   },
+   {
+    "ticker": "DELI",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 3 мин"
+   },
+   {
+    "ticker": "HYDR",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "SIBN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "BANE",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "SBMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "GLRX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "GTRK",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 9 мин"
+   },
+   {
+    "ticker": "KLVZ",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "ALABF",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "FLOT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "ASTR",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "GEMC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "AQUA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "ELFV",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "ADBEPERPA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 15 мин"
+   },
+   {
+    "ticker": "ABNBPERPA",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "RU000A109KS6",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "SMLT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "HNFG",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "AAOIF",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "ABRD",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "LNZL",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "KMAZ",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 19 мин"
+   },
+   {
+    "ticker": "ETLN",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 24 мин"
+   }
+  ],
+  "executions": []
+ },
+ {
   "ts": "2026-12-31 12:05",
   "trigger": "auto",
   "advice": [
