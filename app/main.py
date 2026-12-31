@@ -438,7 +438,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.19 (30.12: КВАНТ-ПРОФИЛЬ — волатильность Янга-Чжана/Паркинсона, Хёрст R/S, VWAP с полосами в каждом анализе; ВЕС НОВОСТЕЙ 0-10 (макро/биржа/компания/шум) + чистка шума старше 2 суток; шпаргалка «что значит каждая цифра» (вкладка 📖); выгрузка датасета для дообучения LLM (scripts/export_trainset.py)"
+APP_VERSION = "v30.20 (31.12: автопилот без фьючерсов/облигаций (отказы 30051 margin, EV-гейт облигаций); порог чистой прибыли 1.5% (издержки + 0.4пп); ⚡ Большой прогон по кнопке в автотрейдере; новости → GPT открытым вопросом + уточняющий вопрос из его же ответа)"
 
 
 @app.get("/api/health")
@@ -783,6 +783,23 @@ AUTO_BLOCK_TTL = 7 * 24 * 3600.0
 # Математический фильтр сделки: ожидаемая доходность должна превышать
 # круглые издержки (комиссия туда-обратно 0.6% + спред/проскальзывание 0.5%).
 MIN_EV_PCT = 0.011
+# ЗАПАС ЧИСТОЙ ПРИБЫЛИ поверх издержек (31.12, владелец: «горим комиссиями»,
+# журнал: ходы 0.71–0.94% против издержек 1.1% — работа на брокера). Требуем
+# ход ≥ издержки + 0.4пп → порог ≈1.5% (совет Gemini: «минимум 1.5–2%»).
+MIN_EV_EDGE_PCT = 0.004
+
+# Вселенная автопилота (урок 31.12 по журналу): фьючерсы (AAH7/AEH7/AGH7) —
+# отказ 30051 «Account margin status is disabled» на счёте без маржиналки;
+# облигации (BYM000001818, SBBY, INCB, ABNBF) — стабильно не проходят EV-гейт
+# (доходность к погашению 0.7–0.9% < издержек) и сгорали прогоном. В подборку
+# берём только акции, фонды и валюты (металлы); справочник /api/instruments/all
+# по-прежнему показывает все классы, торгует агент только тем, что в типах ниже.
+AUTO_TYPES = ("share", "etf", "currency")
+
+
+def autopilot_universe(items: list[dict]) -> list[dict]:
+    """Отбор инструментов автопилота по классам (фьючерсы/облигации мимо)."""
+    return [i for i in items if i.get("type") in AUTO_TYPES]
 
 
 def _auto_block(ticker: str, reason: str) -> None:
@@ -1028,6 +1045,9 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         if universe == "all":
             try:
                 uni = get_universe(client)
+                # 31.12: фьючерсы/облигации в автопилот не берём (30051 margin
+                # disabled у фьючерсов, у облигаций доходность < издержек)
+                uni = autopilot_universe(uni)
                 tickers = liquidity_order(uni, extra_limit=_REC_ALL_EXTRA,
                                           first=tickers)
             except Exception as exc:  # noqa: BLE001 — справочник не роняет подборку
@@ -1501,10 +1521,18 @@ def _advice_for(ticker: str, kind: str, regime_trend: str | None,
 _SHORTLIST_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_shortlist.json"
 SHORTLIST_TTL_MIN = 120
 
+# Кнопка «⚡ Большой прогон» (владелец 31.12: «дал доступ в кабинете Инвестора
+# на акцию, убрал из чёрного списка — нужен большой прогон»): флаг заставляет
+# _shortlist_load проигнорировать кэш выборки и пересобрать рынок с нуля.
+_FORCE_FULL_SCAN = False
+
 
 def _shortlist_load(cash: float) -> dict:
     """Выборка кандидатов: свежая — из файла, протухшая — полный скан с 0."""
+    global _FORCE_FULL_SCAN
     try:
+        if _FORCE_FULL_SCAN:
+            raise ValueError("форс: большой прогон по кнопке")
         if _SHORTLIST_PATH.exists():
             j = json.loads(_SHORTLIST_PATH.read_text(encoding="utf-8"))
             age = (_time.time() - float(j.get("ts") or 0)) / 60
@@ -1518,6 +1546,7 @@ def _shortlist_load(cash: float) -> dict:
     except (json.JSONDecodeError, OSError, ValueError, TypeError):
         pass  # битая выборка — пересоберём
     rec = _build_recommendation(cash, days=90, universe="all")
+    _FORCE_FULL_SCAN = False   # форс сработал один раз
     try:
         _SHORTLIST_PATH.write_text(json.dumps(
             {"ts": _time.time(), "scanned": rec.get("scanned"),
@@ -2448,12 +2477,15 @@ def _agent_auto_execute(entry: dict) -> list:
         ev = _expected_value_pct(adv.get("price"), conf,
                                  adv.get("stop_loss_price"),
                                  adv.get("take_profit_price"))
-        if ev is not None and ev < MIN_EV_PCT:
+        if ev is not None and ev < MIN_EV_PCT + MIN_EV_EDGE_PCT:
             executions.append({
                 "ticker": ticker, "action": "BUY",
                 "skipped": f"математика не сходится: ожидаемая доходность "
-                           f"{round(ev * 100, 2)}% ниже издержек ~{round(MIN_EV_PCT * 100, 1)}% "
-                           f"(стоп/тейк по совету)", "confidence": conf})
+                           f"{round(ev * 100, 2)}% ниже порога "
+                           f"~{round((MIN_EV_PCT + MIN_EV_EDGE_PCT) * 100, 1)}% "
+                           f"(издержки ~{round(MIN_EV_PCT * 100, 1)}% + запас "
+                           f"на чистую прибыль {round(MIN_EV_EDGE_PCT * 100, 1)}пп, "
+                           f"стоп/тейк по совету)", "confidence": conf})
             continue
         if ev is None and conf < 75:
             # стоп/тейк не заданы — окупаемость проверить нельзя, требуем
@@ -2521,6 +2553,11 @@ def _agent_auto_execute(entry: dict) -> list:
         # концентрации: одна бумага ≤90%, две ≤55%, три+ ≤40% кэша)
         share_cap = {1: 0.9, 2: 0.55}.get(len(approved), 0.40)
         for adv in sorted(approved, key=lambda a: -a["profit_score"]):
+            # отказ брокера в этом же прогоне (30049/30051/90002) — второй ордер
+            # не шлём: _maybe_block_from_error уже поставил бумагу в блок,
+            # а ПРОХОД 2б шёл бы в тот же отказ (урок 31.12: LEAS дважды)
+            if _auto_blocked(str(adv["ticker"])):
+                continue
             px = float(adv.get("price") or 0)
             lot = _safe_lot(str(adv["ticker"])) if px > 0 else 1
             lot_cost = px * lot * (1.0 + FEE_PCT)
@@ -2546,6 +2583,8 @@ def _agent_auto_execute(entry: dict) -> list:
         # купленной бумаги), пока не останется меньше самого дешёвого лота
         # (владелец 29.12: «распределяй весь бюджет на максимальную выручку»)
         for adv in sorted(approved, key=lambda a: -a["profit_score"]):
+            if _auto_blocked(str(adv["ticker"])):
+                continue
             px = float(adv.get("price") or 0)
             lot = _safe_lot(str(adv["ticker"])) if px > 0 else 1
             lot_cost = px * lot * (1.0 + FEE_PCT)
@@ -2669,6 +2708,18 @@ def agent_status() -> dict:
 def agent_run() -> dict:
     """Разовый прогон автопилота прямо сейчас (в фоне)."""
     return agent.run_now()
+
+
+@app.post("/api/agent/full-scan")
+def agent_full_scan() -> dict:
+    """⚡ Большой прогон по кнопке (владелец 31.12): полный скан всей биржи
+    с нуля, минуя кэш выборки. Для случаев «убрал бумагу из чёрного списка /
+    дал доступ — не жду до 2 часов, пересобираем рынок сейчас»."""
+    global _FORCE_FULL_SCAN
+    _FORCE_FULL_SCAN = True
+    agent._log_act("wake", "⚡ БОЛЬШОЙ ПРОГОН по кнопке — полный скан всей биржи")
+    res = agent.run_now()
+    return {"ok": True, "force": True, "run": res}
 
 
 @app.post("/api/agent/schedule")
@@ -3768,6 +3819,77 @@ def news(limit: int = 40) -> dict:
     # сверху — то, что реально двигает: макро/биржа/сильные триггеры
     items.sort(key=lambda x: -int(x.get("impact") or 0))
     return {"count": len(items), "news": items}
+
+
+# ===== НОВОСТИ → GPT: экспертное мнение «на что влияет» (владелец 31.12) =====
+
+def _news_gpt_question(items: list[dict]) -> str:
+    """Компактная передача новостей (только данные, БЕЗ подсказок — владелец
+    31.12: «вопрос масштабный и расширенный, никаких указаний, на что смотреть;
+    ты просто спрашиваешь его») + открытый вопрос."""
+    lines = []
+    for i, it in enumerate(items, 1):
+        ts = str(it.get("published") or it.get("dt") or "")[:16]
+        src = str(it.get("source") or it.get("feed") or "").strip()
+        title = " ".join(str(it.get("title") or "").split())[:160]
+        lines.append(f"{i}. {ts} {src}: {title}")
+    return (
+        "Привет! Ниже — все свежие новости за сегодня, собранные нашими лентами "
+        "(время, источник, заголовок). Посмотри на них целиком, как эксперт по "
+        "рынку, и скажи развёрнуто всё, что видишь: что из этого важно, что на "
+        "что влияет и чего стоит ждать дальше. Отвечай свободно, как считаешь "
+        "нужным.\n\n"
+        "НОВОСТИ:\n" + "\n".join(lines)
+    )
+
+
+def _news_gpt_followup_question() -> str:
+    """Второй ход диалога (владелец 31.12: «ответ должен родить ещё минимум
+    1 вопрос») — GPT сам ставит уточняющий вопрос и сам на него отвечает."""
+    return (
+        "Твой анализ принял. Теперь дальше: из того, что ты только что сказал, "
+        "сформулируй 1–2 самых важных уточняющих вопроса, которые реально "
+        "рождаются из твоего вывода, и сразу же дай на каждый развёрнутый "
+        "ответ. Формат свободный: «Вопрос: …» — «Ответ: …»."
+    )
+
+
+@app.post("/api/news/gpt-impact")
+def news_gpt_impact() -> dict:
+    """Кнопка «🧠 Спросить GPT: на что влияют новости» на вкладке Новости.
+
+    ДВА ХОДА ДИАЛОГА (владелец 31.12: вопрос масштабный, без подсказок; ответ
+    должен породить минимум один вопрос): (1) отдаём GPT все свежие деловые
+    новости (вес ≥3, до 25 штук) компактным списком и задаем ОТКРЫТЫЙ вопрос —
+    что он видит и на что это влияет; (2) на его ответ просим поставить 1–2
+    собственных уточняющих вопроса и тут же ответить на них. Возвращаем оба
+    текста — вкладка Новости рисует их друг под другом.
+    """
+    items = fetch_news(feeds=_parse_feeds(), limit_per_feed=40)
+    scored = []
+    for it in items:
+        imp, bucket = impact_of(str(it.get("title") or ""))
+        it["impact"], it["impact_kind"] = imp, bucket
+        if imp >= 3:
+            scored.append(it)
+    scored.sort(key=lambda x: -int(x["impact"]))
+    scored = scored[:25]
+    if not scored:
+        return {"ok": False, "error": "деловых новостей за окно нет (вес ≥3)"}
+    try:
+        answer = gpt_advisor.ask(_news_gpt_question(scored), timeout=360)
+    except Exception as exc:  # noqa: BLE001 — GPT может лежать, это не 500
+        return {"ok": False, "error": f"GPT недоступен: {exc}",
+                "count": len(scored)}
+    followup = ""
+    try:
+        followup = gpt_advisor.ask(_news_gpt_followup_question(), timeout=360)
+    except Exception as exc:  # noqa: BLE001 — второй ход не роняет первый
+        followup = f"(уточняющий вопрос не удался: {exc})"
+    agent._log_act("gpt", f"новости→GPT: {len(scored)} новостей, "
+                          f"ответ {len(answer)} зн. + уточнение {len(followup)} зн.")
+    return {"ok": True, "count": len(scored), "answer": answer,
+            "followup": followup}
 
 
 # ============================== экономика → курс рубля ==============================

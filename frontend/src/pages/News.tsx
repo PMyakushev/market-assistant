@@ -134,6 +134,22 @@ export default function News() {
       .finally(() => setReviewLoading(false));
   };
 
+  // 🧠 Экспертное мнение GPT: «новости → что заденет на бирже» (31.12).
+  // Сводим свежие деловые новости в компактный формат и просим GPT выдать
+  // списком: новость → акции (со знаком) | валютные пары/сырьё | суть.
+  const [gptImpact, setGptImpact] = useState<{ answer: string; followup: string } | null>(null);
+  const [gptImpactBusy, setGptImpactBusy] = useState(false);
+  const askGptImpact = () => {
+    setGptImpactBusy(true); setGptImpact(null); setError('');
+    api.post<{ ok: boolean; answer?: string; followup?: string;
+                error?: string; count?: number }>('/api/news/gpt-impact')
+      .then((r) => setGptImpact({
+        answer: r.answer || r.error || 'пустой ответ GPT',
+        followup: r.followup || '' }))
+      .catch((e) => { setError((e as Error).message); setGptImpact(null); })
+      .finally(() => setGptImpactBusy(false));
+  };
+
   const load = () => {
     setLoading(true); setError('');
     api.get<{ count: number; news: NewsItem[] }>('/api/news?limit=30')
@@ -181,10 +197,15 @@ export default function News() {
                     onClick={loadReview} disabled={reviewLoading}>
               {reviewLoading ? '🤖 Модель думает…' : '🤖 Полный разбор моделью'}
             </button>
-            <button className="secondary" style={{ padding: '2px 10px' }}
+            <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
                     title="Пересчитать тон новостей за 24 ч и горячие слова по каждой открытой позиции (без LLM — мгновенно)"
                     onClick={loadImpact} disabled={impactLoading}>
               {impactLoading ? '…' : '↻'}
+            </button>
+            <button className="secondary" style={{ padding: '2px 10px', marginRight: 6 }}
+                    title="Собрать свежие деловые новости (вес ≥3/10, до 25 штук) в компактный формат и спросить у GPT экспертное мнение списком: новость → затронутые акции (со знаком) | валютные пары/сырьё | почему. Занимает до пары минут — GPT печатает в своём окне."
+                    onClick={askGptImpact} disabled={gptImpactBusy}>
+              {gptImpactBusy ? '🧠 GPT читает новости…' : '🧠 На что влияют новости?'}
             </button>
           </span>
         </h2>
@@ -196,6 +217,32 @@ export default function News() {
           («ЦБ поднял ставку» → весь рынок, банкам ≳ 70%). Тревожные позиции —
           первыми. Наведи на слово — увидишь новость и тип привязки.
         </p>
+        {gptImpactBusy && (
+          <p className="muted" style={{ fontSize: 13 }}>
+            🧠 Собираю свежие деловые новости и отправляю GPT списком — до пары минут…
+          </p>
+        )}
+        {gptImpact !== null && (
+          <>
+            <div style={{ border: '1px solid var(--border)', borderRadius: 8,
+                          padding: '10px 14px', marginBottom: 10,
+                          whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.5 }}>
+              <b>🧠 Мнение GPT по новостям (открытый вопрос, без подсказок)</b>
+              {"\n"}
+              {gptImpact.answer}
+            </div>
+            {gptImpact.followup && (
+              <div style={{ border: '1px dashed var(--border)', borderRadius: 8,
+                            padding: '10px 14px', marginBottom: 10,
+                            whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.5,
+                            background: 'var(--bg-soft, rgba(127,127,127,.06))' }}>
+                <b>🔁 Уточняющие вопросы, рождённые его же ответом</b>
+                {"\n"}
+                {gptImpact.followup}
+              </div>
+            )}
+          </>
+        )}
         {impact !== null && impact.length === 0 && (
           <p className="muted">Открытых позиций нет — влиять не на что.</p>
         )}
