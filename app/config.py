@@ -70,6 +70,20 @@ class Config:
     MERLIN_LOGIN: str = os.getenv("MERLIN_LOGIN", "").strip()
     MERLIN_PASSWORD: str = os.getenv("MERLIN_PASSWORD", "").strip()
 
+    # --- MAX (мессенджер max.ru): уведомления о сделках через Bot API ---
+    # 31.12.2026: о каждой ФАКТИЧЕСКОЙ сделке (журнал agent_trades) бот
+    # присылает сообщение владельцу. Токен бота — ТОЛЬКО в .env
+    # (MAX_BOT_TOKEN), получатель — MAX_CHAT_ID (диалог «бот ↔ владелец»,
+    # ловится кнопкой «Найти чат» в Настройках), MAX_USER_ID — запасной
+    # адресат, MAX_NOTIFY_ENABLED — выключатель.
+    MAX_BOT_TOKEN: str = os.getenv("MAX_BOT_TOKEN", "").strip()
+    MAX_CHAT_ID: str = os.getenv("MAX_CHAT_ID", "").strip()
+    MAX_USER_ID: str = os.getenv("MAX_USER_ID", "").strip()
+    MAX_NOTIFY_ENABLED: bool = _env_bool("MAX_NOTIFY_ENABLED", True)
+    # Авто-прогон всех новостей через GPT (разметка тикеры/настроение/пусто)
+    # каждые N часов; 0 = выключить (ручная кнопка остаётся)
+    NEWS_GPT_CLASSIFY_HOURS: int = int(_env_float("NEWS_GPT_CLASSIFY_HOURS", 3))
+
     # --- Риск-лимиты (дефолты; совпадают с RiskLimits в risk_manager.py) ---
     MAX_RISK_PER_TRADE_RUB: float = _env_float("MAX_RISK_PER_TRADE_RUB", 15000)
     MAX_ISSUER_PERCENT: float = _env_float("MAX_ISSUER_PERCENT", 20)
@@ -122,6 +136,11 @@ class Config:
             "merlin_login_set": bool(cls.MERLIN_LOGIN),
             "merlin_password_set": bool(cls.MERLIN_PASSWORD),
             "gpt_advisor_enabled": cls.GPT_ADVISOR_ENABLED,
+            # MAX: токен не отдаём — только факт «задан/нет»
+            "max_token_set": bool(cls.MAX_BOT_TOKEN),
+            "max_chat_id": cls.MAX_CHAT_ID,
+            "max_user_id": cls.MAX_USER_ID,
+            "max_notify_enabled": cls.MAX_NOTIFY_ENABLED,
             "llm_timeout": cls.LLM_TIMEOUT,
             "max_risk_per_trade_rub": cls.MAX_RISK_PER_TRADE_RUB,
             "max_issuer_percent": cls.MAX_ISSUER_PERCENT,

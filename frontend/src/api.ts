@@ -93,7 +93,13 @@ export interface CandlesResponse {
   last: { ts: string; close: number; sma_10: number | null; ema_10: number | null; rsi_14: number | null } | null;
 }
 
-export interface NewsItem { ts: string; source: string; title: string; link: string; tickers?: { ticker: string; tone: number }[] }
+export interface NewsItem {
+  ts: string; source: string; title: string; link: string;
+  tickers?: { ticker: string; tone: number }[];
+  impact?: number; impact_kind?: string;
+  // вердикт GPT (волна v30.21): тикер(ы), настроение, суть
+  gpt_tickers?: string; gpt_sentiment?: string; gpt_note?: string;
+}
 
 // 27.12: платный GPT-советник (getmerlin.in)
 export interface AdvisorStatus { available: boolean; browser_open: boolean; logged_in: boolean; error: string | null; weight: number; enabled: boolean }
@@ -124,6 +130,10 @@ export interface Settings {
   min_confidence: number;
   min_risk_reward: number;
   api_port: number;
+  max_token_set: boolean;
+  max_chat_id: string;
+  max_user_id: string;
+  max_notify_enabled: boolean;
 }
 
 export interface Decision {

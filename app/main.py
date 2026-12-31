@@ -41,8 +41,8 @@ from .database import (add_agent_trade, add_journal_review, agent_trades_list,
                        agent_trades_summary, create_connection, create_deal,
                        create_news, forecasts_list, init_db,
                        last_journal_review, load_market_candles,
-                       market_candles_stats, save_llm_answer, store_candles,
-                       upsert_market_candles)
+                       market_candles_stats, news_gpt_map, save_llm_answer,
+                       save_news_gpt, store_candles, upsert_market_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
                                calibration as forecast_calibration,
                                calibration_for, correction_note,
@@ -51,6 +51,7 @@ from .swing_journal import (record_swing, swing_accuracy,
                             verify_swings)
 from .indicators import calculate_indicators
 from .instruments import get_universe, liquidity_order
+from . import max_notify  # уведомления о сделках в MAX (max.ru), волна v30.21
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
                          LLMError, SIGNAL_JSON_SCHEMA, SUMMARY_SCHEMA, chat,
                          extract_json)
@@ -108,6 +109,14 @@ def _init_db() -> None:
         log.info("Ежедневный пересчёт точности запущен (09:40 МСК)")
     except Exception as exc:  # noqa: BLE001
         log.warning("daily accuracy: %s", exc)
+    # АВТО-ПРОГОН НОВОСТЕЙ ЧЕРЕЗ GPT каждые 3 часа (v30.21, владелец 31.12:
+    # «новости все за каждые 3 часа прогоняем через GPT помимо ручника»).
+    # Интервал задаётся NEWS_GPT_CLASSIFY_HOURS в .env; 0 = выключить.
+    if config.NEWS_GPT_CLASSIFY_HOURS > 0:
+        threading.Thread(target=_news_gpt_classify_loop, daemon=True,
+                         name="news-gpt-classify").start()
+        log.info("Авто-прогон новостей через GPT запущен: каждые %s ч",
+                 config.NEWS_GPT_CLASSIFY_HOURS)
 
 
 # ============================== helpers ==============================
@@ -438,7 +447,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.20 (31.12: автопилот без фьючерсов/облигаций (отказы 30051 margin, EV-гейт облигаций); порог чистой прибыли 1.5% (издержки + 0.4пп); ⚡ Большой прогон по кнопке в автотрейдере; новости → GPT открытым вопросом + уточняющий вопрос из его же ответа)"
+APP_VERSION = "v30.21 (31.12: MAX — уведомления о каждой сделке в мессенджер max.ru (Настройки → 💬 MAX); ВСЕ новости через GPT: тикер(ы) + настроение +/−/0, пустые убираются из ленты; автопилот в журнале честно помечен «auto»)"
 
 
 @app.get("/api/health")
@@ -468,6 +477,11 @@ class SettingsIn(BaseModel):
     # 27.12: креды платного GPT-советника (getmerlin.in) — пишутся только в .env
     merlin_login: str | None = None
     merlin_password: str | None = None
+    # 31.12: MAX (max.ru) — уведомления о сделках; токен бота пишется только в .env
+    max_bot_token: str | None = None
+    max_chat_id: str | None = None
+    max_user_id: str | None = None
+    max_notify_enabled: bool | None = None
 
 
 _ENV_KEYS = {
@@ -485,6 +499,10 @@ _ENV_KEYS = {
     "daily_max_loss_percent": "DAILY_MAX_LOSS_PERCENT",
     "min_confidence": "MIN_CONFIDENCE",
     "min_risk_reward": "MIN_RISK_REWARD",
+    "max_bot_token": "MAX_BOT_TOKEN",
+    "max_chat_id": "MAX_CHAT_ID",
+    "max_user_id": "MAX_USER_ID",
+    "max_notify_enabled": "MAX_NOTIFY_ENABLED",
 }
 
 
@@ -515,15 +533,17 @@ def save_settings(body: SettingsIn) -> dict:
             continue
         if field == "t_invest_token" and not value.strip():
             continue  # пустой токен не записываем
-        if field in ("merlin_login", "merlin_password") and not value.strip():
-            continue  # пустые креды Merlin не затираем (write-only поля)
+        if field in ("merlin_login", "merlin_password", "max_bot_token") \
+                and not value.strip():
+            # пустые креды Merlin / токен бота MAX не затираем (write-only поля)
+            continue
         updates[env_key] = str(value).strip()
         # сразу применяем к живому конфигу — перезапуск не нужен.
         # ВАЖНО: пишем в атрибуты КЛАССА Config (as_dict и guard'ы читают их
         # через cls.*) — setattr на экземпляре создавал тень, и GET /api/settings
         # возвращал старое значение («галочка сама выключается»).
         cfg = type(config)
-        if field in ("sandbox", "allow_real_orders"):
+        if field in ("sandbox", "allow_real_orders", "max_notify_enabled"):
             setattr(cfg, env_key.upper(), bool(value))
         elif field == "llm_engine":
             engine = value.strip().lower()
@@ -578,6 +598,52 @@ def test_tinkoff() -> dict:
         return {"ok": True, "demo": bool(inst.get("demo")),
                 "instrument": f'{inst.get("ticker")} — {inst.get("name")}'}
     except TinkoffError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+# ============================== MAX: уведомления о сделках ==============================
+
+class MaxChatsIn(BaseModel):
+    wait_s: int = 25
+
+
+@app.post("/api/settings/test-max")
+def test_max() -> dict:
+    """Проверка токена бота MAX: GET /me → имя бота."""
+    if not config.MAX_BOT_TOKEN:
+        return {"ok": False, "error": "Токен бота MAX не задан"}
+    try:
+        info = max_notify.me()
+        return {"ok": True, "bot": info.get("name") or info.get("username") or "?"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+
+
+@app.post("/api/settings/max-chats")
+def max_chats(body: MaxChatsIn | None = None) -> dict:
+    """Ловим диалог «владелец ↔ бот»: владелец жмёт кнопку и в течение
+    ~25 с пишет боту любое сообщение; chat_id берём из GET /updates."""
+    if not config.MAX_BOT_TOKEN:
+        return {"ok": False, "error": "Токен бота MAX не задан", "chats": []}
+    try:
+        chats = max_notify.find_chats((body or MaxChatsIn()).wait_s)
+        return {"ok": True, "chats": chats}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc), "chats": []}
+
+
+@app.post("/api/settings/max-send-test")
+def max_send_test() -> dict:
+    """Тестовое сообщение в MAX: если пришло — цепочка работает целиком."""
+    if not config.MAX_BOT_TOKEN:
+        return {"ok": False, "error": "Токен бота MAX не задан"}
+    try:
+        max_notify.send(
+            "✅ market-assistant подключён к MAX. Буду присылать сюда "
+            "сообщение о каждой фактической сделке (покупка/продажа, "
+            "сумма, PnL).")
+        return {"ok": True}
+    except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
 
 
@@ -2343,7 +2409,7 @@ def _agent_auto_execute(entry: dict) -> list:
                 "skipped": f"в чёрном списке на 7 дней: {block_reason}"})
             continue
         try:
-            res = _execute_advice(ticker, "SELL", advice=adv)
+            res = _execute_advice(ticker, "SELL", advice=adv, source="auto")
             executions.append(res)
             # продано успешно — бумаге нужен перерыв (анти-перемотка),
             # а выручка сразу в бюджет покупок этого прогона (волна 23)
@@ -2381,7 +2447,7 @@ def _agent_auto_execute(entry: dict) -> list:
             if age is None or age < hold_limit:
                 continue
             try:
-                res = _execute_advice(hold_t, "SELL", advice=adv)
+                res = _execute_advice(hold_t, "SELL", advice=adv, source="auto")
                 if isinstance(res, dict):
                     res["forced_exit"] = (f"лимит удержания режима «{mp['title']}»: "
                                           f"позиция открыта {round(age)} ч назад "
@@ -2525,7 +2591,8 @@ def _agent_auto_execute(entry: dict) -> list:
         """Покупка N лотов; успех пополняет учёт позиций и возвращает True."""
         nonlocal open_positions
         try:
-            res = _execute_advice(str(adv["ticker"]), "BUY", advice=adv, lots=lots)
+            res = _execute_advice(str(adv["ticker"]), "BUY", advice=adv,
+                                  source="auto", lots=lots)
         except (TinkoffError, HTTPException) as exc:
             err = str(getattr(exc, "detail", exc))
             _maybe_block_from_error(str(adv["ticker"]), err)
@@ -2929,6 +2996,12 @@ def _log_trade(ticker: str, action: str, lots: int, lot_size: int, price: float,
             conn.close()
     except Exception as exc:  # noqa: BLE001
         log.warning("agent_trades journal: %s", exc)
+    # MAX (волна v30.21): уведомление о каждой ФАКТИЧЕСКОЙ сделке — из
+    # отдельного потока; сбой мессенджера сделку не тормозит и не роняет
+    if config.MAX_NOTIFY_ENABLED and config.MAX_BOT_TOKEN and (
+            config.MAX_CHAT_ID or config.MAX_USER_ID):
+        max_notify.send_trade_async(max_notify.format_trade(
+            ticker, action, lots, lot_size, price, pnl, source, reason))
 
 
 @app.get("/api/agent/trades")
@@ -3783,7 +3856,7 @@ def candles(ticker: str, days: int = 30) -> dict:
 
 
 @app.get("/api/news")
-def news(limit: int = 40) -> dict:
+def news(limit: int = 40, include_empty: bool = False) -> dict:
     """Свежие RSS-новости (РБК, Интерфакс, Ведомости, Ъ — или из .env RSS_FEEDS).
 
     Каждая новость помечается привязками к бумагам: поле tickers — список
@@ -3791,6 +3864,12 @@ def news(limit: int = 40) -> dict:
     Привязка — только прямое упоминание компании (вес company из словаря
     сущностей: «сберманк», «греф», сам тикер и т.п.); отрасль/макро НЕ
     проставляем, иначе стрелки будут у каждой второй новости.
+
+    Вердикт GPT (волна v30.21, кнопка «Прогнать все новости через GPT»):
+    gpt_tickers / gpt_sentiment (pos/neg/neutral/empty) / gpt_note — если
+    разметка уже была. Пустые (empty) по умолчанию СПРЯТАНЫ: владелец —
+    «если GPT говорит что новость пустая — уберём её»; вернуть можно
+    ?include_empty=1.
     """
     items = fetch_news(feeds=_parse_feeds(), limit_per_feed=limit)
     # вселенная тикеров: словарь сущностей + позиции портфеля (что реально держим)
@@ -3816,6 +3895,24 @@ def news(limit: int = 40) -> dict:
             if ok and w >= WEIGHT_COMPANY:
                 tags.append({"ticker": tk, "tone": news_tone(title)})
         it["tickers"] = tags
+    # вердикты GPT из БД (если разметка уже проводилась)
+    gpt_map: dict[str, dict] = {}
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        try:
+            gpt_map = news_gpt_map(
+                conn, [str(it.get("link") or "") for it in items])
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 — без БД просто без разметки
+        pass
+    for it in items:
+        g = gpt_map.get(str(it.get("link") or ""))
+        if g:
+            it.update(g)
+    if not include_empty:
+        items = [it for it in items
+                 if it.get("gpt_sentiment") != "empty"]
     # сверху — то, что реально двигает: макро/биржа/сильные триггеры
     items.sort(key=lambda x: -int(x.get("impact") or 0))
     return {"count": len(items), "news": items}
@@ -3890,6 +3987,134 @@ def news_gpt_impact() -> dict:
                           f"ответ {len(answer)} зн. + уточнение {len(followup)} зн.")
     return {"ok": True, "count": len(scored), "answer": answer,
             "followup": followup}
+
+
+# ===== ПРОГОН ВСЕХ НОВОСТЕЙ ЧЕРЕЗ GPT (владелец 31.12): каждой новости —
+# тикер(ы) и настроение (+/−/0), пустые помечаем и убираем из ленты =====
+
+def _news_gpt_classify_question(items: list[dict]) -> str:
+    """Список новостей + жёсткий построчный формат ответа (тут подсказки
+    ОПРАВДАНЫ: нам нужна разметка, которую можно распарсить)."""
+    lines = []
+    for i, it in enumerate(items, 1):
+        ts = str(it.get("published") or it.get("dt") or "")[:16]
+        src = str(it.get("source") or it.get("feed") or "").strip()
+        title = " ".join(str(it.get("title") or "").split())[:160]
+        lines.append(f"{i}. {ts} {src}: {title}")
+    return (
+        "Привет! Ниже свежие новости с наших лент. Пройди по ним по одной "
+        "и для КАЖДОЙ выдай ровно одну строку в формате:\n"
+        "N | ТИКЕРЫ | ЗНАК | СУТЬ\n"
+        "ТИКЕРЫ — тикеры бумаг MOEX, на которые новость влияет (пример: "
+        "SBER, GAZP), через запятую; если конкретных бумаг нет — «-».\n"
+        "ЗНАК: «+» — положительно, «-» — отрицательно, «0» — нейтрально "
+        "или неясно, «ПУСТО» — новость пустая (рынок не касается: реклама, "
+        "пиар, шоу-бизнес, происшествия без рыночных последствий).\n"
+        "СУТЬ — своими словами до 60 знаков, почему такой знак.\n"
+        "Ничего не пропускай и ничего не добавляй: строк ровно столько же, "
+        "сколько новостей.\n\n"
+        "НОВОСТИ:\n" + "\n".join(lines)
+    )
+
+
+def _parse_news_gpt_classify(answer: str) -> dict[int, dict]:
+    """Разбор строк «N | ТИКЕРЫ | ЗНАК | СУТЬ» → {N: {tickers, sentiment, note}}."""
+    out: dict[int, dict] = {}
+    for raw in str(answer).splitlines():
+        m = re.match(
+            r"^\s*(\d{1,3})\s*[|｜]\s*([^|]*?)\s*[|｜]\s*([^|]*?)\s*[|｜]\s*(.+?)\s*$",
+            raw)
+        if not m:
+            continue
+        try:
+            n = int(m.group(1))
+        except ValueError:
+            continue
+        tick = m.group(2).strip().upper().replace("Ё", "Е")
+        sign = m.group(3).strip().upper()
+        note = m.group(4).strip()
+        if sign in ("ПУСТО", "ПУСТАЯ", "EMPTY", "ПУСТАЯ НОВОСТЬ"):
+            sent = "empty"
+        elif sign.startswith("+"):
+            sent = "pos"
+        elif sign.startswith(("−", "-")):
+            sent = "neg"
+        else:
+            sent = "neutral"
+        out[n] = {
+            "tickers": "" if tick in ("-", "—", "–", "") else tick,
+            "sentiment": sent,
+            "note": note,
+        }
+    return out
+
+
+@app.post("/api/news/gpt-classify")
+def news_gpt_classify() -> dict:
+    """Кнопка «🧹 Прогнать все новости через GPT» на вкладке Новости.
+
+    Берём ВСЕ свежие новости (до 60, дедуп по link), отдаём GPT одним
+    сообщением с построчным форматом ответа, разбираем разметку и пишем
+    вердикт в БД (news.gpt_tickers/gpt_sentiment/gpt_note). Новости с
+    вердиктом «ПУСТО» лента больше не показывает. Кнопка на вкладке
+    Новости; разметка живёт в БД и подхватывается каждым запросом.
+    """
+    items = fetch_news(feeds=_parse_feeds(), limit_per_feed=40)
+    seen: set[str] = set()
+    uniq: list[dict] = []
+    for it in items:
+        link = str(it.get("link") or "")
+        if not link or link in seen:
+            continue
+        seen.add(link)
+        uniq.append(it)
+    uniq = uniq[:60]
+    if not uniq:
+        return {"ok": False, "error": "новостей в лентах нет"}
+    try:
+        answer = gpt_advisor.ask(_news_gpt_classify_question(uniq), timeout=600)
+    except Exception as exc:  # noqa: BLE001 — GPT может лежать, это не 500
+        return {"ok": False, "error": f"GPT недоступен: {exc}",
+                "count": len(uniq)}
+    parsed = _parse_news_gpt_classify(answer)
+    saved = 0
+    conn = create_connection(str(config.DB_PATH))
+    try:
+        for i, it in enumerate(uniq, 1):
+            v = parsed.get(i)
+            if not v:
+                continue
+            save_news_gpt(conn, it["link"], v["tickers"],
+                          v["sentiment"], v["note"])
+            saved += 1
+    finally:
+        conn.close()
+    empty = sum(1 for v in parsed.values() if v["sentiment"] == "empty")
+    agent._log_act("gpt", f"прогон новостей: {len(uniq)} шт, разметил {saved} "
+                          f"(пустых {empty})")
+    return {"ok": True, "total": len(uniq), "classified": saved,
+            "empty": empty, "answer": answer}
+
+
+def _news_gpt_classify_loop() -> None:
+    """Каждые NEWS_GPT_CLASSIFY_HOURS часов прогоняем ВСЕ новости через GPT
+    (владелец 31.12: «помимо ручника»). Первый прогон — через 5 минут после
+    старта, дальше по расписанию; GPT-окно одно, _ask_lock разруливает
+    наложение с ручными вопросами. Сбой цикла не роняет поток."""
+    hours = max(1, int(config.NEWS_GPT_CLASSIFY_HOURS))
+    _time.sleep(300)   # даём бэкенду и GPT-окну спокойно подняться
+    while True:
+        try:
+            res = news_gpt_classify()
+            if res.get("ok"):
+                agent._log_act(
+                    "gpt",
+                    f"⟳ авто-прогон новостей (каждые {hours} ч): разметил "
+                    f"{res.get('classified')}/{res.get('total')}, пустых "
+                    f"{res.get('empty')}")
+        except Exception as exc:  # noqa: BLE001 — живём дальше
+            log.warning("auto news classify: %s", exc)
+        _time.sleep(hours * 3600)
 
 
 # ============================== экономика → курс рубля ==============================

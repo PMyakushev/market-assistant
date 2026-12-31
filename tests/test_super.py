@@ -2031,7 +2031,7 @@ def test_auto_execute_spawns_background_learning(monkeypatch):
                         lambda t, a, adv, regime=None, background=False:
                         consults.append((t, a, background)) or None)
     monkeypatch.setattr(m, "_execute_advice",
-                        lambda t, a, advice=None, lots=None: {"ticker": t,
+                        lambda t, a, advice=None, source="auto", lots=None: {"ticker": t,
                                                               "action": a,
                                                               "orders": []})
     entry = {"positions": [], "market_trend": "flat", "cash": 200000.0,
@@ -2075,7 +2075,7 @@ def test_auto_execute_asks_gpt_only_for_real_trades(monkeypatch):
                         lambda t, a, adv, regime, background=False:
                         asked.append((t, a, background)) or None)
     monkeypatch.setattr(m, "_execute_advice",
-                        lambda t, a, advice=None, lots=None: {"ticker": t,
+                        lambda t, a, advice=None, source="auto", lots=None: {"ticker": t,
                                                               "action": a,
                                                               "orders": []})
     entry = {"positions": [], "market_trend": "flat", "cash": 100000.0,
@@ -2129,7 +2129,7 @@ def test_wave23_full_cash_allocation_max_profit(monkeypatch):
     calls = []
     monkeypatch.setattr(
         m, "_execute_advice",
-        lambda t, a, advice=None, lots=None: calls.append((t, lots)) or
+        lambda t, a, advice=None, source="auto", lots=None: calls.append((t, lots)) or
         {"ticker": t, "action": a, "orders": []})
     entry = {"positions": [], "market_trend": "flat", "cash": 10000.0,
              "advice": [
@@ -2634,3 +2634,52 @@ def test_quant_profile_text_russian():
     txt = profile_text(qp)
     assert txt and "Цифровой профиль" in txt
     assert profile_text({}) is None
+
+
+# ---------------- волна v30.21: MAX + прогон новостей через GPT ----------------
+
+def test_news_gpt_classify_parse():
+    """Парсер строк «N | ТИКЕРЫ | ЗНАК | СУТЬ»: плюсы/минусы/ПУСТО, тире, мусор."""
+    from app.main import _parse_news_gpt_classify
+    answer = """Разметка:
+1 | SBER, GAZP | + | дивиденды выше прогноза
+2 | - | − | ставка вырастет, весь рынок вниз
+3 | LKOH |0| ничего нового
+4 | - | ПУСТО | реклама банка, рынка не касается
+мусорная строка без формата
+5 | МТС | ПУСТАЯ | пиар-релиз"""
+    parsed = _parse_news_gpt_classify(answer)
+    assert parsed[1] == {"tickers": "SBER, GAZP", "sentiment": "pos",
+                         "note": "дивиденды выше прогноза"}
+    # минус может прийти и юникодным «−», и ASCII «-» — оба в негатив
+    assert parsed[2]["sentiment"] == "neg"
+    assert parsed[2]["tickers"] == ""
+    assert parsed[3]["sentiment"] == "neutral"
+    assert parsed[4]["sentiment"] == "empty"
+    assert parsed[5]["sentiment"] == "empty"
+    assert parsed[5]["tickers"] == "МТС"
+
+
+def test_max_notify_format_trade():
+    """Текст уведомления: покупка без PnL, продажа с PnL, метка источника."""
+    from app.max_notify import format_trade
+    buy = format_trade("SBER", "BUY", 10, 10, 315.4, None, "auto", "пробой")
+    assert "🟢 ПОКУПКА SBER" in buy
+    assert "31 540.00" in buy         # 10 л. × 10 шт × 315.4 ₽
+    assert "PnL" not in buy
+    assert "автопилот" in buy
+    sell = format_trade("HYDR", "SELL", 2, 1, 0.5, -12.3, "manual", "")
+    assert "🔴 ПРОДАЖА HYDR" in sell
+    assert "−12.30" in sell or "-12.30" in sell
+    assert "ручник" in sell
+
+
+def test_max_notify_no_recipient_raises(monkeypatch):
+    """Без chat_id/user_id send честно говорит «получатель не задан»."""
+    from app import config as cfg
+    from app import max_notify
+    monkeypatch.setattr(cfg.Config, "MAX_BOT_TOKEN", "tok", raising=False)
+    monkeypatch.setattr(cfg.Config, "MAX_CHAT_ID", "", raising=False)
+    monkeypatch.setattr(cfg.Config, "MAX_USER_ID", "", raising=False)
+    with pytest.raises(RuntimeError, match="Получатель MAX"):
+        max_notify.send("тест")
