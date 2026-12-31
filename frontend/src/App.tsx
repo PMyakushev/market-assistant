@@ -15,7 +15,11 @@ type Theme = 'dark' | 'dim' | 'ozon';
 // ВЕРСИЯ НА ЭКРАНЕ (30.12, владелец: «я всё обновил, всё равно крутится»):
 // по бейджу в шапке мгновенно видно, новая ли страница. Если бейдж не тот —
 // Ctrl+F5 не помогло бы молча; значит фронтенд не перечитал код.
-const APP_VERSION = 'v30.30.0 · 31.12';
+// 31.12 (владелец видел «v30.30.0» при бэкенде v30.31.1): константа вечно
+// отставала — теперь версия берётся ЖИВАЯ из /api/health бэкенда
+// («v30.31.1 (31.12 …)» → «v30.31.1 · 31.12»), константа — только фолбэк,
+// если бэкенд ещё не поднялся.
+const APP_VERSION = 'v30.31.1 · 31.12';
 
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'dashboard', label: 'Анализ', title: 'Главная рабочая вкладка: график, кнопки КУПИТЬ/ДЕРЖАТЬ/ПРОДАТЬ с разбором модели, портфель, подборка, автопилот, сделки, аналитика' },
@@ -59,6 +63,7 @@ export default function App() {
   // После «⤓ Обновить» (pull + самоперезапуск) хеш меняется — сразу видно,
   // что новая версия реально залита и работает.
   const [gitVer, setGitVer] = useState<string | null>(null);
+  const [apiVer, setApiVer] = useState<string | null>(null);
   const [updBusy, setUpdBusy] = useState(false);
   const [updMsg, setUpdMsg] = useState('');
 
@@ -71,6 +76,21 @@ export default function App() {
       .catch(() => setGitVer(null));
     pullVer();
     const id = setInterval(pullVer, 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Живая версия бэкенда (31.12): /api/health → «v30.31.1 (31.12 …)»,
+  // показываем «v30.31.1 · 31.12». Полетит вместе с «⤓ Обновить».
+  useEffect(() => {
+    const pullApiVer = () => api.get<{ version?: string }>('/api/health')
+      .then((r) => {
+        const v = r.version || '';
+        const m = v.match(/^(v[\d.]+)\s*\((\d{2}\.\d{2})/);
+        setApiVer(m ? `${m[1]} · ${m[2]}` : (v.split(' (')[0] || null));
+      })
+      .catch(() => setApiVer(null));
+    pullApiVer();
+    const id = setInterval(pullApiVer, 30000);
     return () => clearInterval(id);
   }, []);
 
@@ -124,9 +144,9 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Market Assistant</h1>
-        <span className="muted" title="Версия: v30.2 — сборка интерфейса; хеш и время — последний коммит бэкенда с GitHub. Если после «⤓ Обновить» хеш не поменялся — страница старая, жми Ctrl+F5"
+        <span className="muted" title="Версия — живая с бэкенда (/api/health); хеш и время — последний коммит с GitHub. Если после «⤓ Обновить» версия/хеш не поменялись — страница старая, жми Ctrl+F5"
               style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>
-          {APP_VERSION}{gitVer ? ` · ${gitVer}` : ''}
+          {apiVer || APP_VERSION}{gitVer ? ` · ${gitVer}` : ''}
         </span>
         <nav>
           {TABS.map((t) => (
