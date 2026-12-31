@@ -1191,12 +1191,16 @@ def test_swing_journal_loss_and_flat(tmp_path):
     import app.swing_journal as sj
     conn = db.create_connection(str(tmp_path / "s2.db"))
     db.init_db(conn)
-    base = datetime(2026, 12, 28)
+    # БАЗА ОТ СЕГОДНЯ, а не фиксированная дата (урок 31.12: тест был
+    # time-dependent — 30.12 падал, потому что вход после сигнала уехал
+    # из зоны роста). sig_date = сегодня, база = сегодня − 2 дня → вход
+    # на 3-м баре, выход на 6-м, дрейф покрывает бары 1..6 целиком.
+    base = datetime.combine(datetime.now().date(), datetime.min.time()) - timedelta(days=2)
     def mk(drift):
         out, p = [], 100.0
         for i in range(8):
             d = base + timedelta(days=i)
-            p *= (1 + drift if 1 <= i <= 4 else 1.0)
+            p *= (1 + drift if 1 <= i <= 6 else 1.0)
             out.append({"ts": d.strftime("%Y-%m-%dT%H:%M:%SZ"),
                         "open": p * 0.999, "high": p * 1.001,
                         "low": p * 0.998, "close": p, "volume": 100.0})
