@@ -757,6 +757,10 @@ VERDICT_RE = re.compile(r"(КУПИТЬ|ПРОДАТЬ|ДЕРЖАТЬ|BUY|SELL|H
 # что-то до строки «УВЕРЕННОСТЬ: 75%» («рынок упал на 3%…»), уверенность
 # подменялась этим числом и ломала гейты. Ищем только строку «УВЕРЕННОСТЬ».
 CONF_RE = re.compile(r"уверенност[ья][^\d\n]{0,20}?(\d{1,3})", re.IGNORECASE)
+# английский вариант метки уверенности (GPT отвечает и по-английски)
+CONF_RE_EN = re.compile(r"confidence[^\d\n]{0,20}?(\d{1,3})", re.IGNORECASE)
+# фолбэк: последний «N%» в ответе — формат «ДЕРЖАТЬ (70 %)» без метки
+_PCT_RE = re.compile(r"(\d{1,3})\s*%")
 
 
 def parse_verdict(answer: str) -> tuple[str | None, int | None]:
@@ -767,7 +771,14 @@ def parse_verdict(answer: str) -> tuple[str | None, int | None]:
         v = m.group(1).upper()
         verdict = {"BUY": "BUY", "SELL": "SELL", "HOLD": "HOLD",
                    "КУПИТЬ": "BUY", "ПРОДАТЬ": "SELL", "ДЕРЖАТЬ": "HOLD"}.get(v)
-    c = CONF_RE.search(answer or "")
+    c = CONF_RE.search(answer or "") or CONF_RE_EN.search(answer or "")
+    if not c:
+        # метки нет — берём последний «N%» в тексте; первое число НЕ берём:
+        # «рынок упал на 3%… УВЕРЕННОСТЬ: 75%» не должен съесть тройку
+        last = None
+        for last_m in _PCT_RE.finditer(answer or ""):
+            last = last_m
+        c = last
     conf = None
     if c:
         conf = max(0, min(100, int(c.group(1))))

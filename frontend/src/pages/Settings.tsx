@@ -344,9 +344,12 @@ export default function SettingsPage() {
   };
 
   // --- Вход через приложение (31.12, вместо МАКС_ВХОД.bat): телефон → SMS → код здесь же ---
-  type MaxLoginSt = { status: 'idle' | 'connecting' | 'sms' | 'ok' | 'error'; phone?: string; error?: string; chat_id?: number | null };
+  // 31.12 вечер («код из смс сразу окно для 2аф»): статус «2fa» = MAX запросил
+  // пароль двойной аутентификации — поле пароля в этом же окне.
+  type MaxLoginSt = { status: 'idle' | 'connecting' | 'sms' | '2fa' | 'ok' | 'error'; phone?: string; error?: string; chat_id?: number | null };
   const [maxLogin, setMaxLogin] = useState<MaxLoginSt | null>(null);
   const [maxCode, setMaxCode] = useState('');
+  const [max2faLogin, setMax2faLogin] = useState('');
   // ошибка входа показывается ПРЯМО ЗДЕСЬ, в панели MAX: владелец смотрит на
   // панель, а не наверх страницы («нажимаю — ничего не происходит», 31.12)
   const [maxLoginMsg, setMaxLoginMsg] = useState('');
@@ -371,7 +374,7 @@ export default function SettingsPage() {
     maxLoginPoll();
   }, []);
   useEffect(() => {
-    if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms')) {
+    if (maxLogin && (maxLogin.status === 'connecting' || maxLogin.status === 'sms' || maxLogin.status === '2fa')) {
       // MAX отклонил введённый код и переспросил → чистим поле под новый
       if (maxLogin.status === 'sms') {
         setMaxCode('');
@@ -380,11 +383,16 @@ export default function SettingsPage() {
           : '📱 Ждём SMS с кодом — введи его в поле ниже.');
         codeSubmitted.current = false;
       }
+      if (maxLogin.status === '2fa') {
+        setMax2faLogin('');
+        setMaxLoginMsg('🔒 Аккаунт MAX защищён паролем (2FA) — введи его в поле ниже.');
+      }
       const id = setInterval(maxLoginPoll, 2000);
       return () => clearInterval(id);
     }
     if (maxLogin?.status === 'ok') {
       setMaxCode('');
+      setMax2faLogin('');
       setMaxLoginMsg('');
       maxUserRefresh();
       setMessage('MAX подключён прямо из приложения — МАКС_ВХОД.bat больше не нужен.');
@@ -422,6 +430,21 @@ export default function SettingsPage() {
         codeSubmitted.current = true;
       }
       else { setMaxLoginMsg(r.error || 'Код не принят'); setError(r.error || 'Код не принят'); }
+    } catch (e) {
+      setMaxLoginMsg(loginErrText(e));
+      setError(loginErrText(e));
+    } finally { setBusy(''); }
+  };
+  // пароль 2FA: MAX запросил его сам (статус «2fa») → ввод из окна
+  const maxLoginSubmit2fa = async () => {
+    setBusy('mu-2fa'); setMessage(''); setError(''); setMaxLoginMsg('');
+    try {
+      const r = await api.post<{ ok: boolean; error?: string }>(
+        '/api/settings/max-user-login/password', { password: max2faLogin });
+      if (r.ok) {
+        setMaxLoginMsg('✓ Пароль 2FA принят — жду подтверждения MAX…');
+      }
+      else { setMaxLoginMsg(r.error || 'Пароль 2FA не принят'); setError(r.error || 'Пароль 2FA не принят'); }
     } catch (e) {
       setMaxLoginMsg(loginErrText(e));
       setError(loginErrText(e));
@@ -650,7 +673,7 @@ export default function SettingsPage() {
             <br />⚠ PyMax — неофициальная библиотека: API MAX может измениться,
             теоретический риск для аккаунта. Всё выключается одной галочкой.
           </p>
-          {/* вход через приложение: статус idle/connecting/sms/ok/error */}
+          {/* вход через приложение: статус idle/connecting/sms/2fa/ok/error */}
           {(maxLoginMsg || (maxLogin && maxLogin.status !== 'idle' && maxLogin.status !== 'ok')) && (
             <div className="row" style={{ marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               {maxLoginMsg && (
@@ -661,6 +684,7 @@ export default function SettingsPage() {
                   <span className={`badge ${maxLogin.status === 'error' ? 'demo' : 'ok'}`}>
                     {maxLogin.status === 'connecting' ? 'подключаюсь…'
                       : maxLogin.status === 'sms' ? 'ждём код из SMS'
+                      : maxLogin.status === '2fa' ? 'ждём пароль 2FA'
                       : `ошибка: ${maxLogin.error || '?'}`}
                   </span>
                   {(maxLogin.status === 'sms' || maxLogin.status === 'connecting') && (
@@ -672,6 +696,19 @@ export default function SettingsPage() {
                       />
                       <button className="primary" onClick={maxLoginSubmit} disabled={busy !== '' || !maxCode.trim()}>
                         {busy === 'mu-code' ? 'Отправляю...' : 'Подтвердить код'}
+                      </button>
+                    </>
+                  )}
+                  {maxLogin.status === '2fa' && (
+                    <>
+                      <input
+                        type="password" style={{ maxWidth: 200 }} placeholder="пароль 2FA аккаунта MAX"
+                        value={max2faLogin}
+                        onChange={(e) => setMax2faLogin(e.target.value)}
+                        title="В MAX включена двойная аутентификация: пароль аккаунта (не код из SMS). После ввода вход продолжится сам."
+                      />
+                      <button className="primary" onClick={maxLoginSubmit2fa} disabled={busy !== '' || !max2faLogin}>
+                        {busy === 'mu-2fa' ? 'Отправляю...' : 'Подтвердить пароль'}
                       </button>
                     </>
                   )}

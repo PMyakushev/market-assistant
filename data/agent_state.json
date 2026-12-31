@@ -1,1 +1,1 @@
-{"enabled": false, "interval_min": 0, "auto": false, "mode": "day"}
+{"enabled": false, "interval_min": 60, "auto": false, "mode": "day", "risk_level": 50}

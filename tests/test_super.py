@@ -3058,16 +3058,28 @@ def test_max_user_sms_provider_returns_code():
 
 def test_max_user_2fa_provider_from_config(monkeypatch):
     """31.12: пароль двойной аутентификации MAX берётся из config (Настройки),
-    а не напрямую из env — иначе введённый в UI пароль не подхватывался."""
+    а не напрямую из env — иначе введённый в UI пароль не подхватывался.
+    31.12 вечер: провайдер стал UI-шным (_Ui2faPassword, поле в Настройках),
+    фолбэк на .env (MAX_2FA_PASSWORD) сохранён, если в окне ничего не ввели."""
     import asyncio
     from app import max_user
 
     monkeypatch.setattr(max_user.config, "MAX_2FA_PASSWORD",
                         "пароль-2fa", raising=False)
-    assert asyncio.run(max_user._Env2faPassword().get_password("подсказка")) == "пароль-2fa"
-    st = max_user.status()
-    assert "installed" in st  # статус жив; пароль наружу не отдаётся
-    assert "пароль-2fa" not in str(st)
+    try:
+        # UI-пароль не введён → фолбэк на сохранённый в .env
+        assert asyncio.run(max_user._Ui2faPassword().get_password("подсказка")) == "пароль-2fa"
+        # UI-пароль приоритетнее .env
+        p = max_user._Ui2faPassword()
+        p.submit("пароль-из-окна")
+        assert asyncio.run(p.get_password("подсказка")) == "пароль-из-окна"
+        st = max_user.status()
+        assert "installed" in st  # статус жив; пароль наружу не отдаётся
+        assert "пароль-2fa" not in str(st)
+    finally:
+        # get_password ставит статус «2fa» (MAX запросил пароль) — не тащим
+        # его в соседние тесты
+        max_user._login_state.update(status="idle", error="")
 
 
 def test_max_user_login_endpoints(tmp_path, monkeypatch):

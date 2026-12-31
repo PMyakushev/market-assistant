@@ -194,10 +194,13 @@ export default function Dashboard() {
       .finally(() => setWlLoading(false));
   }, []);
 
-  // Живые новости в кабину: сразу видно, что происходит на рынке
+  // Живые новости в кабину: сразу видно, что происходит на рынке.
+  // gpt_only=1 (владелец 31.12: «новости рынка справа на главной должны
+  // быть уже прогнаны через GPT, мусора там не должно быть») — только
+  // размеченное GPT: знак + тикеры; неразмеченное и мусор не показываем.
   const loadNews = useCallback(() => {
     setNewsLoading(true);
-    api.get<{ news: NewsItem[] }>('/api/news?limit=12')
+    api.get<{ news: NewsItem[] }>('/api/news?limit=12&gpt_only=1')
       .then((r) => setNews(r.news || []))
       .catch(() => setNews([]))
       .finally(() => setNewsLoading(false));
@@ -1939,10 +1942,14 @@ export default function Dashboard() {
           <div className="panel">
             <h2>📰 Новости рынка
               <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
-                      title="Обновить свежие новости: по текущей бумаге (с привязкой компания/отрасль/макро) и общий фон рынка"
+                      title="Обновить новости: только размеченные GPT (знак и тикеры), мусор не показываем"
                       onClick={loadNews} disabled={newsLoading}>{newsLoading ? '…' : '↻'}</button>
             </h2>
-            {news.length === 0 && !newsLoading && <p className="muted">Ленты молчат — обновите.</p>}
+            <p className="muted" style={{ margin: '0 0 6px', fontSize: 11 }}>
+              Только прогнанные через GPT — мусор отсеян. Пока разметки мало,
+              список пустой: запусти «🧠 Разобрать свежие новости» на вкладке «Новости».
+            </p>
+            {news.length === 0 && !newsLoading && <p className="muted">Размеченных GPT новостей пока нет — прогони ленту на вкладке «Новости».</p>}
             <ul className="news-mini">
               {news.map((n, i) => (
                 <li key={i}>
@@ -1957,6 +1964,14 @@ export default function Dashboard() {
                           {t.ticker} {t.tone > 0 ? '▲' : t.tone < 0 ? '▼' : '●'}
                         </span>
                       ))}
+                    </span>
+                  )}
+                  {/* вердикт GPT — список и так только из размеченного */}
+                  {n.gpt_sentiment && (
+                    <span className="news-mini-meta"
+                          title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
+                      {' '}· {n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}
+                      {n.gpt_tickers && n.gpt_tickers !== '-' ? ` → ${n.gpt_tickers}` : ''}
                     </span>
                   )}
                   <span className="news-mini-meta">{n.source} · {hhmm(n.ts)}</span>
