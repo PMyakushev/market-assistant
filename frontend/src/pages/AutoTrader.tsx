@@ -455,8 +455,12 @@ export default function AutoTrader() {
                         <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
                       </div>
                       {/* РАСКРЫТАЯ СТУПЕНЬ (v30.33.2): каждый тикер ступени с причиной.
-                          Причины переносятся по словам (владелец: «одной строкой всё») */}
-                      {f.rows?.length && funnelOpen === i && (
+                          Причины переносятся по словам (владелец: «одной строкой всё»).
+                          БАГ «0 отдельной строкой» (v30.33.5): f.rows?.length при
+                          ПУСТОМ списке = 0, и React рендерил эту цифру текстом —
+                          поэтому у «Совет КУПИТЬ/Позиции/Исполнено» вылезал ноль.
+                          Нужен строгий boolean, не число. */}
+                      {!!f.rows?.length && funnelOpen === i && (
                         <div style={{ margin: '2px 0 6px 218px', fontSize: 12, lineHeight: 1.5 }}>
                           {f.rows.slice(0, 40).map((r, j) => (
                             <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
