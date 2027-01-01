@@ -25,6 +25,10 @@ interface AgentStatus {
     session_interval: number; max_holding_hours: number }>;
   // шкала рисков (слайдер 0..100, 31.12)
   risk_level?: number; risk?: RiskProfile;
+  // ХОД ПРОГОНА (01.01): этапы воронки с процентом готовности
+  progress?: { ts: string; percent: number; running: boolean;
+    stages: { key: string; title: string; status: string; note: string;
+              started: string | null; done: string | null }[] };
 }
 interface Advice { ticker?: string; kind?: string; action?: string; confidence?: number;
   stop_loss_price?: number | null; take_profit_price?: number | null;
@@ -118,6 +122,7 @@ export default function AutoTrader() {
   const [limLoaded, setLimLoaded] = useState(false);
   // ВАЛЮТНЫЕ ЦЕПОЧКИ (01.01): пары и валютные бумаги. Тянем лениво — по
   // кнопке: анализ ходит за свечами по ~14 парам, на старте вкладки не нужен
+  const [progOpen, setProgOpen] = useState(true);
   const [ccyOpen, setCcyOpen] = useState(false);
   const [ccy, setCcy] = useState<CcyResp | null>(null);
   const [ccyErr, setCcyErr] = useState('');
@@ -284,6 +289,55 @@ export default function AutoTrader() {
           {!st?.last_run && <>Прогонов ещё не было — нажми «⟳ Прогон сейчас» и через пару минут журнал оживёт. </>}
           {st?.auto ? <>⚡ Автоторговля <b>вкл</b>: советы сами превращаются в ордера. </> : <>🛑 Автоторговля выкл: агент спит — запусти её кнопкой ниже. </>}
         </p>
+        {/* ===== ХОД ПРОГОНА ПО ЭТАПАМ (01.01, владелец: «этап такой-то,
+             готовность 50% из 100% — чтобы было видно, что работает, а не
+             висит») — раскрывающаяся линейка этапов воронки ===== */}
+        {st?.progress && !!st.progress.stages.length && (() => {
+          const pr = st.progress;
+          const dur = (s: { started: string | null; done: string | null }) => {
+            if (!s.started) return null;
+            const end = s.done ? Date.parse(s.done) : now;
+            const sec = Math.max(0, Math.round((end - Date.parse(s.started)) / 1000));
+            return sec < 60 ? `${sec} с` : `${Math.floor(sec / 60)} мин ${sec % 60} с`;
+          };
+          const icon = (s: string) =>
+            s === 'done' ? '✅' : s === 'run' ? '⏳' : s === 'error' ? '⛔' : '·';
+          const cls = (s: string) =>
+            s === 'done' ? 'buy' : s === 'run' ? 'hold' : s === 'error' ? 'block' : 'hold';
+          return (
+            <div style={{ borderTop: '1px solid var(--border)', marginTop: 10, paddingTop: 10 }}>
+              <div className="row" style={{ gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                <b style={{ cursor: 'pointer' }} onClick={() => setProgOpen(!progOpen)}>
+                  ⚙ Ход прогона {progOpen ? '▾' : '▸'}
+                </b>
+                <span className={`badge ${pr.running ? 'hold' : 'buy'}`}>
+                  {pr.running ? '⏳ идёт' : pr.percent >= 100 ? '✅ завершён' : 'ожидание'}
+                </span>
+                <span style={{ fontSize: 13 }}>готовность <b>{pr.percent}%</b> из 100%</span>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  обновляется каждые 15 с · начат {pr.ts.slice(11) || '—'}
+                </span>
+              </div>
+              <div style={{ height: 6, background: 'var(--border, rgba(127,127,127,.25))',
+                            borderRadius: 4, margin: '8px 0', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${pr.percent}%`,
+                              background: 'var(--green, #2e9e5b)', transition: 'width .5s' }} />
+              </div>
+              {progOpen && pr.stages.map((s) => {
+                const d = dur(s);
+                return (
+                  <div key={s.key} className="row" style={{ gap: 8, marginTop: 3, alignItems: 'baseline' }}>
+                    <span className={`badge ${cls(s.status)}`}>{icon(s.status)}</span>
+                    <b style={{ fontSize: 13, minWidth: 150 }}>{s.title}</b>
+                    {s.status === 'run' && <span className="muted" style={{ fontSize: 12 }}>идёт{d ? `, ${d}` : '…'}</span>}
+                    {s.status === 'done' && d && <span className="muted" style={{ fontSize: 12 }}>{d}</span>}
+                    {s.note && <span className="muted" style={{ fontSize: 12, flex: 1 }}>{s.note}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         {/* ===== РЕЖИМЫ ТОРГОВЛИ (волна 25 → 30): спиннер только на нажатой ===== */}
         {st?.modes && (
           <div style={{ margin: '10px 0 4px' }}>

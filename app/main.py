@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import threading
+import traceback
 import time as _time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -42,7 +43,8 @@ from .database import (add_agent_trade, add_journal_review, agent_trades_list,
                        create_news, forecasts_list, init_db,
                        last_journal_review, load_market_candles,
                        market_candles_stats, news_gpt_map, news_list_unmarked,
-                       news_of_day, news_normalize_pool, save_llm_answer,
+                       news_of_day, news_normalize_pool, news_purge_stale,
+                       save_llm_answer,
                        save_news_gpt,
                        store_candles, upsert_market_candles)
 from .forecast_journal import (accuracy as forecast_accuracy,
@@ -100,6 +102,16 @@ def _init_db() -> None:
             log.info("Нормализовано записей новостей: %s", n)
     except Exception as exc:  # noqa: BLE001 — чистка не роняет старт
         log.warning("news normalize: %s", exc)
+    # КОРЗИНА НЕ ДОЛЖНА КОПИТЬСЯ (01.01, владелец: «всегда много, старые
+    # сводки — дропнуть»): неразмеченные старше 48 ч и дайджесты старого
+    # формата удаляются на каждом старте — разборщик не тонет в старье.
+    try:
+        p = news_purge_stale(conn)
+        if p["digests"] or p["stale"]:
+            log.info("Корзина новостей: дропнуто дайджестов %s, устаревших %s",
+                     p["digests"], p["stale"])
+    except Exception as exc:  # noqa: BLE001 — чистка не роняет старт
+        log.warning("news purge stale: %s", exc)
     conn.close()
     log.info("БД готова: %s", config.DB_PATH)
     threading.Thread(target=_collector_loop, daemon=True,
@@ -535,7 +547,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.4 (01.01 поздний вечер. ВАЛЮТНЫЕ ЦЕПОЧКИ: новая панель «💱 Валютные цепочки» в автоторговле (GET /api/currency/chains, app/currency_chains.py) — анализ всех биржевых пар (курс, 7/30 дней, ATR, прогноз конуса 3д) и цепочек RUB→валюта→бумага→валюта→RUB: EV = (1+ход бумаги)×(1+ход пары)−издержки круга 1.4%; USD/EUR честно помечены «пара не торгуется». ПРЕДЫДУЩЕЕ v31.01.3: скан весь рынок (убраны фильтры apiTrade/forQualInvestor/валюты, кэш universe_cache_v3.json), busy_timeout 5с→30с («database is locked»), трейсы журнала точности и разбора корзины новостей, журнал прогнозов под графиком со слайдером и сортировкой)"
+APP_VERSION = "v31.01.5 (01.01 ночь. ХОД ПРОГОНА: раскрывающаяся линейка этапов «⚙ Ход прогона» в автоторговле — Счёт и рынок / Скан биржи / Сборка воронки / Анализ кандидатов / Анализ позиций / Журнал и трейс, готовность % из 100%, секунды на этапе — видно, что работает, а не висит. КОРЗИНА НОВОСТЕЙ: чистка на старте — неразмеченные старше 48 ч и дайджесты старого формата («Сводка…», «Итог дня»…) удаляются, разборщик не тонет в старье; падение разбора (NoneType.get 01.01 17:11–17:25) теперь пишет полный traceback в трейс. ПРЕДЫДУЩЕЕ v31.01.4: панель «💱 Валютные цепочки»)"
 
 
 @app.get("/api/health")
@@ -2008,6 +2020,7 @@ def _self_improve_bg(rows: list[tuple]) -> None:
 def _agent_cycle() -> dict:
     """Один прогон автопилота: портфель + подборка + совет по каждой бумаге."""
     global _FORCE_FULL_SCAN
+    agent.stage_reset()   # линейка этапов для панели «Ход прогона»
     entry: dict = {"cash": None, "market_trend": None, "advice": [],
                    "mode": agent.current_mode()}   # режим (волна 25)
     # СТАТУС GPT В ПРОГОНЕ (30.12, владелец: «вопросы не уходят — в журнале
@@ -2028,6 +2041,7 @@ def _agent_cycle() -> dict:
             entry["gpt"] = "не подключён — вопросы не уйдут (вкладка 🧠 GPT → Подключить)"
     else:
         entry["gpt"] = "подключён — при сделке спросит"
+    agent.stage_start("wallet")
     try:
         pf = _client().get_portfolio()
         entry["cash"] = round(pf.get("available_cash_rub", 0.0), 2)
@@ -2035,6 +2049,7 @@ def _agent_cycle() -> dict:
             {"ticker": p.get("ticker"), "pnl": p.get("unrealized_pnl_rub")}
             for p in pf.get("positions", [])]
     except Exception as exc:  # noqa: BLE001 — без счёта прогон бессмыслен
+        agent.stage_fail("wallet", str(exc))
         entry["error"] = f"портфель: {exc}"
         _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
                     "mode": entry.get("mode"), "error": entry["error"]})
@@ -2047,6 +2062,9 @@ def _agent_cycle() -> dict:
         all_news = fetch_news(feeds=_parse_feeds())
     except Exception:  # noqa: BLE001
         all_news = []
+    agent.stage_done("wallet", f"касса {entry.get('cash') or 0} ₽, "
+                               f"рынок {entry.get('market_trend') or '?'}, "
+                               f"новостей {len(all_news)}")
     regime_trend = entry.get("market_trend")
     cash = entry.get("cash") or 0.0
     owned = {p.get("ticker") for p in pf.get("positions", []) if p.get("ticker")}
@@ -2064,7 +2082,10 @@ def _agent_cycle() -> dict:
             _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
                         "mode": entry.get("mode"),
                         "note": "конвейер day: большой прогон (полный скан)"})
+        agent.stage_start("scan")
         rec = _shortlist_load(cash)
+        agent.stage_done("scan", f"скан {int(rec.get('scanned') or 0)} бумаг, "
+                                 f"в выборке {len(rec.get('picks') or [])}")
         # ПРОЗРАЧНОСТЬ СКАНА (30.12, владелец: «почему всего 3 бумаги?») —
         # скан идёт по ВСЕЙ бирже, но в совет попадают топ-3 кандидата,
         # которые ещё и по карману (лот ≤ свободная касса). Цифры — в прогон.
@@ -2093,6 +2114,7 @@ def _agent_cycle() -> dict:
         # ротация по всему рынку, владелец 30.12: «по кругу, по всему рынку»).
         candidates = []
         decisions: list[dict] = []   # судьба каждой бумаги — в трейс-лог
+        agent.stage_start("funnel")
         for p in rec["picks"]:
             tk = p["ticker"]
             why = None
@@ -2135,8 +2157,13 @@ def _agent_cycle() -> dict:
                 return {"ticker": p["ticker"], "kind": "buy", "error": str(exc)}
 
         if candidates:
+            agent.stage_done("funnel", f"кандидатов {len(candidates)} "
+                                       f"из {len(rec.get('picks') or [])}")
+            agent.stage_start("advice")
             with ThreadPoolExecutor(max_workers=_hw_workers(minimum=4)) as pool:
                 entry["advice"].extend(pool.map(_adv, candidates))
+            agent.stage_done("advice",
+                             f"советов {len(entry.get('advice') or [])}")
             # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
             # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
             # (бумага возвращалась каждые полчаса, «по кругу одно и то же»)
@@ -2151,6 +2178,7 @@ def _agent_cycle() -> dict:
         # — кандидаты покрываются им автоматически, а дубль source="agent"
         # задваивал тот же тикер в счёте точности.
     except Exception as exc:  # noqa: BLE001
+        agent.stage_fail("scan", str(exc))
         entry["error"] = entry.get("error") or f"подборка: {exc}"
     # Позиции портфеля — тоже параллельно (свечи+новости+LLM независимы)
     _positions = [p for p in pf.get("positions", []) if p.get("ticker")]
@@ -2168,8 +2196,10 @@ def _agent_cycle() -> dict:
                     "reason": f"анализ не удался ({exc}) — держим"}
 
     if _positions:
+        agent.stage_start("positions")
         with ThreadPoolExecutor(max_workers=_hw_workers(minimum=4)) as pool:
             entry["advice"].extend(pool.map(_adv_have, _positions))
+        agent.stage_done("positions", f"позиций {len(_positions)}")
     # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): раз в
     # сутки или после ≥5 новых закрытых сделок модель пишет уроки и обновляет
     # свой меморандум правил — в фоне, прогон не ждёт
@@ -2182,6 +2212,7 @@ def _agent_cycle() -> dict:
         pass
     # ТРЕЙС «ВСЕГО И ВСЯ»: полная решающая цепочка прогона одним JSON-рядом
     # (скан, судьба каждого кандидата, советы, GPT-вердикты — см. _trace_run)
+    agent.stage_start("finish")
     _trace_run({
         "ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
         "mode": entry.get("mode"), "cash": entry.get("cash"),
@@ -2203,6 +2234,8 @@ def _agent_cycle() -> dict:
     # работает и плановый цикл _news_gpt_classify_loop.
     threading.Thread(target=_news_classify_after_cycle, daemon=True,
                      name="news-classify").start()
+    agent.stage_done("finish", f"советов всего {len(entry.get('advice') or [])}, "
+                               f"ошибка: {'да' if entry.get('error') else 'нет'}")
     return entry
 
 
@@ -2214,7 +2247,7 @@ def _news_classify_after_cycle() -> None:
     if not _NEWS_CLASSIFY_BUSY.acquire(blocking=False):
         return                     # прошлый прогон ещё идёт — плановый цикл доберёт
     try:
-        res = _run_news_gpt_classify()
+        res = _run_news_gpt_classify() or {}
         # v31.01.3: результат в трейс — раньше «новости копятся, а почему
         # не разобраны» было не видно (GPT недоступен / не распарсился и пр.)
         _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
@@ -2223,9 +2256,12 @@ def _news_classify_after_cycle() -> None:
                             f"/{res.get('total') or 0}, в мусор {res.get('empty') or 0}"
                             + (f", причина: {res.get('error')}" if res.get("error") else "")})
     except Exception as exc:  # noqa: BLE001 — новости не роняют автопилот
-        log.warning("news classify after cycle: %s", exc)
+        # v31.01.5: traceback в трейс — «NoneType object has no attribute get»
+        # (01.01 17:11/17:13/17:25) без стека не называла строку
+        log.warning("news classify after cycle:\n%s", traceback.format_exc())
         _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
-                    "error": f"разбор корзины новостей: {exc}"})
+                    "error": f"разбор корзины новостей: {exc}",
+                    "tb": traceback.format_exc()[-1200:]})
     finally:
         _NEWS_CLASSIFY_BUSY.release()
 

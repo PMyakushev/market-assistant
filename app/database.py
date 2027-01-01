@@ -426,6 +426,39 @@ def news_normalize_pool(conn, note_max: int = 120) -> int:
     return touched
 
 
+def news_purge_stale(conn, hours: int = 48) -> dict:
+    """Чистка корзины новостей (01.01, владелец: «корзина всегда полная,
+    попадаются сводки старого формата — дропнуть»).
+
+      1. НЕразмеченные старше `hours` часов — удаляются: их GPT-окно
+         пропущено (разбор падал / GPT вернул мусор), копить их незачем —
+         они вечно занимали очередь и «корзина никогда не пустеет».
+      2. НЕразмеченные дайджесты старого формата («Сводка …», «Итог дня»,
+         «Обзор», «digest», «Рынок за …») — это генеренные сводки, а не
+         новости: дропаем независимо от возраста.
+
+    Размеченные записи (уже в «Направлении») не трогаются.
+    """
+    ensure_news_gpt_columns(conn)
+    # SQLite UPPER() не знает кириллицу — паттерны в обоих регистрах
+    like = ["Сводка%", "сводка%", "Итог дня%", "итог дня%", "Обзор%",
+            "обзор%", "Дайджест%", "дайджест%", "digest%", "Digest%",
+            "Рынок за%", "рынок за%"]
+    where_like = " OR ".join("title LIKE ?" for _ in like)
+    cur1 = conn.execute(
+        f"DELETE FROM news WHERE (gpt_sentiment IS NULL OR gpt_sentiment = '') "
+        f"AND ({where_like})", like)
+    digests = cur1.rowcount or 0
+    cur2 = conn.execute(
+        "DELETE FROM news WHERE (gpt_sentiment IS NULL OR gpt_sentiment = '') "
+        "AND ts IS NOT NULL AND ts != '' AND "
+        "julianday('now', 'localtime') - julianday(ts) > ?", (hours / 24.0,))
+    stale = cur2.rowcount or 0
+    if digests or stale:
+        conn.commit()
+    return {"digests": digests, "stale": stale}
+
+
 def news_list_unmarked(conn, limit: int = 100) -> list[dict]:
     """Пул для классификации GPT: новости копилки БЕЗ вердикта (свежие сверху).
 

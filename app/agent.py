@@ -502,6 +502,81 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
     return status()
 
 
+# ===== ХОД ПРОГОНА ПО ЭТАПАМ (01.01, владелец: «этап такой-то, готовность
+# 50% из 100% — чтобы было видно, что работает, а не висит») =====
+# Линейка этапов одного прогона: runner (main._agent_cycle) отмечает
+# начало/конец каждого, status() отдаёт текущее состояние фронту.
+STAGES: list[tuple[str, str]] = [
+    ("wallet", "Счёт и рынок"),      # портфель, режим рынка, ленты новостей
+    ("scan", "Скан биржи"),          # весь рынок, конус по каждой бумаге
+    ("funnel", "Сборка воронки"),    # кандидаты по карману, отсеяные с причинами
+    ("advice", "Анализ кандидатов"), # свечи+новости+LLM по каждому кандидату
+    ("positions", "Анализ позиций"), # что уже в портфеле — держать/продать
+    ("finish", "Журнал и трейс"),    # запись прогона, разбор новостей в фоне
+]
+
+_progress: dict = {}                # {"ts", "stages": {key: {...}}}
+_progress_lock = threading.Lock()
+
+
+def stage_reset() -> None:
+    with _progress_lock:
+        _progress.clear()
+        _progress["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _progress["stages"] = {k: {"title": t, "status": "wait", "note": "",
+                                   "started": None, "done": None}
+                               for k, t in STAGES}
+
+
+def _stage_set(key: str, st: str, note: str = "") -> None:
+    now = datetime.now().isoformat(timespec="seconds")
+    with _progress_lock:
+        stages = _progress.setdefault(
+            "stages", {k: {"title": t, "status": "wait", "note": "",
+                           "started": None, "done": None} for k, t in STAGES})
+        if not _progress.get("ts"):
+            _progress["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        row = stages.setdefault(key, {"title": dict(STAGES).get(key, key),
+                                      "status": "wait", "note": "",
+                                      "started": None, "done": None})
+        row["status"] = st
+        if note:
+            row["note"] = note[:160]
+        if st == "run" and not row.get("started"):
+            row["started"] = now
+        if st in ("done", "error"):
+            row["done"] = now
+
+
+def stage_start(key: str, note: str = "") -> None:
+    _stage_set(key, "run", note)
+
+
+def stage_done(key: str, note: str = "") -> None:
+    _stage_set(key, "done", note)
+
+
+def stage_fail(key: str, note: str = "") -> None:
+    _stage_set(key, "error", note)
+
+
+def progress_status() -> dict:
+    """Снимок хода прогона: список этапов со статусами + % готовности.
+
+    Готовность = доля ЗАВЕРШЁННЫХ этапов; идущий этап не добирает проценты,
+    зато виден с секундами — «Анализ кандидатов: идёт, 43 с»."""
+    with _progress_lock:
+        stages = [dict(_progress["stages"][k], key=k)
+                  for k, _ in STAGES if k in _progress.get("stages", {})]
+        ts = _progress.get("ts", "")
+    if not stages:
+        return {"ts": "", "percent": 0, "running": False, "stages": []}
+    done_n = sum(1 for s in stages if s["status"] == "done")
+    running = any(s["status"] == "run" for s in stages)
+    return {"ts": ts, "percent": round(done_n * 100.0 / len(stages)),
+            "running": running, "stages": stages}
+
+
 def status() -> dict:
     mp = MODES.get(_mode, MODES["day"])
     from . import risk_profile
@@ -525,6 +600,9 @@ def status() -> dict:
                       "max_holding_hours": v["max_holding_hours"]}
                   for k, v in MODES.items()},
     }
+    # ХОД ПРОГОНА (01.01, владелец: «чтобы было видно, что работает,
+    # а не висит»): этапы воронки с процентом готовности
+    out["progress"] = progress_status()
     # ШКАЛА РИСКОВ (31.12): слайдер 0..100 + эффективный профиль предохранителей
     try:
         out["risk_level"] = _risk_level
