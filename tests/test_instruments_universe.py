@@ -62,8 +62,12 @@ def test_universe_filters_and_dedup():
     assert "SBER" in tickers and "LQDT" in tickers and "CNYRUB_TOM" in tickers
     assert "BRZ6" in tickers and "SU26238RMFS4" in tickers
     assert "USD123" not in tickers          # не рубль
-    assert "USD000UTSTOM" not in tickers    # api_trade_available_flag = False
-    assert "EVRZ" not in tickers            # урок 30.12: только для квалов
+    # v31.01.2: неторгуемые/неквал БОЛЬШЕ НЕ выбрасываются — остаются с метками
+    # (владелец: «в выборке 235, должно быть больше» — скан идёт по всему рынку)
+    by_t = {i["ticker"]: i for i in items}
+    assert by_t["USD000UTSTOM"]["api_trade"] is False
+    assert by_t["EVRZ"]["for_qi"] is True
+    assert by_t["SBER"]["api_trade"] is True and by_t["SBER"]["for_qi"] is False
     assert all(set(i) >= {"ticker", "figi", "type", "lot"} for i in items)
     assert len(tickers) == len(set(tickers))          # дедуп
     types = {i["ticker"]: i["type"] for i in items}

@@ -209,6 +209,9 @@ export default function Dashboard() {
   const [fcAcc, setFcAcc] = useState<FcAccuracy | null>(null);
   const [fcHist, setFcHist] = useState<FcJournalRow[]>([]);
   const [fjBusy, setFjBusy] = useState(false);
+  // сортировка таблицы точности по тикерам (v31.01.2, владелец: «где
+  // получается предсказывать лучше, где хуже»)
+  const [accSort, setAccSort] = useState<'best' | 'worst' | 'points'>('best');
 
   const loadFcJournal = useCallback(() => {
     api.get<FcAccuracy>('/api/forecast/accuracy').then(setFcAcc).catch(() => setFcAcc(null));
@@ -1912,6 +1915,161 @@ export default function Dashboard() {
               появится с открытием торгов.
             </p>
           </div>
+          <div className="panel">
+            <h2>📓 Журнал прогнозов
+              <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
+                      title="Сверить все открытые прогнозы с фактическими свечами: пришла свеча за прогнозный день — ставим вердикт (попали ли в коридор, угадали ли направление). Также сверка идёт автоматически каждые 30 минут."
+                      onClick={verifyForecasts} disabled={fjBusy}>{fjBusy ? '⏳' : '↻ сверить'}</button>
+            </h2>
+            <div style={PLAIN_BOX}>
+              <b>Простыми словами:</b> дневник прогнозов. Каждый прогноз (конус
+              «куда пойдёт», свечи-призраки, мнение GPT) записывается в базу, а через
+              1–3 дня сверяется с реальной ценой: попали или нет. Копилка ошибок
+              нужна для самообучения — если коридор постоянно узкий, он сам
+              расширяется, если направление постоянно мимо — модель калибруется.
+            </div>
+            {!fcAcc || fcAcc.points_total === 0 ? (
+              <p className="muted">Журнал копится сам: каждый прогноз (свечи-призраки,
+                конус «Куда пойдёт», выручка позиций) записывается в базу, а через
+                1–3 дня сверяется с реальной ценой. Чем больше проверено — тем точнее
+                калибровка коридора и тренда.</p>
+            ) : (
+              <div>
+                <TickerHeadline acc={fcAcc} />
+                <div className="winrate-line">
+                  <span className={`badge ${fcAcc["hit_rate_%"] != null && fcAcc["hit_rate_%"] >= 60 ? 'buy' : 'sell'}`}
+                        title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
+                    {fcAcc["hit_rate_%"]}%
+                  </span>
+                  <span className="muted"><b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> (внутри конуса ±1σ)</span>
+                </div>
+                <div className="winrate-line">
+                  <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
+                        title="Доля точек, где направление (вверх/вниз относительно цены на момент прогноза) угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
+                    {fcAcc["dir_rate_%"]}%
+                  </span>
+                  <span className="muted"><b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> (монета = 50%)</span>
+                </div>
+                {fcAcc.correction_note && (
+                  <p className="muted" style={{ fontSize: 12, marginTop: 4 }}
+                     title="Автокоррекция: множители вычислены по проверенным фактам и применяются ко всем новым прогнозам этого тикера">
+                    ⚙️ Самокоррекция: {fcAcc.correction_note}
+                  </p>
+                )}
+                {/* ИЗ КАКИХ ТИКЕРОВ — прямо над таблицей */}
+                <TickerCoverage by={fcAcc.by_ticker} points={fcAcc.points_total} onSelect={setTicker} />
+                {/* ТОЧНОСТЬ ПО КАЖДОМУ ТИКЕРУ (01.01, владелец: «я думал этот
+                    анализ есть по каждому тикеру?» — он есть, но раньше в API
+                    калибровка перезаписывала точность и до фронта не доезжала) */}
+                {fcAcc.by_ticker && Object.keys(fcAcc.by_ticker).length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ fontSize: 13, marginBottom: 4 }}>
+                      <b>По каждому тикеру:</b>{' '}
+                      <span className="period-btns" style={{ marginLeft: 6 }}>
+                        <button className={accSort === 'best' ? 'period-btn active' : 'period-btn'}
+                                title="Сверху — тикеры, где прогноз сбывается чаще: им доверять можно"
+                                onClick={() => setAccSort('best')}>🏆 где лучше</button>
+                        <button className={accSort === 'worst' ? 'period-btn active' : 'period-btn'}
+                                title="Сверху — тикеры, где модель ошибается чаще: их прогнозам доверять нельзя"
+                                onClick={() => setAccSort('worst')}>📉 где хуже</button>
+                        <button className={accSort === 'points' ? 'period-btn active' : 'period-btn'}
+                                title="Сверху — тикеры с наибольшим числом проверенных прогнозных точек"
+                                onClick={() => setAccSort('points')}>самые проверенные</button>
+                      </span>
+                    </div>
+                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
+                          <th style={{ padding: '3px 8px' }}>тикер</th>
+                          <th title="v30.33.2: уровень ПРОГНОЗОВ (один прогноз на 3 дня = одна единица). Тикер верно, если большинство прогнозов сбылось — это главная цифра модели.">прогнозы целиком</th>
+                          <th>прогноз сбылся</th>
+                          <th>верная сторона</th>
+                          <th title="Личная калибровка коридора: множитель, на который расширяется/сужается конус прогноза ЭТОГО тикера. От 10 проверенных точек; пока меньше — глобальная.">коридор</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(fcAcc.by_ticker)
+                          .sort((a, b) => {
+                            if (accSort === 'points') return b[1].points - a[1].points;
+                            const ra = a[1]["hit_rate_%"] ?? 0;
+                            const rb = b[1]["hit_rate_%"] ?? 0;
+                            if (rb !== ra) return accSort === 'best' ? rb - ra : ra - rb;
+                            return b[1].points - a[1].points;   // равные проценты — больше точек выше
+                          })
+                          .map(([tk, t]) => {
+                            const cal = fcAcc.tickers?.[tk];
+                            const personal = cal && cal.n >= 10;
+                            return (
+                              <tr key={tk} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
+                                  onClick={() => setTicker(tk)}
+                                  title={`Клик — открыть ${tk} в анализе`}>
+                                <td style={{ padding: '3px 8px' }}>
+                                  <b title={tickerHint(tk) || undefined}>{ACC_TICKER_LABEL[tk] ?? tk}</b>
+                                </td>
+                                <td title="Прогнозы целиком (один прогноз на 3 дня = одна единица): сбылось из всего">
+                                  {t.forecasts ? (
+                                    <>
+                                      <span className={`badge ${(t.forecasts_ok ?? 0) * 2 >= t.forecasts ? 'buy' : 'sell'}`}
+                                            style={{ fontSize: 11 }}>
+                                        {t.forecasts_ok ?? 0}/{t.forecasts}
+                                      </span>
+                                      {' '}<span className="muted">сторона {t.forecasts_dir_ok ?? 0}/{t.forecasts}</span>
+                                    </>
+                                  ) : <span className="muted">—</span>}
+                                </td>
+                                <td>
+                                  <span className={`badge ${t["hit_rate_%"] >= 60 ? 'buy' : t["hit_rate_%"] >= 40 ? 'hold' : 'sell'}`}
+                                        style={{ fontSize: 11 }}>
+                                    {t["hit_rate_%"]}%
+                                  </span>
+                                  {' '}<span className="muted">{t.hits ?? '—'} из {t.points}</span>
+                                </td>
+                                <td>
+                                  <span className={`badge ${t["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
+                                        style={{ fontSize: 11 }}>
+                                    {t["dir_rate_%"]}%
+                                  </span>
+                                  {' '}<span className="muted">{t.dirs ?? '—'} из {t.points}</span>
+                                </td>
+                                <td className="muted"
+                                    title={personal ? `Личная калибровка ${tk}: коридор ×${cal!.band_mult}, тренд ×${cal!.drift_scale}` : 'Мало точек (<10) — берётся глобальная калибровка'}>
+                                  {personal ? `×${cal!.band_mult} личный` : '×глобальный'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                    <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                      «Прогноз сбылся» — факт остался в конусе (норма ~68%); «верная сторона» —
+                      цена пошла туда, куда прогноз качал (норма — лучше монеты 50%). С 10
+                      проверенных точек у тикера появляется ЛИЧНАЯ калибровка коридора.
+                    </div>
+                  </div>
+                )}
+                <div style={{ marginTop: 8 }}>
+                  {fcHist.filter((f) => f.verdicts && f.verdicts.some((v) => v.actual != null)).slice(0, 8).map((f) => {
+                    const vs = (f.verdicts || []).filter((v) => v.actual != null);
+                    const hits = vs.filter((v) => v.in_corridor).length;
+                    const dirs = vs.filter((v) => v.dir_ok).length;
+                    const last = vs[vs.length - 1];
+                    return (
+                      <div key={f.id} className="bucket-line"
+                           title={`Прогноз от ${f.base_date} (${f.trend === 'up' ? 'вверх' : f.trend === 'down' ? 'вниз' : 'боковик'}, ${f.source}):\n` +
+                             vs.map((v) => `${v.date}: ждали ${v.center}, факт ${v.actual} (${v["dev_%"] > 0 ? '+' : ''}${v["dev_%"]}%), ${v.in_corridor ? 'в коридоре ✓' : 'вне коридора ✗'}`).join('\n')}>
+                        <span style={{ minWidth: 52 }}><b title={tickerHint(f.ticker) || undefined}>{f.ticker}</b> <span className="muted" style={{ fontSize: 11 }}>{f.base_date.slice(5)}</span></span>
+                        <span style={{ fontSize: 12 }}>
+                          {f.status === 'done' ? '✔' : '⏳'} {hits}/{vs.length} кор · {dirs}/{vs.length} напр
+                          {last && <span className="muted"> · факт {last.actual} ({last["dev_%"] > 0 ? '+' : ''}{last["dev_%"]}%)</span>}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
         </div>
 
         <div className="cockpit-side">
@@ -2132,141 +2290,6 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="panel">
-            <h2>📓 Журнал прогнозов
-              <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
-                      title="Сверить все открытые прогнозы с фактическими свечами: пришла свеча за прогнозный день — ставим вердикт (попали ли в коридор, угадали ли направление). Также сверка идёт автоматически каждые 30 минут."
-                      onClick={verifyForecasts} disabled={fjBusy}>{fjBusy ? '⏳' : '↻ сверить'}</button>
-            </h2>
-            <div style={PLAIN_BOX}>
-              <b>Простыми словами:</b> дневник прогнозов. Каждый прогноз (конус
-              «куда пойдёт», свечи-призраки, мнение GPT) записывается в базу, а через
-              1–3 дня сверяется с реальной ценой: попали или нет. Копилка ошибок
-              нужна для самообучения — если коридор постоянно узкий, он сам
-              расширяется, если направление постоянно мимо — модель калибруется.
-            </div>
-            {!fcAcc || fcAcc.points_total === 0 ? (
-              <p className="muted">Журнал копится сам: каждый прогноз (свечи-призраки,
-                конус «Куда пойдёт», выручка позиций) записывается в базу, а через
-                1–3 дня сверяется с реальной ценой. Чем больше проверено — тем точнее
-                калибровка коридора и тренда.</p>
-            ) : (
-              <div>
-                <TickerHeadline acc={fcAcc} />
-                <div className="winrate-line">
-                  <span className={`badge ${fcAcc["hit_rate_%"] != null && fcAcc["hit_rate_%"] >= 60 ? 'buy' : 'sell'}`}
-                        title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
-                    {fcAcc["hit_rate_%"]}%
-                  </span>
-                  <span className="muted"><b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> (внутри конуса ±1σ)</span>
-                </div>
-                <div className="winrate-line">
-                  <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
-                        title="Доля точек, где направление (вверх/вниз относительно цены на момент прогноза) угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
-                    {fcAcc["dir_rate_%"]}%
-                  </span>
-                  <span className="muted"><b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> (монета = 50%)</span>
-                </div>
-                {fcAcc.correction_note && (
-                  <p className="muted" style={{ fontSize: 12, marginTop: 4 }}
-                     title="Автокоррекция: множители вычислены по проверенным фактам и применяются ко всем новым прогнозам этого тикера">
-                    ⚙️ Самокоррекция: {fcAcc.correction_note}
-                  </p>
-                )}
-                {/* ИЗ КАКИХ ТИКЕРОВ — прямо над таблицей */}
-                <TickerCoverage by={fcAcc.by_ticker} points={fcAcc.points_total} onSelect={setTicker} />
-                {/* ТОЧНОСТЬ ПО КАЖДОМУ ТИКЕРУ (01.01, владелец: «я думал этот
-                    анализ есть по каждому тикеру?» — он есть, но раньше в API
-                    калибровка перезаписывала точность и до фронта не доезжала) */}
-                {fcAcc.by_ticker && Object.keys(fcAcc.by_ticker).length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <div style={{ fontSize: 13, marginBottom: 4 }}><b>По каждому тикеру:</b></div>
-                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
-                          <th style={{ padding: '3px 8px' }}>тикер</th>
-                          <th title="v30.33.2: уровень ПРОГНОЗОВ (один прогноз на 3 дня = одна единица). Тикер верно, если большинство прогнозов сбылось — это главная цифра модели.">прогнозы целиком</th>
-                          <th>прогноз сбылся</th>
-                          <th>верная сторона</th>
-                          <th title="Личная калибровка коридора: множитель, на который расширяется/сужается конус прогноза ЭТОГО тикера. От 10 проверенных точек; пока меньше — глобальная.">коридор</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.entries(fcAcc.by_ticker)
-                          .sort((a, b) => b[1].points - a[1].points)
-                          .map(([tk, t]) => {
-                            const cal = fcAcc.tickers?.[tk];
-                            const personal = cal && cal.n >= 10;
-                            return (
-                              <tr key={tk} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
-                                  onClick={() => setTicker(tk)}
-                                  title={`Клик — открыть ${tk} в анализе`}>
-                                <td style={{ padding: '3px 8px' }}>
-                                  <b title={tickerHint(tk) || undefined}>{ACC_TICKER_LABEL[tk] ?? tk}</b>
-                                </td>
-                                <td title="Прогнозы целиком (один прогноз на 3 дня = одна единица): сбылось из всего">
-                                  {t.forecasts ? (
-                                    <>
-                                      <span className={`badge ${(t.forecasts_ok ?? 0) * 2 >= t.forecasts ? 'buy' : 'sell'}`}
-                                            style={{ fontSize: 11 }}>
-                                        {t.forecasts_ok ?? 0}/{t.forecasts}
-                                      </span>
-                                      {' '}<span className="muted">сторона {t.forecasts_dir_ok ?? 0}/{t.forecasts}</span>
-                                    </>
-                                  ) : <span className="muted">—</span>}
-                                </td>
-                                <td>
-                                  <span className={`badge ${t["hit_rate_%"] >= 60 ? 'buy' : t["hit_rate_%"] >= 40 ? 'hold' : 'sell'}`}
-                                        style={{ fontSize: 11 }}>
-                                    {t["hit_rate_%"]}%
-                                  </span>
-                                  {' '}<span className="muted">{t.hits ?? '—'} из {t.points}</span>
-                                </td>
-                                <td>
-                                  <span className={`badge ${t["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
-                                        style={{ fontSize: 11 }}>
-                                    {t["dir_rate_%"]}%
-                                  </span>
-                                  {' '}<span className="muted">{t.dirs ?? '—'} из {t.points}</span>
-                                </td>
-                                <td className="muted"
-                                    title={personal ? `Личная калибровка ${tk}: коридор ×${cal!.band_mult}, тренд ×${cal!.drift_scale}` : 'Мало точек (<10) — берётся глобальная калибровка'}>
-                                  {personal ? `×${cal!.band_mult} личный` : '×глобальный'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                    <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                      «Прогноз сбылся» — факт остался в конусе (норма ~68%); «верная сторона» —
-                      цена пошла туда, куда прогноз качал (норма — лучше монеты 50%). С 10
-                      проверенных точек у тикера появляется ЛИЧНАЯ калибровка коридора.
-                    </div>
-                  </div>
-                )}
-                <div style={{ marginTop: 8 }}>
-                  {fcHist.filter((f) => f.verdicts && f.verdicts.some((v) => v.actual != null)).slice(0, 8).map((f) => {
-                    const vs = (f.verdicts || []).filter((v) => v.actual != null);
-                    const hits = vs.filter((v) => v.in_corridor).length;
-                    const dirs = vs.filter((v) => v.dir_ok).length;
-                    const last = vs[vs.length - 1];
-                    return (
-                      <div key={f.id} className="bucket-line"
-                           title={`Прогноз от ${f.base_date} (${f.trend === 'up' ? 'вверх' : f.trend === 'down' ? 'вниз' : 'боковик'}, ${f.source}):\n` +
-                             vs.map((v) => `${v.date}: ждали ${v.center}, факт ${v.actual} (${v["dev_%"] > 0 ? '+' : ''}${v["dev_%"]}%), ${v.in_corridor ? 'в коридоре ✓' : 'вне коридора ✗'}`).join('\n')}>
-                        <span style={{ minWidth: 52 }}><b title={tickerHint(f.ticker) || undefined}>{f.ticker}</b> <span className="muted" style={{ fontSize: 11 }}>{f.base_date.slice(5)}</span></span>
-                        <span style={{ fontSize: 12 }}>
-                          {f.status === 'done' ? '✔' : '⏳'} {hits}/{vs.length} кор · {dirs}/{vs.length} напр
-                          {last && <span className="muted"> · факт {last.actual} ({last["dev_%"] > 0 ? '+' : ''}{last["dev_%"]}%)</span>}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
