@@ -3,6 +3,7 @@
 // исполнено и почему отклонено) и журнал сделок с чистым итогом (− комиссия).
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { ensureInstruments, tickerHint } from '../tickers';
 
 interface RiskProfile {
   level: number; title: string; short: string; desc: string;
@@ -148,6 +149,8 @@ export default function AutoTrader() {
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
+  // СПРАВОЧНИК ТИКЕРОВ (v30.33.4): подсказки «что это за бумага» при наведении
+  useEffect(() => { ensureInstruments(); }, []);
   // ЖИВОЙ ПУЛЬС: обновляем каждые 15 с — вкладка сама показывает, что
   // автоторговля дышит (прогон идёт / сколько до следующего / что сделал)
   useEffect(() => {
@@ -452,12 +455,17 @@ export default function AutoTrader() {
                         <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
                       </div>
                       {/* РАСКРЫТАЯ СТУПЕНЬ (v30.33.2): каждый тикер ступени с причиной.
-                          Причины переносятся по словам (владелец: «одной строкой всё») */}
-                      {f.rows?.length && funnelOpen === i && (
+                          Причины переносятся по словам (владелец: «одной строкой всё»).
+                          БАГ «0 отдельной строкой» (v30.33.5): f.rows?.length при
+                          ПУСТОМ списке = 0, и React рендерил эту цифру текстом —
+                          поэтому у «Совет КУПИТЬ/Позиции/Исполнено» вылезал ноль.
+                          Нужен строгий boolean, не число. */}
+                      {!!f.rows?.length && funnelOpen === i && (
                         <div style={{ margin: '2px 0 6px 218px', fontSize: 12, lineHeight: 1.5 }}>
                           {f.rows.slice(0, 40).map((r, j) => (
                             <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                              <b style={{ flex: '0 0 64px' }}>{r.t}</b>
+                              <b style={{ flex: '0 0 64px' }}
+                                 title={tickerHint(r.t) || undefined}>{r.t}</b>
                               <span className="muted" style={{ flex: 1, minWidth: 0,
                                                                overflowWrap: 'anywhere' }}>
                                 {r.sub}
@@ -640,7 +648,8 @@ export default function AutoTrader() {
             </div>
             {(e.advice || []).map((a, j) => (
               <div key={j} className="row" style={{ gap: 8, marginTop: 4, alignItems: 'baseline' }}>
-                <span className={`badge ${actionBadge(a.action)}`}>{actionRu(a.action, a.kind)} {a.ticker}</span>
+                <span className={`badge ${actionBadge(a.action)}`}
+                      title={tickerHint(a.ticker || '') || undefined}>{actionRu(a.action, a.kind)} {a.ticker}</span>
                 {a.confidence != null && <span className="muted" style={{ fontSize: 12 }}>уверенность {a.confidence}</span>}
                 {a.stop_loss_price != null && <span className="muted" style={{ fontSize: 12 }}>стоп {a.stop_loss_price}</span>}
                 {a.take_profit_price != null && <span className="muted" style={{ fontSize: 12 }}>тейк {a.take_profit_price}</span>}
@@ -652,7 +661,8 @@ export default function AutoTrader() {
             {(e.executions || []).length > 0 && (
               <div style={{ marginTop: 6, fontSize: 12 }}>
                 {(e.executions || []).map((x, j) => (
-                  <div key={j} className="muted" style={{ marginTop: 2 }}>
+                  <div key={j} className="muted" style={{ marginTop: 2 }}
+                       title={tickerHint(String(x.ticker || '')) || undefined}>
                     ▸ <b>{String(x.ticker || '')} {String(x.action || '')}</b>: {fmtExec(x)}
                   </div>
                 ))}

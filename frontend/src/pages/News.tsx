@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, NewsItem } from '../api';
+import { ensureInstruments, tickerHint } from '../tickers';
 
 interface TickerDigest { ticker: string; hours: number; tone: number; digest: string }
 
@@ -47,7 +48,8 @@ function TickerChips({ raw }: { raw?: string }) {
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, verticalAlign: 'middle', margin: '0 4px' }}>
       {parts.map((t, i) => (
-        <span key={i} className="badge hold" style={{ fontSize: 10, padding: '1px 7px' }}>
+        <span key={i} className="badge hold" style={{ fontSize: 10, padding: '1px 7px' }}
+              title={tickerHint(t) || undefined}>
           {MACRO_CHIP[t] ?? t}
         </span>
       ))}
@@ -260,6 +262,8 @@ export default function News() {
   };
   useEffect(() => { loadDirection(direction, dirHours); },
     [direction, dirHours]);   // выбор направления/глубины → новости перестраиваются
+  // СПРАВОЧНИК ТИКЕРОВ: подсказки «что это за бумага» при наведении на чипы
+  useEffect(() => { ensureInstruments(); }, []);
 
   const loadSummary = () => {
     setSummaryLoading(true); setDirSummary(null);
@@ -574,7 +578,15 @@ export default function News() {
                            title="Клик — хронология новостей тикера: время выхода, знак и суть каждой">
                         <span style={{ color: col, fontWeight: 700, fontSize: 15,
                                        width: 16, textAlign: 'center' }}>{arrow}</span>
-                        <b style={{ minWidth: 60 }}>{r.ticker}</b>
+                        <b style={{ minWidth: 60 }}
+                           title={tickerHint(r.ticker) || undefined}>{r.ticker}</b>
+                        {/* ЧТО ЭТО ЗА БУМАГА (владелец 01.01: «я хочу понимать,
+                            что за тикер — Озон компания, Сбербанк, Норникель»):
+                            имя компании текстом рядом с тикером */}
+                        <span className="muted" style={{ fontSize: 12, minWidth: 150 }}
+                              title={tickerHint(r.ticker) || undefined}>
+                          {tickerHint(r.ticker) || ''}
+                        </span>
                         <span style={{ color: col, letterSpacing: 1, fontSize: 11,
                                        minWidth: 60 }}>{bar}</span>
                         <span className="muted" style={{ fontSize: 11,

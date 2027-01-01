@@ -7,6 +7,7 @@ import {
   api, AdvisorAnswer, AdvisorStatus, AnalyzeResponse, CandlesResponse, Health,
   LlmStats, NewsItem, ScoreCard, WatchlistScoreResponse,
 } from '../api';
+import { seedInstruments, tickerHint } from '../tickers';
 
 // Классы активов как в терминале: чипы переключают подборку бумаг
 const CLASSES: Record<string, string[]> = {
@@ -155,15 +156,15 @@ function TickerCoverage({ by, points, onSelect }: {
         <span key={tk}
               className="badge hold"
               style={{ fontSize: 10, padding: '1px 7px', margin: 2, cursor: 'pointer' }}
-              title={`${tk}: ${by[tk]["hit_rate_%"]}% в коридоре, ${by[tk]["dir_rate_%"]}% верная сторона (${by[tk].points} точек). Клик — открыть в анализе.`}
+              title={[tickerHint(tk), `${tk}: ${by[tk]["hit_rate_%"]}% в коридоре, ${by[tk]["dir_rate_%"]}% верная сторона (${by[tk].points} точек)`, 'Клик — открыть в анализе.'].filter(Boolean).join('. ')}
               onClick={() => onSelect(tk)}>
           {ACC_TICKER_LABEL[tk] ?? tk}
         </span>
       ))}
       <div className="muted" style={{ marginTop: 2 }}>
-        Копилка растёт сама: прогноз на день пишется по каждому тикеру, который
-        автопилот проанализировал, + открытые позиции + открытый в анализе график.
-        Чем больше тикеров пройдёт через анализ — тем полнее общая картина рынка.
+        Копилка растёт сама: прогноз на день пишется КАЖДОЙ бумаге скана биржи
+        (весь рынок, source «scan»), + открытые позиции + открытый в анализе график.
+        Чем больше тикеров в скане — тем полнее общая картина рынка.
       </div>
     </div>
   );
@@ -452,7 +453,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     api.get<Record<string, InstrItem[]>>('/api/instruments/all')
-      .then(setAllInstr)
+      .then((all) => { setAllInstr(all); seedInstruments(all); })   // сеем общий кэш подсказок
       .catch(() => setAllInstr(null));
   }, []);
 
@@ -1825,7 +1826,7 @@ export default function Dashboard() {
               <div key={t.ts + t.ticker + t.action} className="agent-log-entry">
                 <div className="agent-exec-row" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                   <span className="agent-log-ts">{t.ts}</span>
-                  <span><b>{t.ticker}</b></span>
+                  <span><b title={tickerHint(t.ticker) || undefined}>{t.ticker}</b></span>
                   <span className={`badge ${t.action === 'BUY' ? 'buy' : 'sell'}`}>
                     {t.action === 'BUY' ? 'КУПЛЕНО' : 'ПРОДАНО'}
                   </span>
@@ -2200,7 +2201,9 @@ export default function Dashboard() {
                               <tr key={tk} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
                                   onClick={() => setTicker(tk)}
                                   title={`Клик — открыть ${tk} в анализе`}>
-                                <td style={{ padding: '3px 8px' }}><b>{ACC_TICKER_LABEL[tk] ?? tk}</b></td>
+                                <td style={{ padding: '3px 8px' }}>
+                                  <b title={tickerHint(tk) || undefined}>{ACC_TICKER_LABEL[tk] ?? tk}</b>
+                                </td>
                                 <td title="Прогнозы целиком (один прогноз на 3 дня = одна единица): сбылось из всего">
                                   {t.forecasts ? (
                                     <>
@@ -2252,7 +2255,7 @@ export default function Dashboard() {
                       <div key={f.id} className="bucket-line"
                            title={`Прогноз от ${f.base_date} (${f.trend === 'up' ? 'вверх' : f.trend === 'down' ? 'вниз' : 'боковик'}, ${f.source}):\n` +
                              vs.map((v) => `${v.date}: ждали ${v.center}, факт ${v.actual} (${v["dev_%"] > 0 ? '+' : ''}${v["dev_%"]}%), ${v.in_corridor ? 'в коридоре ✓' : 'вне коридора ✗'}`).join('\n')}>
-                        <span style={{ minWidth: 52 }}><b>{f.ticker}</b> <span className="muted" style={{ fontSize: 11 }}>{f.base_date.slice(5)}</span></span>
+                        <span style={{ minWidth: 52 }}><b title={tickerHint(f.ticker) || undefined}>{f.ticker}</b> <span className="muted" style={{ fontSize: 11 }}>{f.base_date.slice(5)}</span></span>
                         <span style={{ fontSize: 12 }}>
                           {f.status === 'done' ? '✔' : '⏳'} {hits}/{vs.length} кор · {dirs}/{vs.length} напр
                           {last && <span className="muted"> · факт {last.actual} ({last["dev_%"] > 0 ? '+' : ''}{last["dev_%"]}%)</span>}

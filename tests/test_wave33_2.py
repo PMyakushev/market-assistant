@@ -66,6 +66,63 @@ def test_accuracy_ticker_level_empty(tmp_path):
     conn.close()
 
 
+# ---------------- 1б. Прогноз по ВСЕМ бумагам скана (v30.33.5) ----------------
+
+def _scan_candles(ticker, days):
+    """Свечи для любой бумаги: мягкий рост, 60 закрытий — конус строится."""
+    from datetime import date, timedelta
+    out, price = [], 100.0
+    d0 = date(2026, 10, 1)
+    for i in range(60):
+        price *= 1.002
+        out.append({"ts": (d0 + timedelta(days=i)).isoformat(),
+                    "close": round(price + len(ticker) * 0.01, 2)})
+    return out
+
+
+def test_record_scan_forecasts_all_tickers(monkeypatch, tmp_path):
+    """Каждой бумаге скана — свой дневной прогноз (source="scan"); бумаги
+    с ошибкой пропускаются; повторный прогон того же дня — дедуп, рядов
+    не прибавляется (владелец 01.01: «точность по всем тикерам скана»)."""
+    import app.main as m
+    from app.database import create_connection, init_db, forecasts_list
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "s.db"
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        conn.close()
+        monkeypatch.setattr(m, "_fetch_candles",
+                            lambda t, days: (_scan_candles(t, days), "cache"))
+        rows = [{"ticker": "SBER"}, {"ticker": "GAZP"}, {"ticker": "BAD", "error": "нет свечей"},
+                {"ticker": "LKOH"}]
+        m._record_scan_forecasts(rows)
+        conn = create_connection(str(m.config.DB_PATH))
+        try:
+            got = forecasts_list(conn, 100)
+            assert {f["ticker"] for f in got} == {"SBER", "GAZP", "LKOH"}
+            assert all(f["source"] == "scan" for f in got)
+            n_first = len(got)
+        finally:
+            conn.close()
+        # повторный прогон той же вселенной — дедуп, новых рядов нет
+        m._record_scan_forecasts(rows)
+        conn = create_connection(str(m.config.DB_PATH))
+        try:
+            assert len(forecasts_list(conn, 100)) == n_first
+        finally:
+            conn.close()
+    finally:
+        m.config.DB_PATH = old_db
+
+
+def test_record_scan_forecasts_empty_rows():
+    """Пустой/битый список строк скана — тихий выход без обращения к БД."""
+    import app.main as m
+    m._record_scan_forecasts([])
+    m._record_scan_forecasts([{"error": "x"}, "мусор"])
+
+
 # ---------------- 2. Вселенная под весь рынок ----------------
 
 def test_liquidity_order_covers_full_market():
