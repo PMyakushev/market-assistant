@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, NewsItem } from '../api';
+import { ensureInstruments, tickerHint } from '../tickers';
 
 interface TickerDigest { ticker: string; hours: number; tone: number; digest: string }
 
@@ -47,7 +48,8 @@ function TickerChips({ raw }: { raw?: string }) {
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, verticalAlign: 'middle', margin: '0 4px' }}>
       {parts.map((t, i) => (
-        <span key={i} className="badge hold" style={{ fontSize: 10, padding: '1px 7px' }}>
+        <span key={i} className="badge hold" style={{ fontSize: 10, padding: '1px 7px' }}
+              title={tickerHint(t) || undefined}>
           {MACRO_CHIP[t] ?? t}
         </span>
       ))}
@@ -260,6 +262,8 @@ export default function News() {
   };
   useEffect(() => { loadDirection(direction, dirHours); },
     [direction, dirHours]);   // выбор направления/глубины → новости перестраиваются
+  // СПРАВОЧНИК ТИКЕРОВ: подсказки «что это за бумага» при наведении на чипы
+  useEffect(() => { ensureInstruments(); }, []);
 
   const loadSummary = () => {
     setSummaryLoading(true); setDirSummary(null);
