@@ -534,7 +534,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.33.5 (01.01 фикс воронки «0 отдельной строкой»: у ступеней с пустым списком тикеров (Совет КУПИТЬ, Позиции под наблюдением, Исполнено заявок) React рендерил цифру 0 текстом — теперь строго boolean; + v30.33.4 — описания у всех тикеров при наведении (весь справочник биржи один раз), перенос причин в воронке, шире график в кабине; + v30.33.2 — главная цифра точности по тикерам, вселенная весь рынок, 90% железа, новости после каждого автопрогона)"
+APP_VERSION = "v30.33.6 (01.01 ТОЧНОСТЬ ПО ВСЕМ ТИКЕРАМ СКАНА: дневной прогноз пишется КАЖДОЙ бумаге вселенной ~2200 шт (source «scan»), не только кандидатам — точность/калибровка считается по всему рынку; дубль-прогнозы кандидатов убраны; фикс воронки «0 отдельной строкой»; + v30.33.4 — описания у всех тикеров при наведении, шире график в кабине)"
 
 
 @app.get("/api/health")
@@ -1309,6 +1309,52 @@ def _hw_workers(minimum: int = 8) -> int:
     return max(minimum, int(cores * 0.9))
 
 
+def _record_scan_forecasts(rows: list[dict]) -> None:
+    """Дневной прогноз КАЖДОЙ бумаге скана (владелец 01.01: «точность должна
+    быть по всем тикерам скана биржи — по всем»). Конус 3 дня с личной/
+    глобальной калибровкой, source="scan". Дедуп UNIQUE(ticker, base_date,
+    horizon, source) — 1 прогноз на бумагу в торговый день, повторный скан
+    той же вселенной бесплатен. Одна бумага не роняет журнал."""
+    tickers = [str(r["ticker"]) for r in rows
+               if isinstance(r, dict) and r.get("ticker") and "error" not in r]
+    if not tickers:
+        return
+
+    def _one(t: str) -> int:
+        conn = None
+        try:
+            conn = create_connection(str(config.DB_PATH))
+            if conn is None:
+                return 0
+            cal = calibration_for(conn, t)
+            cc, _ = _fetch_candles(t, days=60)
+            if not cc:
+                return 0
+            fc = forecast_cone(cc, horizon=3, fit_days=60,
+                               band_mult=cal.get("band_mult", 1.0),
+                               drift_scale=cal.get("drift_scale", 1.0))
+            if not fc:
+                return 0
+            fc["base_price"] = float(cc[-1]["close"])
+            return record_forecast(conn, t, fc, source="scan", horizon=3,
+                                   fit_days=60, base_date=str(cc[-1]["ts"])[:10])
+        except Exception:  # noqa: BLE001 — одна бумага не роняет журнал
+            return 0
+        finally:
+            if conn is not None:
+                conn.close()
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=_hw_workers()) as pool:
+        for res in pool.map(_one, tickers):
+            if res > 0:
+                done += 1
+    if done:
+        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                    "note": f"журнал точности: {done} прогнозов по всей вселенной скана "
+                            f"({len(tickers)} бумаг)"})
+
+
 def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
     """Ядро подборки: используется роутом /api/recommend и автопилотом."""
     cash = max(0.0, cash)
@@ -1415,6 +1461,15 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
                               + min(r.get("atr_pct") or 0.0, 5.0) * 2.0
                               + swing_bonus, 1)
         _REC_CACHE[key] = (_time.time(), rows, regime_trend)
+        # ПРОГНОЗ ПО ВСЕМ БУМАГАМ СКАНА (01.01, владелец: «точность модели
+        # должна быть по всем тикерам, которые есть в скане биржи — по всем»):
+        # каждая бумага вселенной получает дневной конус в журнал точности
+        # (source="scan"). В фоне — прогон не ждёт ~2200 конусов; свечи уже
+        # в копилке market_candles (скан их только что собрал), дедуп
+        # UNIQUE(ticker, base_date, horizon, source) делает повторные прогоны
+        # бесплатными: 1 прогноз на бумагу в торговый день.
+        threading.Thread(target=_record_scan_forecasts, args=(list(rows),),
+                         daemon=True, name="scan-forecasts").start()
     # НЕЛИКВИД ДЛЯ МИКРОКОЛЕБАНИЙ (волна 23): бумага с размахом меньше 0.8%
     # за день не перекроет комиссию туда-обратно — в кандидаты на покупку её
     # не берём (только для скана всей биржи; ватчлист не трогаем).
@@ -2029,41 +2084,10 @@ def _agent_cycle() -> dict:
                                 "анализирована в прогоне — ротация пула")
         # v30.33.2: полный список судеб — воронка на фронте показывает каждого
         entry["decisions"] = decisions[:300]
-        # ПРОГНОЗЫ ПО ВСЕМУ РЫНКУ (01.01, владелец: «рынок общий — в журнале
-        # должны сидеть ВСЕ тикеры, не только купленные»): каждый
-        # проанализированный кандидат получает дневной прогноз (конус 3 дня)
-        # в журнал точности. Дедуп по (тикер, дата, горизонт, источник) —
-        # ровно 1 прогноз на тикер в день, сколько бы прогонов ни было.
-        # Точность начинает копиться по ВСЕЙ вселенной анализа.
-        if candidates:
-            _fc_conn = create_connection(str(config.DB_PATH))
-            if _fc_conn is not None:
-                try:
-                    _fc_count = 0
-                    for p in candidates:
-                        try:
-                            _cal = calibration_for(_fc_conn, p["ticker"])
-                            _cc, _ = _fetch_candles(p["ticker"], days=60)
-                            if not _cc:
-                                continue
-                            _fc = forecast_cone(
-                                _cc, horizon=3, fit_days=60,
-                                band_mult=_cal.get("band_mult", 1.0),
-                                drift_scale=_cal.get("drift_scale", 1.0))
-                            if not _fc:
-                                continue
-                            _fc["base_price"] = float(_cc[-1]["close"])
-                            record_forecast(_fc_conn, p["ticker"], _fc,
-                                            source="agent", horizon=3, fit_days=60,
-                                            base_date=str(_cc[-1]["ts"])[:10])
-                            _fc_count += 1
-                        except Exception:  # noqa: BLE001 — одна бумага не роняет журнал
-                            continue
-                    if _fc_count:
-                        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
-                                    "note": f"журнал точности: {_fc_count} дневных прогнозов по кандидатам"})
-                finally:
-                    _fc_conn.close()
+        # ПРОГНОЗЫ ПО КАНДИДАТАМ (v30.33.1) УБРАНЫ в v30.33.5: прогноз теперь
+        # пишется КАЖДОЙ бумаге скана (_record_scan_forecasts, source="scan")
+        # — кандидаты покрываются им автоматически, а дубль source="agent"
+        # задваивал тот же тикер в счёте точности.
     except Exception as exc:  # noqa: BLE001
         entry["error"] = entry.get("error") or f"подборка: {exc}"
     # Позиции портфеля — тоже параллельно (свечи+новости+LLM независимы)

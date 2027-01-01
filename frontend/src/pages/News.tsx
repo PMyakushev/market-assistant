@@ -578,7 +578,15 @@ export default function News() {
                            title="Клик — хронология новостей тикера: время выхода, знак и суть каждой">
                         <span style={{ color: col, fontWeight: 700, fontSize: 15,
                                        width: 16, textAlign: 'center' }}>{arrow}</span>
-                        <b style={{ minWidth: 60 }}>{r.ticker}</b>
+                        <b style={{ minWidth: 60 }}
+                           title={tickerHint(r.ticker) || undefined}>{r.ticker}</b>
+                        {/* ЧТО ЭТО ЗА БУМАГА (владелец 01.01: «я хочу понимать,
+                            что за тикер — Озон компания, Сбербанк, Норникель»):
+                            имя компании текстом рядом с тикером */}
+                        <span className="muted" style={{ fontSize: 12, minWidth: 150 }}
+                              title={tickerHint(r.ticker) || undefined}>
+                          {tickerHint(r.ticker) || ''}
+                        </span>
                         <span style={{ color: col, letterSpacing: 1, fontSize: 11,
                                        minWidth: 60 }}>{bar}</span>
                         <span className="muted" style={{ fontSize: 11,
