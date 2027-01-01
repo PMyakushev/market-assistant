@@ -19,7 +19,6 @@
 from __future__ import annotations
 
 import json
-import math
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
@@ -136,8 +135,17 @@ def verify_pending(conn, fetcher: Callable[[str, int], list[dict]],
 
 
 def accuracy(conn) -> dict:
-    """Точность журнала: глобально и по тикерам (только проверенные точки)."""
+    """Точность журнала: точки, ПРОГНОЗЫ и ТИКЕРЫ (владелец 01.01: «должна
+    быть 1 цифра — 60% точность = 60 тикеров спрогнозировали правильно,
+    40% неправильно, из них тенденцию угадали 80%»).
+
+    Один прогноз (тикер+дата+горизонт) — одна единица:
+    - прогноз «сбылся», если ВСЕ его проверенные точки легли в коридор;
+    - «сторона угадана», если верных направлений больше половины точек.
+    Тикер «спрогнозирован верно», если сбылось большинство его прогнозов.
+    """
     per: dict[str, dict] = {}
+    fc_tot = {"n": 0, "ok": 0, "dir": 0}
     for f in forecasts_list(conn, limit=500):
         if not f["verdicts"]:
             continue
@@ -146,15 +154,30 @@ def accuracy(conn) -> dict:
         except (ValueError, TypeError):
             continue
         tk = f["ticker"]
-        agg = per.setdefault(tk, {"points": 0, "hits": 0, "dirs": 0})
+        agg = per.setdefault(tk, {"points": 0, "hits": 0, "dirs": 0,
+                                  "fc": 0, "fc_ok": 0, "fc_dir": 0})
+        pts = hits = dirs = 0
         for v in verdicts:
             if not isinstance(v, dict) or v.get("actual") is None:
                 continue
-            agg["points"] += 1
-            agg["hits"] += 1 if v.get("in_corridor") else 0
-            agg["dirs"] += 1 if v.get("dir_ok") else 0
+            pts += 1
+            hits += 1 if v.get("in_corridor") else 0
+            dirs += 1 if v.get("dir_ok") else 0
+        agg["points"] += pts
+        agg["hits"] += hits
+        agg["dirs"] += dirs
+        if pts:
+            agg["fc"] += 1
+            fc_tot["n"] += 1
+            if hits == pts:                 # все точки в коридоре — прогноз сбылся
+                agg["fc_ok"] += 1
+                fc_tot["ok"] += 1
+            if dirs * 2 > pts:              # большинство точек в верную сторону
+                agg["fc_dir"] += 1
+                fc_tot["dir"] += 1
     tickers = {}
     tot = {"points": 0, "hits": 0, "dirs": 0}
+    tickers_total = tickers_ok = tickers_dir = 0
     for tk, a in per.items():
         if a["points"]:
             tot["points"] += a["points"]
@@ -162,9 +185,21 @@ def accuracy(conn) -> dict:
             tot["dirs"] += a["dirs"]
             tickers[tk] = {
                 "points": a["points"],
+                "hits": a["hits"], "dirs": a["dirs"],   # честные «N из M» по тикеру
                 "hit_rate_%": round(100.0 * a["hits"] / a["points"], 1),
                 "dir_rate_%": round(100.0 * a["dirs"] / a["points"], 1),
+                # уровень ПРОГНОЗОВ по тикеру: сколько всего / сбылось / со
+                # стороной угадано
+                "forecasts": a["fc"],
+                "forecasts_ok": a["fc_ok"],
+                "forecasts_dir_ok": a["fc_dir"],
             }
+            if a["fc"]:
+                tickers_total += 1
+                if a["fc_ok"] * 2 >= a["fc"]:      # большинство прогнозов сбылось
+                    tickers_ok += 1
+                if a["fc_dir"] * 2 >= a["fc"]:
+                    tickers_dir += 1
     return {
         "points_total": tot["points"],
         # ЧЕСТНЫЕ СЧЁТЧИКИ (01.01, владелец: «либо попадаешь в прогноз либо нет
@@ -173,6 +208,15 @@ def accuracy(conn) -> dict:
         "dirs_total": tot["dirs"],
         "hit_rate_%": round(100.0 * tot["hits"] / tot["points"], 1) if tot["points"] else None,
         "dir_rate_%": round(100.0 * tot["dirs"] / tot["points"], 1) if tot["points"] else None,
+        # УРОВЕНЬ ПРОГНОЗОВ (один прогноз = одна единица, не точка)
+        "forecasts_total": fc_tot["n"],
+        "forecasts_ok": fc_tot["ok"],
+        "forecasts_dir_ok": fc_tot["dir"],
+        # ГЛАВНАЯ ЦИФРА (владелец 01.01): сколько ТИКЕРОВ спрогнозированы
+        # верно и у скольких угадана сторона тренда
+        "tickers_total": tickers_total,
+        "tickers_ok": tickers_ok,
+        "tickers_dir_ok": tickers_dir,
         "tickers": tickers,
     }
 

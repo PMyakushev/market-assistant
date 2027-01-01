@@ -34,8 +34,9 @@ interface HistoryEntry {
   mode?: string; error?: string; advice?: Advice[]; executions?: Exec[];
   ver?: string; scan?: { scanned?: number; fit?: number; skipped?: number; source?: string };
   // ВОРОНКА ПРОГОНА (01.01): судьба каждого кандидата — до анализа дошло
-  // или отсеяно (чёрный список, отложено, не по карману)
-  pool?: { analyzed?: string[]; snoozed?: string[] };
+  // или отсеяно (чёрный список, отложено, не по карману). v30.33.2: cut с
+  // причинами и snoozed до 40 — воронка раскрывается до каждой бумаги.
+  pool?: { analyzed?: string[]; snoozed?: string[]; cut?: { ticker: string; reason: string }[] };
   decisions?: { ticker: string; decision: string }[];
 }
 interface Trade { ts: string; ticker: string; action: string; lots: number;
@@ -81,6 +82,9 @@ export default function AutoTrader() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [trades, setTrades] = useState<TradesResp | null>(null);
   const [acts, setActs] = useState<ActEvent[]>([]);
+  // ВОРОНКА (v30.33.2): раскрытая ступень — клик по строке показывает
+  // тикеры этой ступени с причинами
+  const [funnelOpen, setFunnelOpen] = useState<number | null>(null);
   const [blacklist, setBlacklist] = useState<BlacklistEntry[]>([]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
@@ -357,7 +361,11 @@ export default function AutoTrader() {
           // ВОРОНКА ПРОГОНА (01.01, владелец: «сделай нормальную воронку, чтобы
           // только достойный доходил до финала»): ступени от полного скана
           // биржи до исполненных заявок — видно, где и кого отсеяло.
-          let funnel: { label: string; n: number; hint?: string; kind?: 'pass' | 'cut' }[] = [];
+          // v30.33.2 (владелец: «хочу больше позиций»): ступень кликается —
+          // раскрывается список тикеров с причинами (до 40 на ступень).
+          type FunRow = { t: string; sub: string };
+          type FunStage = { label: string; n: number; hint?: string; kind?: 'pass' | 'cut'; rows?: FunRow[] };
+          let funnel: FunStage[] = [];
           if (last) {
             const scan = last.scan || {};
             const dec = last.decisions || [];
@@ -372,17 +380,29 @@ export default function AutoTrader() {
               cuts[key] = (cuts[key] || 0) + 1;
             }
             const cutDesc = Object.entries(cuts).map(([k, v]) => `${k} ${v}`).join(', ');
-            const buys = adv.filter((a) => up(a.action) === 'BUY').length;
+            const buys = adv.filter((a) => up(a.action) === 'BUY');
             const gptNo = adv.filter((a) => up(a.action) !== 'BUY' && (a.reason || '').includes('GPT')).length;
             const lowConf = adv.filter((a) => up(a.action) !== 'BUY' && a.confidence != null && a.confidence < (last.mode === 'day' ? 60 : last.mode === 'week' ? 65 : 70)).length;
             const filled = execs.filter((x) => x.orders).length;
+            const confTxt = (a: Advice) =>
+              `${a.action || '—'}${a.confidence != null ? ` · ${a.confidence}%` : ''}${a.reason ? ` · ${String(a.reason).slice(0, 90)}` : ''}`;
             funnel = [
               { label: '🔍 Скан биржи', n: scan.scanned ?? 0, hint: String(scan.source || 'полный список бумаг') },
               { label: '👝 По карману (лот ≤ касса)', n: scan.fit ?? 0, kind: 'pass' },
-              { label: '🚫 Отсеяно до анализа', n: cut.length, kind: 'cut', hint: cutDesc || 'никого — все дошли' },
-              { label: '🧪 Анализ (модель + GPT)', n: (last.pool?.analyzed || []).length, kind: 'pass' },
-              { label: '📈 Совет КУПИТЬ', n: buys, kind: 'pass', hint: gptNo ? `GPT отклонил ${gptNo}, слабая уверенность ${lowConf}` : lowConf ? `слабая уверенность: ${lowConf}` : undefined },
-              { label: '✅ Исполнено заявок', n: filled, kind: filled ? 'pass' : 'cut' },
+              { label: '🚫 Отсеяно до анализа', n: cut.length, kind: 'cut', hint: cutDesc || 'никого — все дошли',
+                rows: (last.pool?.cut || []).map((c) => ({ t: c.ticker, sub: c.reason })) },
+              { label: '🧪 Анализ (модель + GPT)', n: (last.pool?.analyzed || []).length, kind: 'pass',
+                rows: (last.pool?.analyzed || []).map((t) => {
+                  const a = adv.find((x) => x.ticker === t && x.kind === 'buy');
+                  return { t, sub: a ? confTxt(a) : 'модель + GPT' };
+                }) },
+              { label: '📈 Совет КУПИТЬ', n: buys.length, kind: 'pass',
+                hint: gptNo ? `GPT отклонил ${gptNo}, слабая уверенность ${lowConf}` : lowConf ? `слабая уверенность: ${lowConf}` : undefined,
+                rows: buys.map((a) => ({ t: a.ticker || '?', sub: confTxt(a) })) },
+              { label: '💼 Позиции под наблюдением', n: adv.filter((a) => a.kind === 'have').length, kind: 'pass',
+                rows: adv.filter((a) => a.kind === 'have').map((a) => ({ t: a.ticker || '?', sub: confTxt(a) })) },
+              { label: '✅ Исполнено заявок', n: filled, kind: filled ? 'pass' : 'cut',
+                rows: execs.filter((x) => x.orders).map((x) => ({ t: String(x.ticker || '?'), sub: 'ордер отправлен' })) },
             ];
           }
           if (!last) {
@@ -415,21 +435,45 @@ export default function AutoTrader() {
               {!!funnel.length && (
                 <div style={{ margin: '8px 0 4px' }}>
                   {funnel.map((f, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '3px 0' }}
-                         title={f.hint}>
-                      <span style={{ flex: '0 0 210px', whiteSpace: 'nowrap' }}>{f.label}</span>
-                      <div style={{ flex: 1, minWidth: 60, height: 14, borderRadius: 7,
-                                    background: 'var(--bg-soft, rgba(127,127,127,.15))', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.max(f.n ? 4 : 0, (f.n / fMax) * 100)}%`, height: '100%',
-                                      background: f.kind === 'cut' ? 'var(--red, #c00)' : 'var(--green, #2a0)',
-                                      opacity: f.n ? 0.85 : 0, borderRadius: 7 }} />
+                    <div key={i}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '3px 0',
+                                    cursor: f.rows?.length ? 'pointer' : 'default' }}
+                           title={f.hint}
+                           onClick={() => f.rows?.length && setFunnelOpen(funnelOpen === i ? null : i)}>
+                        <span style={{ flex: '0 0 210px', whiteSpace: 'nowrap' }}>
+                          {f.rows?.length ? (funnelOpen === i ? '▾ ' : '▸ ') : ''}{f.label}
+                        </span>
+                        <div style={{ flex: 1, minWidth: 60, height: 14, borderRadius: 7,
+                                      background: 'var(--bg-soft, rgba(127,127,127,.15))', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.max(f.n ? 4 : 0, (f.n / fMax) * 100)}%`, height: '100%',
+                                        background: f.kind === 'cut' ? 'var(--red, #c00)' : 'var(--green, #2a0)',
+                                        opacity: f.n ? 0.85 : 0, borderRadius: 7 }} />
+                        </div>
+                        <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
                       </div>
-                      <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
+                      {/* РАСКРЫТАЯ СТУПЕНЬ (v30.33.2): каждый тикер ступени с причиной */}
+                      {f.rows?.length && funnelOpen === i && (
+                        <div style={{ margin: '2px 0 6px 218px', fontSize: 12, lineHeight: 1.5 }}>
+                          {f.rows.slice(0, 40).map((r, j) => (
+                            <div key={j} style={{ display: 'flex', gap: 8 }}>
+                              <b style={{ flex: '0 0 64px' }}>{r.t}</b>
+                              <span className="muted" style={{ overflow: 'hidden',
+                                                               textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {r.sub}
+                              </span>
+                            </div>
+                          ))}
+                          {f.rows.length > 40 && (
+                            <span className="muted">…и ещё {f.rows.length - 40}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                   <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                    Воронка: от всех бумаг биржи до исполнения. Красная полоса — отсеяно
-                    (наведи курсор: там причины — чёрный список, отложено, GPT против).
+                    Воронка: от всех бумаг биржи до исполнения. Красная полоса — отсеяно.
+                    Кликай по ступеням со стрелкой ▸ — раскроются тикеры и причины
+                    (чёрный список, отложено, GPT против, уверенность).
                   </div>
                 </div>
               )}
