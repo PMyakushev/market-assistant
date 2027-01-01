@@ -132,7 +132,110 @@ def test_accuracy_counts_hits_and_dirs(tmp_path):
     assert acc["hits_total"] == 12          # все в коридоре
     assert acc["dirs_total"] == 12          # все в верную сторону
     assert acc["hit_rate_%"] == 100.0 and acc["dir_rate_%"] == 100.0
+    # РАЗБИВКА ПО ТИКЕРАМ с честными счётчиками (владелец: «этот анализ есть
+    # по каждому тикеру?» — да, теперь и в API)
+    per = acc["tickers"]["SBER"]
+    assert per["points"] == 12 and per["hits"] == 12 and per["dirs"] == 12
     conn.close()
+
+
+def test_accuracy_endpoint_no_tickers_collision(monkeypatch, tmp_path):
+    """РЕГРЕСС коллизии ключей (01.01): accuracy() и calibration() клали
+    разные словари в «tickers» — калибровка перезаписывала точность, и
+    разбивка по тикерам до фронта НЕ доезжала. Теперь точность — в by_ticker."""
+    import app.main as m
+    from app.database import create_connection, init_db, save_forecast, update_forecast_verdicts
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "t.db"
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        points = [{"date": f"2026-12-{i+1:02d}", "center": 100.0, "upper": 102.0, "lower": 98.0}
+                  for i in range(12)]
+        fid = save_forecast(conn, "SBER", "2026-12-01T00:00:00Z", "2026-11-30",
+                            100.0, 12, 60, "up", "test", json.dumps(points))
+        verd = _verdicts(12, corridor=True, dir_ok=True)
+        update_forecast_verdicts(conn, fid, json.dumps(verd), "done")
+        conn.close()
+        resp = m.forecast_stats()
+        assert resp["by_ticker"]["SBER"]["points"] == 12
+        assert resp["by_ticker"]["SBER"]["hit_rate_%"] == 100.0
+        # «tickers» — по-прежнему калибровка (старые потребители не сломаны)
+        assert "band_mult" in resp["tickers"]["SBER"]
+        assert "calibration" in resp
+    finally:
+        m.config.DB_PATH = old_db
+
+
+# ---------------- 5. Прогноз ВСЕГО РЫНКА (IMOEX, конус 3 дня) ----------------
+
+def _imoex_candles(n=90):
+    """[{ts, close}] как отдаёт fetch_imoex_candles (MOEX ISS, board SNDX)."""
+    from datetime import date, timedelta
+    out, price = [], 2600.0
+    d0 = date(2026, 9, 1)
+    for i in range(n):
+        price *= 1.001                       # мягкий рост
+        out.append({"ts": (d0 + timedelta(days=i)).isoformat(), "close": round(price, 2)})
+    return out
+
+
+def test_market_forecast_recorded_once_per_day(monkeypatch, tmp_path):
+    """Прогноз всего рынка: IMOEX → конус 3 дня → source="market"; дедуп
+    по (тикер, дата, горизонт, источник) даёт ровно один прогноз в день."""
+    import app.main as m
+    from app.database import (create_connection, init_db, forecasts_list)
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "m.db"
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        conn.close()
+        monkeypatch.setattr(m, "fetch_imoex_candles", lambda days=90: _imoex_candles())
+        fid = m._record_market_forecast()
+        assert fid > 0
+        conn2 = create_connection(str(m.config.DB_PATH))
+        rows = forecasts_list(conn2, 10)
+        assert len(rows) == 1
+        assert rows[0]["ticker"] == "IMOEX" and rows[0]["source"] == "market"
+        # повторный вызов в тот же день — дедуп, новой записи нет
+        fid2 = m._record_market_forecast()
+        assert fid2 == fid
+        rows2 = forecasts_list(conn2, 10)
+        assert len(rows2) == 1
+        conn2.close()
+    finally:
+        m.config.DB_PATH = old_db
+
+
+def test_market_forecast_needs_enough_candles(monkeypatch, tmp_path):
+    """Мало свечей (<30 закрытий) — конус не строится, прогноз не пишется."""
+    import app.main as m
+    from app.database import create_connection, init_db
+    old_db = m.config.DB_PATH
+    m.config.DB_PATH = tmp_path / "m2.db"
+    try:
+        conn = create_connection(str(m.config.DB_PATH))
+        init_db(conn)
+        conn.close()
+        monkeypatch.setattr(m, "fetch_imoex_candles", lambda days=90: _imoex_candles(20))
+        assert m._record_market_forecast() == 0
+    finally:
+        m.config.DB_PATH = old_db
+
+
+def test_fact_candles_imoex_fallback(monkeypatch):
+    """Факт для сверов: IMOEX берётся с MOEX ISS, когда T-Invest/MOEX-тикер
+    пуст (индексные свечи через брокера не отдаются)."""
+    import app.main as m
+    monkeypatch.setattr(m, "_fetch_candles",
+                        lambda tk, days: ([], "none"), raising=False)
+    monkeypatch.setattr(m, "fetch_imoex_candles",
+                        lambda days=100: _imoex_candles(40))
+    out = m._fact_candles("IMOEX", 60)
+    assert len(out) == 40 and out[0]["close"] > 0
+    # обычный тикер без свечей — пусто (точка просто не сверится)
+    assert m._fact_candles("UNKNOWN_TK", 60) == []
 
 
 def test_calibration_band_mult_ceiling_raised_to_3(tmp_path):

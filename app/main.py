@@ -70,7 +70,7 @@ from .prompt_builder import build_user_prompt, load_system_prompt
 from .risk_manager import PortfolioState, RiskLimits, TradingPhase, validate
 from . import gpt_advisor
 from .score import instrument_score
-from .market_regime import market_regime as _market_regime
+from .market_regime import market_regime as _market_regime, fetch_imoex_candles
 from .evaluator import evaluate_pending, llm_winrate_summary
 from .strategies import SWING_STRATEGIES, ensemble, swing_vote
 from . import styles  # noqa: E402  — модели торговли (свинг/моментум/тренд)
@@ -262,6 +262,64 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     return out, "MOEX"
 
 
+def _fact_candles(ticker: str, days: int) -> list[dict]:
+    """Свечи-ФАКТ для сверок журналов (прогнозы/свинг): то же, что
+    _fetch_candles, но для индекса IMOEX — MOEX ISS (board SNDX): T-Invest
+    индексные свечи не отдаёт, а «весь рынок» в журнале точности сверяться
+    обязан (01.01, владелец: «прогнозировать весь рынок на 3 дня и каждый
+    день считать попадание от факта»)."""
+    tk = str(ticker).upper().strip()
+    try:
+        cc, _ = _fetch_candles(tk, days)
+        if cc:
+            return cc
+    except Exception:  # noqa: BLE001 — упали на акцию, для индекса ещё МОЕХ есть
+        pass
+    if tk in ("IMOEX", "RTSI", "SNDX"):
+        try:
+            return fetch_imoex_candles(days=days + 10)
+        except Exception:  # noqa: BLE001 — факт не добыт, точка просто не сверится
+            return []
+    return []
+
+
+def _record_market_forecast() -> int:
+    """ПРОГНОЗ ВСЕГО РЫНКА (01.01, владелец: «не выборку, а весь рынок на 3
+    дня вперёд прогнозировать, потом каждый день считать попадание от факта
+    и корректироваться статистически и математически»).
+
+    Индекс IMOEX (MOEX ISS, board SNDX) = общий рынок. Конус 3 дня пишется
+    в журнал точности с source="market" — дедуп по (тикер, дата, горизонт,
+    источник) даёт РОВНО ОДИН прогноз в день. Дальше всё уже готово: сверки
+    в _collect_pass превращают фактические свечи в вердикты, calibration
+    считает hit/dir и подгоняет ширину конуса — статистическая коррекция
+    без единого нового механизма. Тикер IMOEX появляется в панелях
+    «Точность модели»/«Журнал прогнозов» как «весь рынок».
+    """
+    try:
+        candles = fetch_imoex_candles(days=90)
+        if len(candles) < 35:          # конус требует ≥30 закрытий
+            return 0
+        conn = create_connection(str(config.DB_PATH))
+        if conn is None:
+            return 0
+        try:
+            cal = calibration_for(conn, "IMOEX")
+            fc = forecast_cone(candles, horizon=3, fit_days=90,
+                               band_mult=cal.get("band_mult", 1.0),
+                               drift_scale=cal.get("drift_scale", 1.0))
+            if not fc:
+                return 0
+            fc["base_price"] = float(candles[-1]["close"])
+            return record_forecast(conn, "IMOEX", fc, source="market",
+                                   horizon=3, fit_days=90,
+                                   base_date=str(candles[-1]["ts"])[:10])
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 — прогноз рынка не роняет сбор
+        return 0
+
+
 def _demo_portfolio_state() -> PortfolioState:
     """Портфель: реальный из T-Invest либо demo_portfolio().
 
@@ -406,23 +464,32 @@ def _collect_pass() -> dict:
         log.warning("evaluate pending: %s", exc)
     # сверка журнала прогнозов: пришедшие свечи превращаются в вердикты
     # (попал/не попал в коридор, угадали ли направление) → самокоррекция
+    # ФАКТ через _fact_candles: индекс IMOEX сверяется через MOEX ISS
     try:
         conn = create_connection(str(config.DB_PATH))
         if conn is not None:
             try:
                 stats["forecast_verified"] = verify_pending(
-                    conn, lambda tk, days: _fetch_candles(tk, days)[0])
+                    conn, _fact_candles)
             finally:
                 conn.close()
     except Exception as exc:  # noqa: BLE001
         log.warning("forecast verify: %s", exc)
+    # ПРОГНОЗ ВСЕГО РЫНКА (01.01): конус 3 дня по IMOEX, один в день (дедуп),
+    # сверка с фактом и статистическая калибровка — тем же контуром, что и
+    # по акциям
+    try:
+        fid = _record_market_forecast()
+        if fid:
+            stats["market_forecast_recorded"] = fid
+    except Exception as exc:  # noqa: BLE001
+        log.warning("market forecast: %s", exc)
     # сверка журнала свинг-сигналов: вход на следующем открытии, выход через 3 дня
     try:
         conn = create_connection(str(config.DB_PATH))
         if conn is not None:
             try:
-                stats["swing_verified"] = verify_swings(
-                    conn, lambda tk, days: _fetch_candles(tk, days)[0])
+                stats["swing_verified"] = verify_swings(conn, _fact_candles)
             finally:
                 conn.close()
     except Exception as exc:  # noqa: BLE001
@@ -467,7 +534,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.33.0 (01.01 конвейер + воронка + честная точность: day-режим = большой прогон каждые 5 мин с отдыхом 1 мин; чёрный список разделён hard 7дн / soft «рынок закрыт» 3ч; воронка прогона в AutoTrader (скан→по карману→отсеяно→анализ→КУПИТЬ→исполнено); чипы мульти-тикеров в новостях (IMOEX→«весь рынок»), line-clamp заголовков; точность = «N из M» (прогноз сбылся / верная сторона), band_mult потолок 3.0; разбор позиций с режимом+шкалой рисков; фикс дат Инвестинга (публикации перестали получать время загрузки)"
+APP_VERSION = "v30.33.1 (01.01 точность по всему рынку: прогноз IMOEX «весь рынок» на 3 дня пишется ежедневно и сверяется с фактом каждый день — статистическая калибровка тем же контуром; прогноз на день по каждому проанализированному автопилотом кандидату; таблица точности по каждому тикеру в «Журнале прогнозов» (была коллизия ключей — до фронта не доезжала); покрытие «сколько тикеров в этих процентах» в обеих панелях; + v30.33.0 — конвейер day, воронка прогона, soft/hard чёрный список, чипы мульти-тикеров, фикс дат Инвестинга, band_mult потолок 3.0)"
 
 
 @app.get("/api/health")
@@ -900,7 +967,12 @@ def forecast_stats() -> dict:
     try:
         acc = forecast_accuracy(conn)
         cal = forecast_calibration(conn)
-        return {**acc, "calibration": cal,
+        # КЛЮЧЕВАЯ КОЛЛИЗИЯ (01.01, владелец: «я думал этот анализ есть по
+        # каждому тикеру?»): accuracy() и calibration() оба кладут словарь
+        # в «tickers» — калибровка перезаписывала точность, до фронта
+        # разбивка по тикерам НЕ доезжала. Точность выносим под свой ключ.
+        return {**acc, "tickers": cal["tickers"], "by_ticker": acc["tickers"],
+                "calibration": cal,
                 "correction_note": correction_note(cal["global"])}
     finally:
         conn.close()
@@ -1936,6 +2008,41 @@ def _agent_cycle() -> dict:
                     _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
                                 "анализирована в прогоне — ротация пула")
         entry["decisions"] = decisions[:40]
+        # ПРОГНОЗЫ ПО ВСЕМУ РЫНКУ (01.01, владелец: «рынок общий — в журнале
+        # должны сидеть ВСЕ тикеры, не только купленные»): каждый
+        # проанализированный кандидат получает дневной прогноз (конус 3 дня)
+        # в журнал точности. Дедуп по (тикер, дата, горизонт, источник) —
+        # ровно 1 прогноз на тикер в день, сколько бы прогонов ни было.
+        # Точность начинает копиться по ВСЕЙ вселенной анализа.
+        if candidates:
+            _fc_conn = create_connection(str(config.DB_PATH))
+            if _fc_conn is not None:
+                try:
+                    _fc_count = 0
+                    for p in candidates:
+                        try:
+                            _cal = calibration_for(_fc_conn, p["ticker"])
+                            _cc, _ = _fetch_candles(p["ticker"], days=60)
+                            if not _cc:
+                                continue
+                            _fc = forecast_cone(
+                                _cc, horizon=3, fit_days=60,
+                                band_mult=_cal.get("band_mult", 1.0),
+                                drift_scale=_cal.get("drift_scale", 1.0))
+                            if not _fc:
+                                continue
+                            _fc["base_price"] = float(_cc[-1]["close"])
+                            record_forecast(_fc_conn, p["ticker"], _fc,
+                                            source="agent", horizon=3, fit_days=60,
+                                            base_date=str(_cc[-1]["ts"])[:10])
+                            _fc_count += 1
+                        except Exception:  # noqa: BLE001 — одна бумага не роняет журнал
+                            continue
+                    if _fc_count:
+                        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                                    "note": f"журнал точности: {_fc_count} дневных прогнозов по кандидатам"})
+                finally:
+                    _fc_conn.close()
     except Exception as exc:  # noqa: BLE001
         entry["error"] = entry.get("error") or f"подборка: {exc}"
     # Позиции портфеля — тоже параллельно (свечи+новости+LLM независимы)
@@ -5190,7 +5297,7 @@ def swing_verify_ep() -> dict:
     if conn is None:
         raise HTTPException(500, "нет базы")
     try:
-        return verify_swings(conn, lambda tk, days: _fetch_candles(tk, days)[0])
+        return verify_swings(conn, _fact_candles)
     finally:
         conn.close()
 
