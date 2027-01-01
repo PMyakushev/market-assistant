@@ -758,6 +758,17 @@ export default function AutoTrader() {
                         : <span className="badge block">пара {ch.pair ?? '—'} не торгуется</span>}
                     </div>
                     {ch.status !== 'ok' && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{ch.note}</div>}
+                    {/* ВАРИАНТ НА ВЫБОР (01.01, владелец: «не рублёвую — дай
+                        на выбор вариант: купить валюту, затем вложиться») */}
+                    {ch.status === 'ok' && ch.examples.length > 0 && (
+                      <div style={{ background: 'rgba(46,158,91,.1)', border: '1px solid rgba(46,158,91,.35)',
+                                    borderRadius: 8, padding: '6px 10px', margin: '4px 0', fontSize: 12 }}>
+                        💡 <b>Вариант:</b> 1) купить <b>{ch.pair}</b> → 2) вложиться в{' '}
+                        <b>{ch.examples.map((e) => e.ticker).join(', ')}</b> → 3) продать и вернуться в рубли.
+                        Полный круг издержек {ccy.costs_pct.round_trip.toFixed(2)}% — EV выше со знаком «+»,
+                        иначе ход съестся комиссиями.
+                      </div>
+                    )}
                     {ch.examples.map((ex) => (
                       <div key={ex.ticker} className="row" style={{ gap: 8, marginTop: 3, alignItems: 'baseline' }}>
                         <span className="badge hold" title={tickerHint(ex.ticker) || undefined}>{ex.ticker}</span>

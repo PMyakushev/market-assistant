@@ -144,10 +144,32 @@ def set_risk_level(level: int) -> dict:
 _activity: list[dict] = []
 _act_lock = threading.Lock()
 
+# ОШИБКИ — ОТДЕЛЬНЫЙ ЖУРНАЛ (владелец 01.01: «всё, что эксепшен, удали из
+# журнала, чтобы не мазолили глаза; сбор и анализ — чёткие и
+# структурированные»): ⛔-строки не попадают в журнал действий, копятся
+# в data/agent_errors.jsonl (диагностика не теряется — просто не мешает).
+_ERR_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_errors.jsonl"
+
+
+def _is_error_line(kind: str, text: str) -> bool:
+    if kind == "error":
+        return True
+    # GPT-отказы («Merlin упал», «отказал», «не отправляется») — тоже
+    # эксепшен-шум, а не действие агента
+    return kind == "gpt" and ("упал" in text or "отказал" in text
+                              or "не отправляется" in text)
+
 
 def _log_act(kind: str, text: str) -> None:
     ev = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "kind": kind,
           "text": text}
+    if _is_error_line(kind, text):
+        try:
+            with open(_ERR_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+        return                    # в журнал действий эксепшены не идут
     with _act_lock:
         _activity.insert(0, ev)
         del _activity[_MAX_ACT:]
@@ -159,14 +181,34 @@ def _log_act(kind: str, text: str) -> None:
 
 
 def _load_act() -> None:
+    """Загрузить журнал действий; заодно ВЫЧИСТИТЬ старые эксепшен-строки
+    (владелец 01.01: «удали из журнала, чтобы не мазолили глаза») —
+    они переезжают в agent_errors.jsonl, история не теряется."""
     try:
         lines = _ACT_PATH.read_text(encoding="utf-8").splitlines()
         evs = []
+        keep_lines: list[str] = []
         for line in lines[-_MAX_ACT:]:
             try:
-                evs.append(json.loads(line))
+                ev = json.loads(line)
             except (json.JSONDecodeError, ValueError):
                 continue
+            if _is_error_line(str(ev.get("kind")), str(ev.get("text"))):
+                try:   # переезд в файл ошибок — диагностика не теряется
+                    with open(_ERR_PATH, "a", encoding="utf-8") as f:
+                        f.write(line + "\n")
+                except OSError:
+                    pass
+                continue
+            evs.append(ev)
+            keep_lines.append(line)
+        if len(keep_lines) != len(lines):
+            try:
+                _ACT_PATH.write_text(
+                    "\n".join(keep_lines) + ("\n" if keep_lines else ""),
+                    encoding="utf-8")
+            except OSError:
+                pass
         evs.reverse()
         with _act_lock:
             _activity.extend(evs)
@@ -507,10 +549,11 @@ def schedule(enabled: bool, interval_min: int = 0) -> dict:
 # Линейка этапов одного прогона: runner (main._agent_cycle) отмечает
 # начало/конец каждого, status() отдаёт текущее состояние фронту.
 STAGES: list[tuple[str, str]] = [
-    ("wallet", "Счёт и рынок"),      # портфель, режим рынка, ленты новостей
+    ("wallet", "Счёт и рынок"),      # портфель, режим рынка
+    ("news", "Новости и GPT-тон"),   # ленты новостей, тон рынка от GPT
     ("scan", "Скан биржи"),          # весь рынок, конус по каждой бумаге
     ("funnel", "Сборка воронки"),    # кандидаты по карману, отсеяные с причинами
-    ("advice", "Анализ кандидатов"), # свечи+новости+LLM по каждому кандидату
+    ("advice", "Анализ кандидатов"), # свечи+новости+LLM+GPT по каждому
     ("positions", "Анализ позиций"), # что уже в портфеле — держать/продать
     ("finish", "Журнал и трейс"),    # запись прогона, разбор новостей в фоне
 ]
@@ -558,6 +601,16 @@ def stage_done(key: str, note: str = "") -> None:
 
 def stage_fail(key: str, note: str = "") -> None:
     _stage_set(key, "error", note)
+
+
+def stage_note(key: str, note: str) -> None:
+    """Дописать деталь к уже завершённому этапу (статус не меняется):
+    так фоновые хвосты прогона (разбор новостей) видны на своей строке."""
+    with _progress_lock:
+        prev = (_progress.get("stages") or {}).get(key, {}).get("note", "")
+    merged = f"{prev} · {note}" if prev and prev != note else note
+    st = (( _progress.get("stages") or {}).get(key) or {}).get("status") or "done"
+    _stage_set(key, st if st != "wait" else "done", merged)
 
 
 def progress_status() -> dict:
