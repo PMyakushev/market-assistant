@@ -388,12 +388,22 @@ def _parse_rss(xml_text: str, source: str) -> list[dict]:
 
 
 def _parse_date(raw: str) -> str:
-    """Дата ленты -> ISO UTC; не распознали — берём текущее время."""
+    """Дата ленты -> ISO UTC; не распознали — берём текущее время.
+
+    01.01.2027 (жалоба владельца: «новости без дат»): лента «Инвестинг»
+    отдаёт pubDate без таймзоны («2027-01-01 10:00:06») — раньше не
+    распарсивалась, и всем её новостям писалось время ЗАГРУЗКИ (новости
+    «без даты», кучей «свежих» в один момент). Naive-время считаем UTC.
+    """
     raw = raw.strip()
     for fmt in ("%a, %d %b %Y %H:%M:%S %z", "%a, %d %b %Y %H:%M:%S %Z",
-                "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ"):
+                "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ",
+                "%Y-%m-%d %H:%M:%S"):
         try:
-            return datetime.strptime(raw, fmt).astimezone(timezone.utc).isoformat()
+            dt = datetime.strptime(raw, fmt)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc).isoformat()
         except ValueError:
             continue
     return datetime.now(timezone.utc).isoformat()

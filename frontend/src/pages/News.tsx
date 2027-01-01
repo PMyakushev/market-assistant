@@ -31,6 +31,29 @@ function affectsLabel(a?: { companies: string[]; sectors: string[]; macro: boole
   if (a.macro) parts.push('весь рынок');
   return parts.join(' · ');
 }
+
+// ЧИПЫ ТИКЕРОВ (01.01, владелец: «одна новость влияет на множество тикеров —
+// надо подумать как показывать»): строку «SBER, GAZP, IMOEX» рисуем чипами-
+// бейджами; макро-метки (IMOEX/RUB/…) — человеческими именами, а не тикерами.
+const MACRO_CHIP: Record<string, string> = {
+  IMOEX: 'весь рынок', MOEX: 'Мосбиржа', RUB: 'рубль', USD: 'доллар',
+  CNY: 'юань', OIL: 'нефть', GOLD: 'золото', BTC: 'биткоин',
+  FED: 'ФРС', ЦБ: 'ЦБ РФ',
+};
+function TickerChips({ raw }: { raw?: string }) {
+  if (!raw || raw === '-') return null;
+  const parts = raw.split(/[,;\s]+/).filter(Boolean).slice(0, 12);
+  if (!parts.length) return null;
+  return (
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, verticalAlign: 'middle', margin: '0 4px' }}>
+      {parts.map((t, i) => (
+        <span key={i} className="badge hold" style={{ fontSize: 10, padding: '1px 7px' }}>
+          {MACRO_CHIP[t] ?? t}
+        </span>
+      ))}
+    </span>
+  );
+}
 interface DirectionResp {
   direction: string; hours: number; count: number; tone: number;
   impact?: string; themes?: Record<string, number>; items: DirectionItem[];
@@ -437,13 +460,11 @@ export default function News() {
                                     </div>
                                   )}
                                   {n.gpt_sentiment && (
-                                    <div className="news-meta" style={{ fontSize: 11, marginTop: 2 }}
+                                    <div className="news-meta" style={{ fontSize: 11, marginTop: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}
                                          title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
-                                      {n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}
-                                      {n.gpt_tickers && n.gpt_tickers !== '-' && (
-                                        <> → {n.gpt_tickers}</>
-                                      )}
-                                      {n.gpt_note ? ` · ${n.gpt_note}` : ''}
+                                      <span>{n.gpt_sentiment === 'pos' ? '🟢' : n.gpt_sentiment === 'neg' ? '🔴' : '⚪'}</span>
+                                      <TickerChips raw={n.gpt_tickers} />
+                                      {n.gpt_note ? <span>{n.gpt_note}</span> : null}
                                     </div>
                                   )}
                                 </li>
@@ -624,15 +645,13 @@ export default function News() {
                   <li key={i}>
                     <a href={n.link} target="_blank" rel="noreferrer">{n.title}</a>
                     {n.gpt_sentiment && (
-                      <div className="news-meta"
+                      <div className="news-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}
                            title={`Вердикт GPT${n.gpt_note ? `: ${n.gpt_note}` : ''}`}>
-                        {n.gpt_sentiment === 'pos' ? '🟢 положительно'
+                        <span>{n.gpt_sentiment === 'pos' ? '🟢 положительно'
                           : n.gpt_sentiment === 'neg' ? '🔴 отрицательно'
-                          : n.gpt_sentiment === 'empty' ? '🗑 пустая' : '⚪ нейтрально'}
-                        {n.gpt_tickers && n.gpt_tickers !== '-' && (
-                          <> → {n.gpt_tickers}</>
-                        )}
-                        {n.gpt_note ? ` · ${n.gpt_note}` : ''}
+                          : n.gpt_sentiment === 'empty' ? '🗑 пустая' : '⚪ нейтрально'}</span>
+                        <TickerChips raw={n.gpt_tickers} />
+                        {n.gpt_note ? <span>{n.gpt_note}</span> : null}
                       </div>
                     )}
                     <div className="news-meta">{fmtTs(n.ts)}</div>

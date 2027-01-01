@@ -77,8 +77,18 @@ interface FcJournalRow {
   revisions: number; status: string;
 }
 interface FcCalib { band_mult: number; drift_scale: number; n: number }
+interface FcTickerAcc {
+  points: number; hits?: number; dirs?: number;
+  "hit_rate_%": number; "dir_rate_%": number;
+}
 interface FcAccuracy {
-  points_total: number; "hit_rate_%": number | null; "dir_rate_%": number | null;
+  points_total: number;
+  hits_total?: number; dirs_total?: number;   // честные счётчики «N из M» (01.01)
+  "hit_rate_%": number | null; "dir_rate_%": number | null;
+  // РАЗБИВКА ПО ТИКЕРАМ (01.01): by_ticker = точность, tickers = калибровка
+  // (в бэке раньше коллизия за один ключ — точность до фронта не доезжала)
+  by_ticker?: Record<string, FcTickerAcc>;
+  tickers: Record<string, FcCalib>;
   calibration: { global: FcCalib; tickers: Record<string, FcCalib> };
   correction_note?: string | null;
 }
@@ -88,6 +98,40 @@ const PLAIN_BOX: CSSProperties = {
   margin: '6px 0 10px', background: 'var(--bg-soft, rgba(127,127,127,.08))',
   fontSize: 13, lineHeight: 1.5,
 };
+
+// ИЗ КАКИХ ТИКЕРОВ сидят проценты точности (01.01, владелец: «сколько тикеров
+// итого в этих процентах? по идее должны вообще все — рынок общий»): строка
+// «N тикеров · M проверенных точек» + чипы тикеров, клик — открыть в анализе.
+// Человеческие имена «тикетеров» точности: IMOEX = весь рынок (прогноз
+// индекса пишется ежедневно, владелец 01.01: «надо весь рынок»)
+const ACC_TICKER_LABEL: Record<string, string> = { IMOEX: 'весь рынок' };
+
+function TickerCoverage({ by, points, onSelect }: {
+  by?: Record<string, FcTickerAcc>; points: number; onSelect: (t: string) => void;
+}) {
+  if (!by) return null;
+  const tks = Object.keys(by);
+  if (!tks.length) return null;
+  return (
+    <div style={{ marginTop: 6, fontSize: 12 }}>
+      <span className="muted">Тикеров в этих процентах: <b>{tks.length}</b> · проверенных точек: <b>{points}</b> — </span>
+      {tks.sort((a, b) => (by[b].points ?? 0) - (by[a].points ?? 0)).map((tk) => (
+        <span key={tk}
+              className="badge hold"
+              style={{ fontSize: 10, padding: '1px 7px', margin: 2, cursor: 'pointer' }}
+              title={`${tk}: ${by[tk]["hit_rate_%"]}% в коридоре, ${by[tk]["dir_rate_%"]}% верная сторона (${by[tk].points} точек). Клик — открыть в анализе.`}
+              onClick={() => onSelect(tk)}>
+          {ACC_TICKER_LABEL[tk] ?? tk}
+        </span>
+      ))}
+      <div className="muted" style={{ marginTop: 2 }}>
+        Копилка растёт сама: прогноз на день пишется по каждому тикеру, который
+        автопилот проанализировал, + открытые позиции + открытый в анализе график.
+        Чем больше тикеров пройдёт через анализ — тем полнее общая картина рынка.
+      </div>
+    </div>
+  );
+}
 
 // Локальное время МСК для мини-новостей
 function hhmm(ts: string): string {
@@ -1988,10 +2032,12 @@ export default function Dashboard() {
           <div className="panel">
             <h2>🎯 Точность модели</h2>
             <div style={PLAIN_BOX}>
-              <b>Простыми словами:</b> это счётчик честности — каждое «куплю/продам»
-              потом сверяется с реальной ценой. Проценты показывают, как часто
-              прогноз попадал: направление угадано хуже монеты (50%) — модель
-              уловила суть, хуже монеты — ей пока нельзя верить на слово.
+              <b>Простыми словами:</b> счётчик честности. Две цифры отвечают на два
+              вопроса о каждом проверенном прогнозе:
+              <b> «Прогноз сбылся»</b> — факт остался внутри конуса «куда пойдёт»
+              (норма ~68% — конус ±1σ, узкие места расширяются сами);
+              <b> «Верная сторона»</b> — цена пошла туда, куда прогноз качал
+              (монета = 50%; хуже монеты — прогнозу нельзя верить, тренд гасится сам).
             </div>
             {/* Точность журнала прогнозов — данные уже пишутся постоянно */}
             {fcAcc && fcAcc.points_total > 0 && (
@@ -2001,18 +2047,28 @@ export default function Dashboard() {
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
                     {fcAcc["hit_rate_%"]}%
                   </span>
-                  <span className="muted">прогноз в коридоре · {fcAcc.points_total} точек проверено</span>
+                  <span className="muted">
+                    <b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> точек
+                    (норма ~68% — коридор ±1σ)
+                  </span>
                 </div>
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
                         title="Доля точек, где направление угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
                     {fcAcc["dir_rate_%"]}%
                   </span>
-                  <span className="muted">направление · монета = 50%</span>
+                  <span className="muted">
+                    <b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> точек
+                    (монета = 50%, хуже — тренд гасится сам)
+                  </span>
                 </div>
                 {fcAcc.correction_note && (
                   <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>⚙️ Самокоррекция: {fcAcc.correction_note}</p>
                 )}
+                {/* ИЗ КАКИХ ТИКЕРОВ сидят проценты (01.01, владелец: «сколько
+                    тикеров итого в этих процентах? должны вообще все — рынок
+                    общий») */}
+                <TickerCoverage by={fcAcc.by_ticker} points={fcAcc.points_total} onSelect={setTicker} />
               </div>
             )}
             {/* Винрейт советов модели — копится отдельно */}
@@ -2063,20 +2119,78 @@ export default function Dashboard() {
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
                     {fcAcc["hit_rate_%"]}%
                   </span>
-                  <span className="muted">в коридоре · {fcAcc.points_total} точек проверено</span>
+                  <span className="muted"><b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> (внутри конуса ±1σ)</span>
                 </div>
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
                         title="Доля точек, где направление (вверх/вниз относительно цены на момент прогноза) угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
                     {fcAcc["dir_rate_%"]}%
                   </span>
-                  <span className="muted">направление · монета = 50%</span>
+                  <span className="muted"><b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> (монета = 50%)</span>
                 </div>
                 {fcAcc.correction_note && (
                   <p className="muted" style={{ fontSize: 12, marginTop: 4 }}
                      title="Автокоррекция: множители вычислены по проверенным фактам и применяются ко всем новым прогнозам этого тикера">
                     ⚙️ Самокоррекция: {fcAcc.correction_note}
                   </p>
+                )}
+                {/* ИЗ КАКИХ ТИКЕРОВ — прямо над таблицей */}
+                <TickerCoverage by={fcAcc.by_ticker} points={fcAcc.points_total} onSelect={setTicker} />
+                {/* ТОЧНОСТЬ ПО КАЖДОМУ ТИКЕРУ (01.01, владелец: «я думал этот
+                    анализ есть по каждому тикеру?» — он есть, но раньше в API
+                    калибровка перезаписывала точность и до фронта не доезжала) */}
+                {fcAcc.by_ticker && Object.keys(fcAcc.by_ticker).length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ fontSize: 13, marginBottom: 4 }}><b>По каждому тикеру:</b></div>
+                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
+                          <th style={{ padding: '3px 8px' }}>тикер</th>
+                          <th>прогноз сбылся</th>
+                          <th>верная сторона</th>
+                          <th title="Личная калибровка коридора: множитель, на который расширяется/сужается конус прогноза ЭТОГО тикера. От 10 проверенных точек; пока меньше — глобальная.">коридор</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(fcAcc.by_ticker)
+                          .sort((a, b) => b[1].points - a[1].points)
+                          .map(([tk, t]) => {
+                            const cal = fcAcc.tickers?.[tk];
+                            const personal = cal && cal.n >= 10;
+                            return (
+                              <tr key={tk} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}
+                                  onClick={() => setTicker(tk)}
+                                  title={`Клик — открыть ${tk} в анализе`}>
+                                <td style={{ padding: '3px 8px' }}><b>{ACC_TICKER_LABEL[tk] ?? tk}</b></td>
+                                <td>
+                                  <span className={`badge ${t["hit_rate_%"] >= 60 ? 'buy' : t["hit_rate_%"] >= 40 ? 'hold' : 'sell'}`}
+                                        style={{ fontSize: 11 }}>
+                                    {t["hit_rate_%"]}%
+                                  </span>
+                                  {' '}<span className="muted">{t.hits ?? '—'} из {t.points}</span>
+                                </td>
+                                <td>
+                                  <span className={`badge ${t["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
+                                        style={{ fontSize: 11 }}>
+                                    {t["dir_rate_%"]}%
+                                  </span>
+                                  {' '}<span className="muted">{t.dirs ?? '—'} из {t.points}</span>
+                                </td>
+                                <td className="muted"
+                                    title={personal ? `Личная калибровка ${tk}: коридор ×${cal!.band_mult}, тренд ×${cal!.drift_scale}` : 'Мало точек (<10) — берётся глобальная калибровка'}>
+                                  {personal ? `×${cal!.band_mult} личный` : '×глобальный'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                    <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                      «Прогноз сбылся» — факт остался в конусе (норма ~68%); «верная сторона» —
+                      цена пошла туда, куда прогноз качал (норма — лучше монеты 50%). С 10
+                      проверенных точек у тикера появляется ЛИЧНАЯ калибровка коридора.
+                    </div>
+                  </div>
                 )}
                 <div style={{ marginTop: 8 }}>
                   {fcHist.filter((f) => f.verdicts && f.verdicts.some((v) => v.actual != null)).slice(0, 8).map((f) => {

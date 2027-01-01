@@ -381,6 +381,45 @@ def news_gpt_map(conn, links: list[str]) -> dict[str, dict]:
     return out
 
 
+def news_normalize_pool(conn, note_max: int = 120) -> int:
+    """Разовая нормализация копилки новостей к ЕДИНОМУ ФОРМАТУ (01.01, владелец:
+    «есть старые форматы, почисти, чтобы всё раскладывалось по новому»):
+
+      1. «суть» GPT длиннее note_max — подрезается (не было длинных записей);
+      2. переносы/двойные пробелы в «сути» схлопываются;
+      3. тикеры-прочерки «-»/«—» → '' (пустая строка = без тикеров);
+      4. записи с пустым/битым ts или заголовком короче 8 знаков удаляются —
+         это «новости без дат» и обрезки лент, анализировать их нечего.
+
+    Возвращает число затронутых строк. Вызывается при старте бэкенда.
+    """
+    ensure_news_gpt_columns(conn)
+    touched = 0
+    # 1–3: подрезаем «суть» и чистим тикеры-прочерки
+    rows = conn.execute(
+        "SELECT id, gpt_tickers, gpt_note FROM news "
+        "WHERE gpt_sentiment IS NOT NULL AND gpt_sentiment != ''").fetchall()
+    for nid, tick, note in rows:
+        new_note = " ".join(str(note or "").split())[:note_max]
+        new_tick = str(tick or "").strip()
+        if new_tick in ("-", "—", "–"):
+            new_tick = ""
+        if new_note != (note or "") or new_tick != (tick or ""):
+            conn.execute("UPDATE news SET gpt_tickers=?, gpt_note=? WHERE id=?",
+                         (new_tick, new_note, nid))
+            touched += 1
+    if touched:
+        conn.commit()
+    # 4: мусорные/битые записи — физически из БД
+    cur = conn.execute(
+        "DELETE FROM news WHERE title IS NULL OR length(trim(title)) < 8 "
+        "OR ts IS NULL OR ts = ''")
+    touched += cur.rowcount or 0
+    if cur.rowcount:
+        conn.commit()
+    return touched
+
+
 def news_list_unmarked(conn, limit: int = 100) -> list[dict]:
     """Пул для классификации GPT: новости копилки БЕЗ вердикта (свежие сверху).
 

@@ -48,6 +48,13 @@ MODES: dict[str, dict] = {
                 "часа — продал (владелец 30.12: «сделки у нас от 5 минут до 4 часов, "
                 "быстрые на микро колебаниях»)",
         "interval": {"session": 5, "around": 15, "off": 60},   # мин между прогонами
+        # КОНВЕЙЕР (владелец 01.01: «большой прогон каждые 5 минут, закончил —
+        # и снова большой прогон; между прогонами 1 минута отдыха»): каждый
+        # прогон автоторговли = ПОЛНЫЙ скан всей биржи (изменения подтягиваются
+        # сразу), после прогона пауза до 5-минутного такта, но не меньше 1 мин.
+        "rest_min": 1,
+        "period_min": 5,
+        "full_scan_every_run": True,
         "conf_min": 60,          # порог уверенности для BUY
         "max_holding_hours": 4,  # дневная сделка — не дольше 4 часов (владелец 30.12)
         "no_friday_buy": False,  # пятница ок до поздней сессии
@@ -391,10 +398,19 @@ def _effective_interval() -> int:
     Ручной интервал (interval_min>0) сильнее режима; по умолчанию —
     адаптивный по режиму. В автоторговле раньше был жёсткий 5 мин —
     теперь интервал диктует режим (day=5, week=30, month=120 на сессии).
+    Исключение — конвейер day-режима в автоторговле: большой прогон каждый
+    раз, после него отдых rest_min (владелец 01.01).
     """
     if _interval_min > 0:
         return max(1, _interval_min)
+    if _auto and mode_params().get("full_scan_every_run"):
+        return max(1, int(mode_params().get("rest_min") or 1))
     return _adaptive_interval()
+
+
+def auto_enabled() -> bool:
+    """Включена ли автоторговля (для main._agent_cycle: конвейер day-режима)."""
+    return _auto
 
 
 def _loop() -> None:
@@ -411,12 +427,26 @@ def _loop() -> None:
         if not _was_alive:
             _was_alive = True
             _log_act("start", "▶ агент проснулся — тумблеры включены, начинаю работу")
-        _run_once("auto" if _auto else "timer")
-        # в автоторговле смотрим рынок чаще: каждые 5 минут;
-        # interval_min=0 — агент сам выбирает интервал по активности рынка
-        interval = _effective_interval()
+        is_auto = _auto
+        t0 = time.time()
+        _run_once("auto" if is_auto else "timer")
+        duration = time.time() - t0
+        # КОНВЕЙЕР day-режима (владелец 01.01: «большой прогон каждые 5 минут,
+        # закончил — и снова большой прогон; между прогонами 1 минута отдыха»):
+        # такт 5 минут от СТАРТА прогона, но не меньше rest_min после его конца
+        mp = mode_params()
+        if is_auto and mp.get("full_scan_every_run"):
+            rest = max(int(mp.get("rest_min") or 1), 1)
+            interval = max(rest, int(mp.get("period_min") or 5)
+                           - int(duration // 60))
+        else:
+            # в автоторговле смотрим рынок чаще: каждые 5 минут;
+            # interval_min=0 — агент сам выбирает интервал по активности рынка
+            interval = _effective_interval()
         nxt = (datetime.now() + timedelta(minutes=interval)).strftime("%H:%M")
-        _log_act("wait", f"⏳ всё посчитано, жду {interval} мин — следующий прогон ~{nxt} МСК")
+        _log_act("wait", f"⏳ всё посчитано, жду {interval} мин — следующий "
+                         f"{'большой ' if is_auto and mp.get('full_scan_every_run') else ''}"
+                         f"прогон ~{nxt} МСК")
         deadline = time.time() + interval * 60
         while not _stop.is_set() and time.time() < deadline and not _wake.is_set():
             time.sleep(1.0)

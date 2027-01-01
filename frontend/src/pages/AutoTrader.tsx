@@ -32,7 +32,11 @@ interface Exec { [k: string]: unknown; }
 interface HistoryEntry {
   ts: string; trigger: string; cash?: number | null; market_trend?: string | null;
   mode?: string; error?: string; advice?: Advice[]; executions?: Exec[];
-  ver?: string; scan?: { scanned?: number; fit?: number; skipped?: number };
+  ver?: string; scan?: { scanned?: number; fit?: number; skipped?: number; source?: string };
+  // ВОРОНКА ПРОГОНА (01.01): судьба каждого кандидата — до анализа дошло
+  // или отсеяно (чёрный список, отложено, не по карману)
+  pool?: { analyzed?: string[]; snoozed?: string[] };
+  decisions?: { ticker: string; decision: string }[];
 }
 interface Trade { ts: string; ticker: string; action: string; lots: number;
   lot_size: number | null; price: number; commission: number | null;
@@ -350,6 +354,37 @@ export default function AutoTrader() {
         {(() => {
           const last = history[0];
           const lines: string[] = [];
+          // ВОРОНКА ПРОГОНА (01.01, владелец: «сделай нормальную воронку, чтобы
+          // только достойный доходил до финала»): ступени от полного скана
+          // биржи до исполненных заявок — видно, где и кого отсеяло.
+          let funnel: { label: string; n: number; hint?: string; kind?: 'pass' | 'cut' }[] = [];
+          if (last) {
+            const scan = last.scan || {};
+            const dec = last.decisions || [];
+            const adv = last.advice || [];
+            const up = (s?: string) => (s || '').toUpperCase();
+            const execs = last.executions || [];
+            const cut = dec.filter((d) => d.decision && !d.decision.startsWith('кандидат'));
+            const cuts: Record<string, number> = {};
+            for (const d of cut) {
+              // группируем по первому слову причины («чёрный список: …» → «чёрный список»)
+              const key = d.decision.split(':')[0].split('(')[0].trim();
+              cuts[key] = (cuts[key] || 0) + 1;
+            }
+            const cutDesc = Object.entries(cuts).map(([k, v]) => `${k} ${v}`).join(', ');
+            const buys = adv.filter((a) => up(a.action) === 'BUY').length;
+            const gptNo = adv.filter((a) => up(a.action) !== 'BUY' && (a.reason || '').includes('GPT')).length;
+            const lowConf = adv.filter((a) => up(a.action) !== 'BUY' && a.confidence != null && a.confidence < (last.mode === 'day' ? 60 : last.mode === 'week' ? 65 : 70)).length;
+            const filled = execs.filter((x) => x.orders).length;
+            funnel = [
+              { label: '🔍 Скан биржи', n: scan.scanned ?? 0, hint: String(scan.source || 'полный список бумаг') },
+              { label: '👝 По карману (лот ≤ касса)', n: scan.fit ?? 0, kind: 'pass' },
+              { label: '🚫 Отсеяно до анализа', n: cut.length, kind: 'cut', hint: cutDesc || 'никого — все дошли' },
+              { label: '🧪 Анализ (модель + GPT)', n: (last.pool?.analyzed || []).length, kind: 'pass' },
+              { label: '📈 Совет КУПИТЬ', n: buys, kind: 'pass', hint: gptNo ? `GPT отклонил ${gptNo}, слабая уверенность ${lowConf}` : lowConf ? `слабая уверенность: ${lowConf}` : undefined },
+              { label: '✅ Исполнено заявок', n: filled, kind: filled ? 'pass' : 'cut' },
+            ];
+          }
           if (!last) {
             lines.push('Прогонов ещё не было — нажми «⟳ Прогон сейчас», и через пару минут здесь появится разбор.');
           } else {
@@ -372,10 +407,32 @@ export default function AutoTrader() {
             if (errors) lines.push(`⚠️ Заявок с ошибкой: ${errors} (рынок закрыт, бумага не торгуется API и т.п.) — текст ошибки в журнале.`);
             if (done) lines.push(`✅ Исполненных заявок в последнем прогоне: ${done} — сделки в журнале сделок ниже.`);
           }
+          const fMax = Math.max(1, ...funnel.map((f) => f.n));
           return (
             <div style={{ background: 'var(--bg, rgba(127,127,127,.08))', borderRadius: 8,
                           padding: '8px 12px', margin: '8px 0', fontSize: 13 }}>
               <b>{last ? `Что произошло в прогоне ${last.ts}:` : 'Статус:'}</b>
+              {!!funnel.length && (
+                <div style={{ margin: '8px 0 4px' }}>
+                  {funnel.map((f, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '3px 0' }}
+                         title={f.hint}>
+                      <span style={{ flex: '0 0 210px', whiteSpace: 'nowrap' }}>{f.label}</span>
+                      <div style={{ flex: 1, minWidth: 60, height: 14, borderRadius: 7,
+                                    background: 'var(--bg-soft, rgba(127,127,127,.15))', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.max(f.n ? 4 : 0, (f.n / fMax) * 100)}%`, height: '100%',
+                                      background: f.kind === 'cut' ? 'var(--red, #c00)' : 'var(--green, #2a0)',
+                                      opacity: f.n ? 0.85 : 0, borderRadius: 7 }} />
+                      </div>
+                      <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
+                    </div>
+                  ))}
+                  <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                    Воронка: от всех бумаг биржи до исполнения. Красная полоса — отсеяно
+                    (наведи курсор: там причины — чёрный список, отложено, GPT против).
+                  </div>
+                </div>
+              )}
               {lines.map((l, i) => <div key={i} style={{ marginTop: 2 }}>{l}</div>)}
             </div>
           );
