@@ -53,6 +53,7 @@ from .swing_journal import (record_swing, swing_accuracy,
                             verify_swings)
 from .indicators import calculate_indicators
 from .instruments import get_universe, liquidity_order
+from . import currency_chains
 from . import max_notify  # уведомления о сделках в MAX (max.ru), волна v30.21
 from . import max_user  # MAX «от своего имени» (PyMax): сделки + журнал, v30.23
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
@@ -534,7 +535,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.3 (01.01 вечер, скан 377→весь рынок: убран фильтр валюты — ~1500 иностранных акций в USD/EUR остаются в скане с полем currency, рублёвому счёту их отсекает гейт ордеров; кэш вселенной → universe_cache_v3.json (v2-кэш торгового ПК с 377 бумагами не кормит код 24ч); диагностика записи прогнозов скана: трейс пишется ВСЕГДА с причинами пропусков (было молча 0 из 377); журнал прогнозов: таблица тикеров и лента — со слайдером)"
+APP_VERSION = "v31.01.4 (01.01 поздний вечер. ВАЛЮТНЫЕ ЦЕПОЧКИ: новая панель «💱 Валютные цепочки» в автоторговле (GET /api/currency/chains, app/currency_chains.py) — анализ всех биржевых пар (курс, 7/30 дней, ATR, прогноз конуса 3д) и цепочек RUB→валюта→бумага→валюта→RUB: EV = (1+ход бумаги)×(1+ход пары)−издержки круга 1.4%; USD/EUR честно помечены «пара не торгуется». ПРЕДЫДУЩЕЕ v31.01.3: скан весь рынок (убраны фильтры apiTrade/forQualInvestor/валюты, кэш universe_cache_v3.json), busy_timeout 5с→30с («database is locked»), трейсы журнала точности и разбора корзины новостей, журнал прогнозов под графиком со слайдером и сортировкой)"
 
 
 @app.get("/api/health")
@@ -998,6 +999,27 @@ def instruments_all() -> dict:
     try:
         return _client().get_all_instruments()
     except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/currency/chains")
+def currency_chains_endpoint() -> dict:
+    """💱 Валютные пары и валютные бумаги (владелец 01.01: «анализируй
+    валютные пары и валютные бумаги»).
+
+    Пары — все type=currency из вселенной (курс, ходы 7/30 дней, прогноз
+    3 дня). Цепочки — по валютам бумаг: RUB → валюта → бумага → валюта →
+    RUB, EV = (1 + ход бумаги) × (1 + ход пары) − издержки круга. USD/EUR
+    честно помечаются «пара не торгуется». Это анализ: в ордера валютные
+    бумаги не идут (_api_trade_skip + NO_AUTOBUY_TICKERS).
+    """
+    try:
+        uni = get_universe(_client())
+        return currency_chains.analyze(
+            lambda t, d: _fetch_candles(t, d)[0], uni)
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — панель не должна падать 500-м
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
@@ -2192,9 +2214,18 @@ def _news_classify_after_cycle() -> None:
     if not _NEWS_CLASSIFY_BUSY.acquire(blocking=False):
         return                     # прошлый прогон ещё идёт — плановый цикл доберёт
     try:
-        _run_news_gpt_classify()
+        res = _run_news_gpt_classify()
+        # v31.01.3: результат в трейс — раньше «новости копятся, а почему
+        # не разобраны» было не видно (GPT недоступен / не распарсился и пр.)
+        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                    "note": "разбор корзины новостей после прогона: "
+                            f"ok={res.get('ok')}, разметил {res.get('classified') or 0}"
+                            f"/{res.get('total') or 0}, в мусор {res.get('empty') or 0}"
+                            + (f", причина: {res.get('error')}" if res.get("error") else "")})
     except Exception as exc:  # noqa: BLE001 — новости не роняют автопилот
         log.warning("news classify after cycle: %s", exc)
+        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                    "error": f"разбор корзины новостей: {exc}"})
     finally:
         _NEWS_CLASSIFY_BUSY.release()
 

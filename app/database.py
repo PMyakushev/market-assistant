@@ -5,13 +5,19 @@ def _tune_connection(conn):
     """WAL + busy_timeout: фоновый коллектор/авто-сверка пишут параллельно
     с запросами дашборда — без этого ловим 'database is locked'.
 
+    v31.01.3 (разбор живого журнала 01.01: 9 из 12 кандидатов потеряли совет
+    из-за «database is locked»): PRAGMA busy_timeout=5000 ПЕРЕКРЫВАЛА
+    timeout=15 из sqlite3.connect, срезая ожидание до 5 секунд — а полный
+    скан в ~18 потоков пишет свечи/прогнозы непрерывно, очередь не успевала.
+    Поднимаем до 30 с: записи короткие, просто их МНОГО параллельно.
+
     WAL включается best-effort: на некоторых файловых системах (например,
     сетевые/DrvFs в WSL) SQLite молча оставит журнал по умолчанию — это
     не ошибка, busy_timeout всё равно помогает.
     """
     try:
         conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA busy_timeout=30000")
     except sqlite3.Error:
         pass  # тюнинг не критичен: старое поведение (timeout=15) остаётся
 
