@@ -80,10 +80,15 @@ interface FcCalib { band_mult: number; drift_scale: number; n: number }
 interface FcTickerAcc {
   points: number; hits?: number; dirs?: number;
   "hit_rate_%": number; "dir_rate_%": number;
+  // уровень ПРОГНОЗОВ по тикеру (v30.33.2): сколько всего / сбылось / со стороной
+  forecasts?: number; forecasts_ok?: number; forecasts_dir_ok?: number;
 }
 interface FcAccuracy {
   points_total: number;
   hits_total?: number; dirs_total?: number;   // честные счётчики «N из M» (01.01)
+  // ГЛАВНАЯ ЦИФРА ПО ТИКЕРАМ (v30.33.2, владелец: «60% точность — это 60
+  // тикеров спрогнозировали правильно, из них тенденция угадана 80%»)
+  tickers_total?: number; tickers_ok?: number; tickers_dir_ok?: number;
   "hit_rate_%": number | null; "dir_rate_%": number | null;
   // РАЗБИВКА ПО ТИКЕРАМ (01.01): by_ticker = точность, tickers = калибровка
   // (в бэке раньше коллизия за один ключ — точность до фронта не доезжала)
@@ -105,6 +110,37 @@ const PLAIN_BOX: CSSProperties = {
 // Человеческие имена «тикетеров» точности: IMOEX = весь рынок (прогноз
 // индекса пишется ежедневно, владелец 01.01: «надо весь рынок»)
 const ACC_TICKER_LABEL: Record<string, string> = { IMOEX: 'весь рынок' };
+
+// ГЛАВНАЯ ЦИФРА ТОЧНОСТИ (v30.33.2, владелец: «должна быть 1 цифра — 60%
+// точность прогноза = 60 тикеров спрогнозировали правильно, 40% неправильно,
+// из них угадали тенденцию тренда роста или падения 80%»). Тикер
+// «спрогнозирован верно», если сбылось большинство его прогнозов (факт в
+// коридоре); «сторона угадана» — у тикеров, где большинство прогнозов поймали
+// верное направление. Показываем над точечными процентами в обеих панелях.
+function TickerHeadline({ acc }: { acc: FcAccuracy }) {
+  const tot = acc.tickers_total ?? 0;
+  if (!tot) return null;
+  const ok = acc.tickers_ok ?? 0;
+  const dir = acc.tickers_dir_ok ?? 0;
+  const pct = Math.round((100 * ok) / tot);
+  const dirPct = Math.round((100 * dir) / tot);
+  return (
+    <div className="winrate-line" style={{ marginBottom: 8 }}>
+      <span className={`badge ${pct >= 60 ? 'buy' : pct >= 40 ? 'hold' : 'sell'}`}
+            style={{ fontSize: 16 }}
+            title="ТОЧНОСТЬ ПО ТИКЕРАМ: тикер «спрогнозирован верно», если большинство его прогнозов сбылось (факт попал в коридор). Это одна главная цифра модели — тикеров, а не точек.">
+        {pct}%
+      </span>
+      <span><b>спрогнозировано верно: {ok} из {tot} тикеров</b></span>
+      <span className={`badge ${dirPct >= 50 ? 'buy' : 'sell'}`}
+            style={{ fontSize: 13 }}
+            title="Доля тикеров, у которых большинство прогнозов угадали сторону тренда (рост/падение). Монета = 50%.">
+        {dirPct}%
+      </span>
+      <span className="muted">из них тенденция (рост/падение) угадана у {dir} из {tot} тикеров</span>
+    </div>
+  );
+}
 
 function TickerCoverage({ by, points, onSelect }: {
   by?: Record<string, FcTickerAcc>; points: number; onSelect: (t: string) => void;
@@ -2042,6 +2078,7 @@ export default function Dashboard() {
             {/* Точность журнала прогнозов — данные уже пишутся постоянно */}
             {fcAcc && fcAcc.points_total > 0 && (
               <div style={{ marginBottom: llmStats?.evaluated ? 12 : 0 }}>
+                <TickerHeadline acc={fcAcc} />
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["hit_rate_%"] != null && fcAcc["hit_rate_%"] >= 60 ? 'buy' : 'sell'}`}
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
@@ -2114,6 +2151,7 @@ export default function Dashboard() {
                 калибровка коридора и тренда.</p>
             ) : (
               <div>
+                <TickerHeadline acc={fcAcc} />
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["hit_rate_%"] != null && fcAcc["hit_rate_%"] >= 60 ? 'buy' : 'sell'}`}
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
@@ -2146,6 +2184,7 @@ export default function Dashboard() {
                       <thead>
                         <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
                           <th style={{ padding: '3px 8px' }}>тикер</th>
+                          <th title="v30.33.2: уровень ПРОГНОЗОВ (один прогноз на 3 дня = одна единица). Тикер верно, если большинство прогнозов сбылось — это главная цифра модели.">прогнозы целиком</th>
                           <th>прогноз сбылся</th>
                           <th>верная сторона</th>
                           <th title="Личная калибровка коридора: множитель, на который расширяется/сужается конус прогноза ЭТОГО тикера. От 10 проверенных точек; пока меньше — глобальная.">коридор</th>
@@ -2162,6 +2201,17 @@ export default function Dashboard() {
                                   onClick={() => setTicker(tk)}
                                   title={`Клик — открыть ${tk} в анализе`}>
                                 <td style={{ padding: '3px 8px' }}><b>{ACC_TICKER_LABEL[tk] ?? tk}</b></td>
+                                <td title="Прогнозы целиком (один прогноз на 3 дня = одна единица): сбылось из всего">
+                                  {t.forecasts ? (
+                                    <>
+                                      <span className={`badge ${(t.forecasts_ok ?? 0) * 2 >= t.forecasts ? 'buy' : 'sell'}`}
+                                            style={{ fontSize: 11 }}>
+                                        {t.forecasts_ok ?? 0}/{t.forecasts}
+                                      </span>
+                                      {' '}<span className="muted">сторона {t.forecasts_dir_ok ?? 0}/{t.forecasts}</span>
+                                    </>
+                                  ) : <span className="muted">—</span>}
+                                </td>
                                 <td>
                                   <span className={`badge ${t["hit_rate_%"] >= 60 ? 'buy' : t["hit_rate_%"] >= 40 ? 'hold' : 'sell'}`}
                                         style={{ fontSize: 11 }}>

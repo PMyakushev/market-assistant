@@ -534,7 +534,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v30.33.1 (01.01 точность по всему рынку: прогноз IMOEX «весь рынок» на 3 дня пишется ежедневно и сверяется с фактом каждый день — статистическая калибровка тем же контуром; прогноз на день по каждому проанализированному автопилотом кандидату; таблица точности по каждому тикеру в «Журнале прогнозов» (была коллизия ключей — до фронта не доезжала); покрытие «сколько тикеров в этих процентах» в обеих панелях; + v30.33.0 — конвейер day, воронка прогона, soft/hard чёрный список, чипы мульти-тикеров, фикс дат Инвестинга, band_mult потолок 3.0)"
+APP_VERSION = "v30.33.2 (01.01 ГЛАВНАЯ ЦИФРА точности по тикерам: «спрогнозировано верно X из N тикеров, тенденция угадана у Y%» — один прогноз = одна единица, тикер верен, если большинство его прогнозов сбылось; уровень прогнозов и в таблице по каждому тикеру. ВСЕЛЕННАЯ под весь рынок: квоты сняты — все ~1900 акций + 277 фондов + 14 валют вместо 260/60/20. 90% ЖЕЛЕЗА: пулы скана и анализа берут ~0.9 ядер машины. НОВОСТИ: корзина разбирается GPT сразу после каждого автопрогона (раньше — раз в 3 ч), пачки до 3000, счётчик «в мусор» не врёт. ВОРОНКА круче: ступени кликаются — раскрываются тикеры с причинами, до 40 отсеянных/отложенных, ступень «Позиции под наблюдением», анализ до 12 кандидатов)"
 
 
 @app.get("/api/health")
@@ -1287,11 +1287,26 @@ def recommend(cash: float = 0.0, days: int = 90, universe: str = "watch") -> dic
 _REC_CACHE: dict[tuple, tuple[float, list[dict], str | None]] = {}
 _REC_CACHE_TTL = 900          # 15 минут
 # волна 28 (владелец 30.12: «анализируй всё, что есть — акции, валюты, металы,
-# историю 3 года, все свечи»), расширено в v30.9 («автоподбор ограниченный»):
-# 400 тикеров за прогон; после заливки истории в копилку прогон читает её из
-# БД (мгновенно), а не перекачивает из API
-_REC_ALL_EXTRA = 400
+# историю 3 года, все свечи»), v30.33.2 (владелец 01.01: «акций 1901, фондов
+# 277, валют 14 — сделай нормальное количество для выборки»): лимит снят под
+# ВЕСЬ рынок (~2300 бумаг); после заливки истории в копилку прогон читает её
+# из БД (мгновенно), а не перекачивает из API
+_REC_ALL_EXTRA = 2500
 _REC_DAYS = 1095              # глубина свечей для анализа: 3 года
+
+
+def _hw_workers(minimum: int = 8) -> int:
+    """Сколько потоков давать параллельным пулам: ~90% логических ядер
+    (владелец 01.01: «используй по умолчанию 90% железа, чтобы грузить ПК
+    и прогноз шёл быстрее»). Скан вселенной и анализ бумаг — это сеть
+    (свечи, новости) плюс питон-скоринг: потоки не делят GIL намертво,
+    а LLM-запросы внутри советов сериализуются _ask_lock / очередью Ollama.
+    minimum страхует машины с малым числом ядер."""
+    try:
+        cores = os.cpu_count() or 4
+    except Exception:  # noqa: BLE001 — вообще без cpu_count живём по минимуму
+        cores = 4
+    return max(minimum, int(cores * 0.9))
 
 
 def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
@@ -1375,12 +1390,13 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
             except Exception as exc:  # noqa: BLE001 — одна бумага не роняет подборку
                 return {"ticker": t, "error": str(exc)}
 
-        # ПАРАЛЛЕЛЬНЫЙ СКАН (30.12, владелец: «задействуй 50-60% всего»):
-        # узкое место — сеть (свечи по одной бумаге), а не процессор. 8 потоков
-        # качают одновременно, полный скан 440 бумаг — втрое-вчетверо быстрее.
-        # httpx.Client потокобезопасен (см. tinkoff_client.py), ошибка одной
-        # бумаги ловится в _scan_row.
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        # ПАРАЛЛЕЛЬНЫЙ СКАН (30.12; v30.33.2 — 90% ядер, владелец: «грузи
+        # железо, чтобы прогноз шёл быстрее»): узкое место — сеть (свечи по
+        # одной бумаге), а не процессор. ~0.9·cpu потоков качают одновременно,
+        # полный скан 2300 бумаг идёт в десятки потоков. httpx.Client
+        # потокобезопасен (см. tinkoff_client.py), ошибка одной бумаги
+        # ловится в _scan_row.
+        with ThreadPoolExecutor(max_workers=_hw_workers()) as pool:
             rows = list(pool.map(_scan_row, tickers))
         for r in rows:
             if "error" in r:
@@ -1980,13 +1996,17 @@ def _agent_cycle() -> dict:
             if why:
                 continue
             candidates.append(p)
-            if len(candidates) >= 8:
+            if len(candidates) >= 12:
                 break
         entry["pool"] = {
             "analyzed": [p["ticker"] for p in candidates],
-            "snoozed": [d["ticker"] for d in decisions if d["decision"].startswith("отложена")][:10],
+            # v30.33.2 (владелец: «хочу в воронке больше позиций»): отложенных
+            # и отсеянных показываем до 40 — не только первые 10
+            "snoozed": [d["ticker"] for d in decisions if d["decision"].startswith("отложена")][:40],
+            "cut": [{"ticker": d["ticker"], "reason": d["decision"]}
+                    for d in decisions if d["decision"] and not d["decision"].startswith("кандидат")][:40],
         }
-        # ПАРАЛЛЕЛЬНЫЙ АНАЛИЗ КАНДИДАТОВ (30.12, «задействуй 50-60% всего»):
+        # ПАРАЛЛЕЛЬНЫЙ АНАЛИЗ КАНДИДАТОВ (30.12; v30.33.2 — 90% ядер):
         # каждая бумага — свой поток (свечи+новости+LLM независимы). GPT-вопросы
         # внутри советов сериализуются своим замком (_ask_lock), Ollama ставит
         # параллельные запросы в очередь. Ротация — в главном потоке ниже.
@@ -1998,7 +2018,7 @@ def _agent_cycle() -> dict:
                 return {"ticker": p["ticker"], "kind": "buy", "error": str(exc)}
 
         if candidates:
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            with ThreadPoolExecutor(max_workers=_hw_workers(minimum=4)) as pool:
                 entry["advice"].extend(pool.map(_adv, candidates))
             # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
             # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
@@ -2007,7 +2027,8 @@ def _agent_cycle() -> dict:
                 if not _snoozed(p["ticker"]):
                     _snooze_set(p["ticker"], SNOOZE_ROTATION_MIN,
                                 "анализирована в прогоне — ротация пула")
-        entry["decisions"] = decisions[:40]
+        # v30.33.2: полный список судеб — воронка на фронте показывает каждого
+        entry["decisions"] = decisions[:300]
         # ПРОГНОЗЫ ПО ВСЕМУ РЫНКУ (01.01, владелец: «рынок общий — в журнале
         # должны сидеть ВСЕ тикеры, не только купленные»): каждый
         # проанализированный кандидат получает дневной прогноз (конус 3 дня)
@@ -2061,7 +2082,7 @@ def _agent_cycle() -> dict:
                     "reason": f"анализ не удался ({exc}) — держим"}
 
     if _positions:
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=_hw_workers(minimum=4)) as pool:
             entry["advice"].extend(pool.map(_adv_have, _positions))
     # САМООБУЧЕНИЕ (владелец 30.12: «чтобы она работала над собой»): раз в
     # сутки или после ≥5 новых закрытых сделок модель пишет уроки и обновляет
@@ -2089,7 +2110,29 @@ def _agent_cycle() -> dict:
                    for a in entry.get("advice", [])],
         "error": entry.get("error"),
     })
+    # НОВОСТИ ПРИ КАЖДОМ ПРОГОНЕ (владелец 01.01: «при автопрогоне все новости
+    # разбираются»): автопилот закончил — корзина новостей тут же уходит в
+    # GPT в фоне (не тормозим цикл). Флаг _NEWS_CLASSIFY_BUSY страхует от
+    # наслоения: пока прошлый прогон идёт, новый не стартует; раз в 3 ч
+    # работает и плановый цикл _news_gpt_classify_loop.
+    threading.Thread(target=_news_classify_after_cycle, daemon=True,
+                     name="news-classify").start()
     return entry
+
+
+_NEWS_CLASSIFY_BUSY = threading.Lock()
+
+
+def _news_classify_after_cycle() -> None:
+    """Фоновый разбор корзины новостей сразу после автопрогона (см. выше)."""
+    if not _NEWS_CLASSIFY_BUSY.acquire(blocking=False):
+        return                     # прошлый прогон ещё идёт — плановый цикл доберёт
+    try:
+        _run_news_gpt_classify()
+    except Exception as exc:  # noqa: BLE001 — новости не роняют автопилот
+        log.warning("news classify after cycle: %s", exc)
+    finally:
+        _NEWS_CLASSIFY_BUSY.release()
 
 
 from . import agent  # noqa: E402  — после определения _agent_cycle нет цикла
@@ -4475,7 +4518,10 @@ def _run_news_gpt_classify() -> dict:
             conn.close()
         total += len(items)
         classified += saved
-        empty += sum(1 for v in parsed.values() if v["sentiment"] == "empty")
+        # v30.33.2: считаем только ответы в пределах пачки (GPT мог выдать
+        # лишние строки — их в news нет, в счётчик попадать не должны)
+        empty += sum(1 for n, v in parsed.items()
+                     if 1 <= n <= len(items) and v["sentiment"] == "empty")
         if not saved:
             break   # GPT ответил, но ни одна строка не распарсилась —
                     # повтор по тем же новостям смысла не имеет
