@@ -451,14 +451,15 @@ export default function AutoTrader() {
                         </div>
                         <b style={{ flex: '0 0 44px', textAlign: 'right' }}>{f.n}</b>
                       </div>
-                      {/* РАСКРЫТАЯ СТУПЕНЬ (v30.33.2): каждый тикер ступени с причиной */}
+                      {/* РАСКРЫТАЯ СТУПЕНЬ (v30.33.2): каждый тикер ступени с причиной.
+                          Причины переносятся по словам (владелец: «одной строкой всё») */}
                       {f.rows?.length && funnelOpen === i && (
                         <div style={{ margin: '2px 0 6px 218px', fontSize: 12, lineHeight: 1.5 }}>
                           {f.rows.slice(0, 40).map((r, j) => (
-                            <div key={j} style={{ display: 'flex', gap: 8 }}>
+                            <div key={j} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                               <b style={{ flex: '0 0 64px' }}>{r.t}</b>
-                              <span className="muted" style={{ overflow: 'hidden',
-                                                               textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <span className="muted" style={{ flex: 1, minWidth: 0,
+                                                               overflowWrap: 'anywhere' }}>
                                 {r.sub}
                               </span>
                             </div>
