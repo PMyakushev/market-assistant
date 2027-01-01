@@ -1962,7 +1962,8 @@ export default function Dashboard() {
                     анализ есть по каждому тикеру?» — он есть, но раньше в API
                     калибровка перезаписывала точность и до фронта не доезжала) */}
                 {fcAcc.by_ticker && Object.keys(fcAcc.by_ticker).length > 0 && (
-                  <div style={{ marginTop: 10 }}>
+                  <div style={{ marginTop: 10, maxHeight: 420, overflowY: 'auto' }}
+                       title="Прокрутка: список растёт по мере сверок — со временем здесь весь рынок (~2200 бумаг)">
                     <div style={{ fontSize: 13, marginBottom: 4 }}>
                       <b>По каждому тикеру:</b>{' '}
                       <span className="period-btns" style={{ marginLeft: 6 }}>
@@ -2047,8 +2048,8 @@ export default function Dashboard() {
                     </div>
                   </div>
                 )}
-                <div style={{ marginTop: 8 }}>
-                  {fcHist.filter((f) => f.verdicts && f.verdicts.some((v) => v.actual != null)).slice(0, 8).map((f) => {
+                <div style={{ marginTop: 8, maxHeight: 320, overflowY: 'auto' }}>
+                  {fcHist.filter((f) => f.verdicts && f.verdicts.some((v) => v.actual != null)).slice(0, 60).map((f) => {
                     const vs = (f.verdicts || []).filter((v) => v.actual != null);
                     const hits = vs.filter((v) => v.in_corridor).length;
                     const dirs = vs.filter((v) => v.dir_ok).length;

@@ -11,10 +11,10 @@ v31.01.2 (владелец: «в выборке 235, должно быть бо�
 с метками api_trade / for_qi: скан и журнал точности ходят по ВСЕМУ рынку, а
 автопилот отсеивает неторгуемые на этапе подбора (причина видна в воронке).
 
-Кэш: в памяти на время жизни процесса + JSON-файл data/universe_cache_v2.json
+Кэш: в памяти на время жизни процесса + JSON-файл data/universe_cache_v3.json
 (TTL 24 ч), чтобы рестарт бэкенда не перечитывал справочник заново. Имя файла
-сменили (было universe_cache.json), чтобы старый урезанный кэш (~235 бумаг)
-не кормил новый код ещё сутки.
+сменили (было universe_cache.json → v2), чтобы старый урезанный кэш (~235/
+~377 бумаг) не кормил новый код ещё сутки.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "universe_cache_v2.json"
+CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "universe_cache_v3.json"
 CACHE_TTL_SEC = 24 * 3600
 
 # Срезы InstrumentsService, которые собираем в единую вселенную
@@ -62,9 +62,11 @@ def _fetch(client) -> list[dict]:
             # (см. _api_trade_skip в main.py), а скан/точность идут по всем.
             api_trade = bool(ins.get("apiTradeAvailableFlag"))
             for_qi = bool(ins.get("forQualInvestorFlag"))
-            # для всего, кроме фьючерсов, торгуем только за рубли
-            if itype != "future" and (ins.get("currency") or "").lower() != "rub":
-                continue
+            # v31.01.3: БЫЛО — не-рублёвые выбрасывались (~1500 иностранных
+            # акций в USD/EUR не доезжали до скана, вселенная 377 вместо ~2200);
+            # ТЕПЕРЬ — остаёмся с полем currency, а рублёвый счёт их не купит —
+            # это отсекает _api_trade_skip в main.py (скан/точность — по всем)
+            currency = (ins.get("currency") or "").lower()
             ticker = (ins.get("ticker") or "").upper().strip()
             if not ticker:
                 continue
@@ -78,6 +80,7 @@ def _fetch(client) -> list[dict]:
                 "lot": int(ins.get("lot") or 1),
                 "api_trade": api_trade,
                 "for_qi": for_qi,
+                "currency": currency or "rub",
             })
     # один тикер может прийти в нескольких режимах торгов — оставляем первый,
     # но предпочитаем торгуемый через API (у него и свечи живее)
@@ -97,7 +100,7 @@ def _demo_universe(client) -> list[dict]:
             "ticker": t, "figi": "", "name": info.get("name", t),
             "class_code": "DEMO", "type": "share", "type_ru": "акция",
             "lot": int(info.get("lot") or 1),
-            "api_trade": True, "for_qi": False,
+            "api_trade": True, "for_qi": False, "currency": "rub",
         })
     return out
 

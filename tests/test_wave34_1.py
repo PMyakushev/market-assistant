@@ -29,7 +29,8 @@ def _ins(ticker, api=True, qi=False, currency="rub", name=""):
 
 
 def test_fetch_keeps_full_market_with_flags():
-    """Неторгуемые и неквал остаются во вселенной с метками; не-рубли — мимо;
+    """Неторгуемые, неквал и НЕ-РУБЛИ остаются во вселенной с метками
+    (v31.01.3: иностранные в USD/EUR — ~1500 бумаг — больше не выбрасываются);
     у торгуемых метки True/False."""
     from app.instruments import _fetch
     client = _FakeClient({
@@ -37,18 +38,19 @@ def test_fetch_keeps_full_market_with_flags():
             _ins("SBER"),                                  # обычная акция
             _ins("EVRZ", api=False),                       # не торгуется через API
             _ins("TCSG", qi=True),                         # только для квалов
-            _ins("Foreign", currency="usd"),               # не-рубль — мимо
+            _ins("Foreign", currency="usd"),               # иностранная в USD
         ]},
         "InstrumentsService/Etfs": {"instruments": [_ins("LQDT")]},
         "InstrumentsService/Currencies": {"instruments": [_ins("CNYRUB_TOM")]},
     })
     uni = _fetch(client)
     by_t = {i["ticker"]: i for i in uni}
-    # не-рубль выброшен, остальное — в справочнике
-    assert set(by_t) == {"SBER", "EVRZ", "TCSG", "LQDT", "CNYRUB_TOM"}
+    # в справочнике весь рынок, включая иностранную
+    assert set(by_t) == {"SBER", "EVRZ", "TCSG", "LQDT", "CNYRUB_TOM", "FOREIGN"}
     assert by_t["SBER"]["api_trade"] is True and by_t["SBER"]["for_qi"] is False
     assert by_t["EVRZ"]["api_trade"] is False
     assert by_t["TCSG"]["for_qi"] is True
+    assert by_t["FOREIGN"]["currency"] == "usd"
     # статус запроса — BASE (базовый список биржи, как у справочника в шапке)
     assert all(p.get("instrumentStatus") == "INSTRUMENT_STATUS_BASE"
                for _, p in client.calls)
@@ -67,23 +69,27 @@ def test_fetch_dedup_prefers_api_tradeable():
     assert len(uni) == 1 and uni[0]["api_trade"] is True
 
 
-def test_cache_file_is_v2():
-    """Старый урезанный кэш (universe_cache.json, ~235 бумаг) не подхватится
-    новым кодом: имя кэш-файла сменили на universe_cache_v2.json."""
+def test_cache_file_is_v3():
+    """Старый урезанный кэш (~235/377 бумаг) не подхватится новым кодом:
+    имя кэш-файла сменили на universe_cache_v3.json."""
     from app.instruments import CACHE_FILE
-    assert CACHE_FILE.name == "universe_cache_v2.json"
+    assert CACHE_FILE.name == "universe_cache_v3.json"
 
 
 def test_api_trade_skip_reasons():
-    """Гейт автопилота: неторгуемая/неквал — причина в skip, торгуемая — None."""
+    """Гейт автопилота: неторгуемая/неквал/не-рубль — причина в skip,
+    торгуемая — None."""
     from app.main import _api_trade_skip
     assert _api_trade_skip({"api_trade": True, "for_qi": False}) is None
+    assert _api_trade_skip({"api_trade": True, "for_qi": False, "currency": "rub"}) is None
     # у ватчлиста меток может не быть — считаем торгуемой
     assert _api_trade_skip({}) is None
     r1 = {"api_trade": False}
     assert _api_trade_skip(r1) and "API" in _api_trade_skip(r1)
     r2 = {"api_trade": True, "for_qi": True}
     assert _api_trade_skip(r2) and "квал" in _api_trade_skip(r2)
+    r3 = {"api_trade": True, "for_qi": False, "currency": "usd"}
+    assert _api_trade_skip(r3) and "валюте" in _api_trade_skip(r3)
 
 
 def test_fit_loop_skips_non_tradeable(monkeypatch, tmp_path):

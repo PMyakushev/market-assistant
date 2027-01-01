@@ -61,13 +61,14 @@ def test_universe_filters_and_dedup():
     tickers = [i["ticker"] for i in items]
     assert "SBER" in tickers and "LQDT" in tickers and "CNYRUB_TOM" in tickers
     assert "BRZ6" in tickers and "SU26238RMFS4" in tickers
-    assert "USD123" not in tickers          # не рубль
-    # v31.01.2: неторгуемые/неквал БОЛЬШЕ НЕ выбрасываются — остаются с метками
-    # (владелец: «в выборке 235, должно быть больше» — скан идёт по всему рынку)
+    # v31.01.2/3: никто не выбрасывается — неторгуемые/неквал/не-рубли остаются
+    # с метками (владелец: «в выборке 235, должно быть больше» — скан идёт
+    # по всему рынку, а в ордер их не пускает _api_trade_skip в main.py)
     by_t = {i["ticker"]: i for i in items}
     assert by_t["USD000UTSTOM"]["api_trade"] is False
     assert by_t["EVRZ"]["for_qi"] is True
     assert by_t["SBER"]["api_trade"] is True and by_t["SBER"]["for_qi"] is False
+    assert by_t["USD123"]["currency"] == "usd"   # иностранная — в скане, не в ордерах
     assert all(set(i) >= {"ticker", "figi", "type", "lot"} for i in items)
     assert len(tickers) == len(set(tickers))          # дедуп
     types = {i["ticker"]: i["type"] for i in items}
