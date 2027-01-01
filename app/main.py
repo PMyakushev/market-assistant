@@ -547,7 +547,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.5 (01.01 ночь. ХОД ПРОГОНА: раскрывающаяся линейка этапов «⚙ Ход прогона» в автоторговле — Счёт и рынок / Скан биржи / Сборка воронки / Анализ кандидатов / Анализ позиций / Журнал и трейс, готовность % из 100%, секунды на этапе — видно, что работает, а не висит. КОРЗИНА НОВОСТЕЙ: чистка на старте — неразмеченные старше 48 ч и дайджесты старого формата («Сводка…», «Итог дня»…) удаляются, разборщик не тонет в старье; падение разбора (NoneType.get 01.01 17:11–17:25) теперь пишет полный traceback в трейс. ПРЕДЫДУЩЕЕ v31.01.4: панель «💱 Валютные цепочки»)"
+APP_VERSION = "v31.01.6 (01.01 поздний вечер. СКАН ВСЕЙ БИРЖИ: в скан идут и валютные/валютно-номинированные бумаги, а отсев валютной бумаги показывает вариант-цепочку — «купить CNYRUB_TOM/GLDRUB_TOM → вложиться → продать → рубли»; для USD/EUR честно: пары нет с 06.2024, конвертация у брокера (панель 💱 Валютные цепочки). ХОД ПРОГОНА: этап «Новости и GPT-тон» на линейке, советы детализированы (LLM/GPT/не ответили), результат разбора корзины дописывается в этап «Журнал и трейс». ЖУРНАЛ ДЕЙСТВИЙ: эксепшены и GPT-отказы больше не мазолят глаза — уходят в agent_errors.jsonl, журнал чистый и структурированный. ПРЕДЫДУЩЕЕ v31.01.5: ход прогона + чистка корзины новостей)"
 
 
 @app.get("/api/health")
@@ -1095,9 +1095,19 @@ def _api_trade_skip(r: dict) -> str | None:
     if r.get("for_qi"):
         return "только для квал-инвесторов — отказ 90002"
     # v31.01.3: иностранные бумаги в USD/EUR в скане есть, но рублёвый счёт
-    # их не купит (нужна валютная подушка) — в автоторговлю не отдаём
+    # их не купит (нужна валютная подушка) — в автоторговлю не отдаём.
+    # v31.01.6 (владелец: «не рублёвую — дай на выбор вариант: купить валюту,
+    # затем вложиться»): в причине сразу путь-цепочка и где смотреть.
     if (r.get("currency") or "rub").lower() != "rub":
-        return f"торгуется в валюте ({(r.get('currency') or '').upper()}) — рублёвому счёту недоступна"
+        ccy = (r.get("currency") or "").lower()
+        pair = currency_chains.PAIR_FOR_CURRENCY.get(ccy)
+        if pair:
+            return (f"торгуется в валюте ({ccy.upper()}) — рублёвому счёту недоступна; "
+                    f"вариант: купить {pair} → вложиться → продать → обратно в рубли "
+                    f"(💱 Валютные цепочки в автоторговле)")
+        return (f"торгуется в валюте ({ccy.upper()}) — рублёвому счёту недоступна; "
+                f"биржевую пару {ccy.upper()}/RUB не купить (не торгуются с 06.2024) — "
+                f"конвертация только у брокера (💱 Валютные цепочки)")
     return None
 
 
@@ -2058,13 +2068,17 @@ def _agent_cycle() -> dict:
         entry["market_trend"] = _market_regime(days=90).get("trend")
     except Exception:  # noqa: BLE001
         pass
+    # ЭТАП НОВОСТЕЙ (владелец 01.01: «не вижу этапа с GPT и новостями —
+    # сделай подробнее»): свой шаг линейки с числом собранных новостей
+    agent.stage_start("news")
     try:
         all_news = fetch_news(feeds=_parse_feeds())
     except Exception:  # noqa: BLE001
         all_news = []
+    agent.stage_done("news", f"собрано {len(all_news)} новостей из лент; "
+                             f"разбор корзины уйдёт в GPT после прогона")
     agent.stage_done("wallet", f"касса {entry.get('cash') or 0} ₽, "
-                               f"рынок {entry.get('market_trend') or '?'}, "
-                               f"новостей {len(all_news)}")
+                               f"рынок {entry.get('market_trend') or '?'}")
     regime_trend = entry.get("market_trend")
     cash = entry.get("cash") or 0.0
     owned = {p.get("ticker") for p in pf.get("positions", []) if p.get("ticker")}
@@ -2162,8 +2176,12 @@ def _agent_cycle() -> dict:
             agent.stage_start("advice")
             with ThreadPoolExecutor(max_workers=_hw_workers(minimum=4)) as pool:
                 entry["advice"].extend(pool.map(_adv, candidates))
-            agent.stage_done("advice",
-                             f"советов {len(entry.get('advice') or [])}")
+            _advs = entry.get("advice") or []
+            _gpt_n = sum(1 for a in _advs if a.get("advice_source") == "gpt")
+            _err_n = sum(1 for a in _advs if a.get("error"))
+            agent.stage_done(
+                "advice", f"советов {len(_advs)}: LLM {len(_advs) - _gpt_n - _err_n}, "
+                          f"GPT {_gpt_n}, не ответили {_err_n}")
             # Короткая пауза ротации — но НЕ поверх длинной: GPT-отказ
             # уже поставил 4 часа, и 30-минутная ротация его ПЕРЕЗАПИСЫВАЛА
             # (бумага возвращалась каждые полчаса, «по кругу одно и то же»)
@@ -2255,6 +2273,16 @@ def _news_classify_after_cycle() -> None:
                             f"ok={res.get('ok')}, разметил {res.get('classified') or 0}"
                             f"/{res.get('total') or 0}, в мусор {res.get('empty') or 0}"
                             + (f", причина: {res.get('error')}" if res.get("error") else "")})
+        # v31.01.6: результат ДОПИСЫВАЕТСЯ в этап «Журнал и трейс» линейки
+        # хода прогона — GPT-хвост виден прямо в UI, а не только в файле
+        try:
+            agent.stage_note("finish",
+                             f"📰 новости после прогона: разметил "
+                             f"{res.get('classified') or 0}/{res.get('total') or 0}, "
+                             f"в мусор {res.get('empty') or 0}"
+                             + (f" — {res.get('error')}" if res.get("error") else ""))
+        except Exception:  # noqa: BLE001 — линейка не роняет разбор
+            pass
     except Exception as exc:  # noqa: BLE001 — новости не роняют автопилот
         # v31.01.5: traceback в трейс — «NoneType object has no attribute get»
         # (01.01 17:11/17:13/17:25) без стека не называла строку
@@ -2262,6 +2290,10 @@ def _news_classify_after_cycle() -> None:
         _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
                     "error": f"разбор корзины новостей: {exc}",
                     "tb": traceback.format_exc()[-1200:]})
+        try:   # и на линейке хода прогона видно, что разбор не удался
+            agent.stage_note("finish", f"📰 разбор новостей не удался: {exc}")
+        except Exception:  # noqa: BLE001
+            pass
     finally:
         _NEWS_CLASSIFY_BUSY.release()
 
