@@ -130,6 +130,13 @@ button.secondary:hover:not(:disabled) { border-color: var(--accent); background:
 .news-list a { color: var(--text); text-decoration: none; }
 .news-list a:hover { color: var(--accent); }
 .news-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+/* ЛИНЕЙКА НОВОСТЕЙ (01.01): длинные заголовки — максимум 3 строки с
+   многоточием (полный текст по клику на ссылку), вердикт GPT — 2 строки. */
+.news-list a {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.news-list .news-meta { overflow-wrap: anywhere; }
 .tone-pos { color: var(--green); }
 .tone-neg { color: var(--red); }
 .tone-neutral { color: var(--muted); }

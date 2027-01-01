@@ -78,7 +78,9 @@ interface FcJournalRow {
 }
 interface FcCalib { band_mult: number; drift_scale: number; n: number }
 interface FcAccuracy {
-  points_total: number; "hit_rate_%": number | null; "dir_rate_%": number | null;
+  points_total: number;
+  hits_total?: number; dirs_total?: number;   // честные счётчики «N из M» (01.01)
+  "hit_rate_%": number | null; "dir_rate_%": number | null;
   calibration: { global: FcCalib; tickers: Record<string, FcCalib> };
   correction_note?: string | null;
 }
@@ -1988,10 +1990,12 @@ export default function Dashboard() {
           <div className="panel">
             <h2>🎯 Точность модели</h2>
             <div style={PLAIN_BOX}>
-              <b>Простыми словами:</b> это счётчик честности — каждое «куплю/продам»
-              потом сверяется с реальной ценой. Проценты показывают, как часто
-              прогноз попадал: направление угадано хуже монеты (50%) — модель
-              уловила суть, хуже монеты — ей пока нельзя верить на слово.
+              <b>Простыми словами:</b> счётчик честности. Две цифры отвечают на два
+              вопроса о каждом проверенном прогнозе:
+              <b> «Прогноз сбылся»</b> — факт остался внутри конуса «куда пойдёт»
+              (норма ~68% — конус ±1σ, узкие места расширяются сами);
+              <b> «Верная сторона»</b> — цена пошла туда, куда прогноз качал
+              (монета = 50%; хуже монеты — прогнозу нельзя верить, тренд гасится сам).
             </div>
             {/* Точность журнала прогнозов — данные уже пишутся постоянно */}
             {fcAcc && fcAcc.points_total > 0 && (
@@ -2001,14 +2005,20 @@ export default function Dashboard() {
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
                     {fcAcc["hit_rate_%"]}%
                   </span>
-                  <span className="muted">прогноз в коридоре · {fcAcc.points_total} точек проверено</span>
+                  <span className="muted">
+                    <b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> точек
+                    (норма ~68% — коридор ±1σ)
+                  </span>
                 </div>
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
                         title="Доля точек, где направление угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
                     {fcAcc["dir_rate_%"]}%
                   </span>
-                  <span className="muted">направление · монета = 50%</span>
+                  <span className="muted">
+                    <b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> точек
+                    (монета = 50%, хуже — тренд гасится сам)
+                  </span>
                 </div>
                 {fcAcc.correction_note && (
                   <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>⚙️ Самокоррекция: {fcAcc.correction_note}</p>
@@ -2063,14 +2073,14 @@ export default function Dashboard() {
                         title="Доля прогнозных точек, где факт попал в коридор ±1σ. Математически ожидаемо ~68% — если меньше, коридор расширяется сам.">
                     {fcAcc["hit_rate_%"]}%
                   </span>
-                  <span className="muted">в коридоре · {fcAcc.points_total} точек проверено</span>
+                  <span className="muted"><b>прогноз сбылся: {fcAcc.hits_total ?? '—'} из {fcAcc.points_total}</b> (внутри конуса ±1σ)</span>
                 </div>
                 <div className="winrate-line">
                   <span className={`badge ${fcAcc["dir_rate_%"] != null && fcAcc["dir_rate_%"] >= 50 ? 'buy' : 'sell'}`}
                         title="Доля точек, где направление (вверх/вниз относительно цены на момент прогноза) угадано. Монета = 50%; если хуже — дрейф тренда гасится сам.">
                     {fcAcc["dir_rate_%"]}%
                   </span>
-                  <span className="muted">направление · монета = 50%</span>
+                  <span className="muted"><b>верная сторона: {fcAcc.dirs_total ?? '—'} из {fcAcc.points_total}</b> (монета = 50%)</span>
                 </div>
                 {fcAcc.correction_note && (
                   <p className="muted" style={{ fontSize: 12, marginTop: 4 }}

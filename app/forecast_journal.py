@@ -167,6 +167,10 @@ def accuracy(conn) -> dict:
             }
     return {
         "points_total": tot["points"],
+        # ЧЕСТНЫЕ СЧЁТЧИКИ (01.01, владелец: «либо попадаешь в прогноз либо нет
+        # и точка»): показываем «N из M», а не голый процент
+        "hits_total": tot["hits"],
+        "dirs_total": tot["dirs"],
         "hit_rate_%": round(100.0 * tot["hits"] / tot["points"], 1) if tot["points"] else None,
         "dir_rate_%": round(100.0 * tot["dirs"] / tot["points"], 1) if tot["points"] else None,
         "tickers": tickers,
@@ -184,7 +188,9 @@ def calibration(conn) -> dict:
     if acc["points_total"] >= MIN_POINTS and acc["hit_rate_%"] is not None:
         hr = acc["hit_rate_%"] / 100.0
         dr = (acc["dir_rate_%"] or 50.0) / 100.0
-        glob = {"band_mult": round(_clamp(EXPECTED_HIT / max(hr, 0.2), 0.7, 2.0), 3),
+        # ПРЕДЕЛ 3.0 (01.01): при hit_rate 36% честный множитель 0.68/0.36 = 1.89,
+        # но при 23% нужно уже 2.96 — потолок 2.0 коридор не догонял.
+        glob = {"band_mult": round(_clamp(EXPECTED_HIT / max(hr, 0.2), 0.7, 3.0), 3),
                 "drift_scale": round(_clamp(2.0 * dr - 1.0, 0.0, 1.0), 3),
                 "n": acc["points_total"]}
     out = {"global": glob, "tickers": {}}
@@ -195,7 +201,7 @@ def calibration(conn) -> dict:
         hr = t["hit_rate_%"] / 100.0
         dr = t["dir_rate_%"] / 100.0
         out["tickers"][tk] = {
-            "band_mult": round(_clamp(EXPECTED_HIT / max(hr, 0.2), 0.7, 2.0), 3),
+            "band_mult": round(_clamp(EXPECTED_HIT / max(hr, 0.2), 0.7, 3.0), 3),
             "drift_scale": round(_clamp(2.0 * dr - 1.0, 0.0, 1.0), 3),
             "n": t["points"], "basis": "ticker",
         }
