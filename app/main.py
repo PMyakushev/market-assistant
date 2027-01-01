@@ -534,7 +534,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.2 (01.01 вечер. КОРЕНЬ «СКАН 235»: _fetch резал вселенную фильтрами apiTradeAvailableFlag/forQualInvestorFlag поверх BASE — теперь весь рынок остаётся в скане с метками api_trade/for_qi, автопилот отсеивает неторгуемые с причиной в воронке; кэш вселенной переименован в universe_cache_v2.json (старый урезанный ~235 не кормит новый код сутки); журнал прогнозов под график кабины + сортировка точности по тикерам; + точность по всем тикерам скана v31.01.1)"
+APP_VERSION = "v31.01.3 (01.01 вечер, скан 377→весь рынок: убран фильтр валюты — ~1500 иностранных акций в USD/EUR остаются в скане с полем currency, рублёвому счёту их отсекает гейт ордеров; кэш вселенной → universe_cache_v3.json (v2-кэш торгового ПК с 377 бумагами не кормит код 24ч); диагностика записи прогнозов скана: трейс пишется ВСЕГДА с причинами пропусков (было молча 0 из 377); журнал прогнозов: таблица тикеров и лента — со слайдером)"
 
 
 @app.get("/api/health")
@@ -1060,6 +1060,10 @@ def _api_trade_skip(r: dict) -> str | None:
         return "не торгуется через API — ордер не провести"
     if r.get("for_qi"):
         return "только для квал-инвесторов — отказ 90002"
+    # v31.01.3: иностранные бумаги в USD/EUR в скане есть, но рублёвый счёт
+    # их не купит (нужна валютная подушка) — в автоторговлю не отдаём
+    if (r.get("currency") or "rub").lower() != "rub":
+        return f"торгуется в валюте ({(r.get('currency') or '').upper()}) — рублёвому счёту недоступна"
     return None
 
 
@@ -1334,39 +1338,45 @@ def _record_scan_forecasts(rows: list[dict]) -> None:
     if not tickers:
         return
 
-    def _one(t: str) -> int:
+    def _one(t: str) -> tuple[int, str]:
+        """(1, '') — прогноз записан; (0, причина) — пропущен/ошибка."""
         conn = None
         try:
             conn = create_connection(str(config.DB_PATH))
             if conn is None:
-                return 0
+                return 0, "нет БД"
             cal = calibration_for(conn, t)
             cc, _ = _fetch_candles(t, days=60)
             if not cc:
-                return 0
+                return 0, "нет свечей"
             fc = forecast_cone(cc, horizon=3, fit_days=60,
                                band_mult=cal.get("band_mult", 1.0),
                                drift_scale=cal.get("drift_scale", 1.0))
             if not fc:
-                return 0
+                return 0, "конус не построился"
             fc["base_price"] = float(cc[-1]["close"])
-            return record_forecast(conn, t, fc, source="scan", horizon=3,
-                                   fit_days=60, base_date=str(cc[-1]["ts"])[:10])
-        except Exception:  # noqa: BLE001 — одна бумага не роняет журнал
-            return 0
+            return (record_forecast(conn, t, fc, source="scan", horizon=3,
+                                    fit_days=60, base_date=str(cc[-1]["ts"])[:10]), "")
+        except Exception as exc:  # noqa: BLE001 — одна бумага не роняет журнал
+            return 0, f"ошибка: {exc}"
         finally:
             if conn is not None:
                 conn.close()
 
     done = 0
+    errors: list[str] = []
     with ThreadPoolExecutor(max_workers=_hw_workers()) as pool:
-        for res in pool.map(_one, tickers):
+        for res, err in pool.map(_one, tickers):
             if res > 0:
                 done += 1
-    if done:
-        _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
-                    "note": f"журнал точности: {done} прогнозов по всей вселенной скана "
-                            f"({len(tickers)} бумаг)"})
+            elif err and len(errors) < 5:
+                errors.append(err)
+    # v31.01.3: трейс ПИШЕТСЯ ВСЕГДА — раньше «0 прогнозов из 377» уходило
+    # молча и причину было не видно; с ошибками — первые 5 формулировок
+    _trace_run({"ts": datetime.now(_MSK).strftime("%Y-%m-%d %H:%M:%S"),
+                "note": f"журнал точности: {done} прогнозов по всей вселенной скана "
+                        f"({len(tickers)} бумаг)"
+                        + (f"; пропуски/ошибки: {'; '.join(errors)}" if errors else "")})
 
 
 def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") -> dict:
@@ -1469,6 +1479,7 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
             if u is not None:
                 r["api_trade"] = u.get("api_trade", True)
                 r["for_qi"] = u.get("for_qi", False)
+                r["currency"] = u.get("currency", "rub")
             # РАНГ ДЛЯ МИКРОКОЛЕБАНИЙ: бумага с размахом (ATR% до 5) и живым
             # свинг-сигналом поднимается наверх — торговать имеет смысл только
             # то, что реально ходит (EV-гейт всё равно требует размах ≥ ~1.9%)
