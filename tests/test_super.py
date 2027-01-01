@@ -584,7 +584,9 @@ def test_database_wal_and_outcome_migration(tmp_path):
     db = str(tmp_path / "t.db")
     conn = create_connection(db)
     assert conn is not None
-    assert int(conn.execute("PRAGMA busy_timeout").fetchone()[0]) == 5000
+    # v31.01.3: 5с не хватало при скане в ~18 потоков — 9 из 12 кандидатов
+    # теряли совет из-за «database is locked»
+    assert int(conn.execute("PRAGMA busy_timeout").fetchone()[0]) == 30000
     init_db(conn)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(llm_answers)")}
     assert {"outcome", "signal_score", "evaluated_at"} <= cols
