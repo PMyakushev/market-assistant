@@ -3,11 +3,18 @@
 Подборка «что купить» раньше ходила по фиксированному списку из ~20 тикеров
 (CANDIDATE_UNIVERSE). Теперь вселенная берётся из InstrumentsService целиком:
 Shares / Etf / Currencies / Futures с instrumentStatus=INSTRUMENT_STATUS_BASE
-(базовый список ликвидных) и фильтром apiTradeAvailableFlag — то есть всё,
-чем реально можно торговать через API.
+(базовый список биржи — те самые ~1900 акций / ~280 фондов / ~14 валют).
 
-Кэш: в памяти на время жизни процесса + JSON-файл data/universe_cache.json
-(TTL 24 ч), чтобы рестарт бэкенда не перечитывал справочник заново.
+v31.01.2 (владелец: «в выборке 235, должно быть больше»): БЫЛО — из BASE-списка
+ещё и выкидывали бумаги с apiTradeAvailableFlag=False / forQualInvestorFlag=True
+и не-рубли, вселенная сжималась до ~235 бумаг. ТЕПЕРЬ — они остаются в справочнике
+с метками api_trade / for_qi: скан и журнал точности ходят по ВСЕМУ рынку, а
+автопилот отсеивает неторгуемые на этапе подбора (причина видна в воронке).
+
+Кэш: в памяти на время жизни процесса + JSON-файл data/universe_cache_v2.json
+(TTL 24 ч), чтобы рестарт бэкенда не перечитывал справочник заново. Имя файла
+сменили (было universe_cache.json), чтобы старый урезанный кэш (~235 бумаг)
+не кормил новый код ещё сутки.
 """
 from __future__ import annotations
 
@@ -16,7 +23,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "universe_cache.json"
+CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "universe_cache_v2.json"
 CACHE_TTL_SEC = 24 * 3600
 
 # Срезы InstrumentsService, которые собираем в единую вселенную
@@ -48,13 +55,13 @@ def _fetch(client) -> list[dict]:
             {"instrumentStatus": "INSTRUMENT_STATUS_BASE"},
         )
         for ins in data.get("instruments", []):
-            if not ins.get("apiTradeAvailableFlag"):
-                continue
             # 30.12 (урок EVRZ): неквал-бумаги (forQualInvestorFlag) брокер не
-            # даст купить счёту без статуса — не тащим их во вселенную вовсе,
-            # чтобы автопилот не тратил прогон и ордер на отказ 90002
-            if ins.get("forQualInvestorFlag"):
-                continue
+            # даст купить счёту без статуса. v31.01.2: БЫЛО — такие выбрасывались
+            # из вселенной вместе с apiTradeAvailableFlag=False (235 бумаг вместо
+            # всего рынка); ТЕПЕРЬ — остаёмся с метками, автопилот сам отсеет
+            # (см. _api_trade_skip в main.py), а скан/точность идут по всем.
+            api_trade = bool(ins.get("apiTradeAvailableFlag"))
+            for_qi = bool(ins.get("forQualInvestorFlag"))
             # для всего, кроме фьючерсов, торгуем только за рубли
             if itype != "future" and (ins.get("currency") or "").lower() != "rub":
                 continue
@@ -69,11 +76,16 @@ def _fetch(client) -> list[dict]:
                 "type": itype,
                 "type_ru": RU_TYPE[itype],
                 "lot": int(ins.get("lot") or 1),
+                "api_trade": api_trade,
+                "for_qi": for_qi,
             })
-    # один тикер может прийти в нескольких режимах торгов — оставляем первый
+    # один тикер может прийти в нескольких режимах торгов — оставляем первый,
+    # но предпочитаем торгуемый через API (у него и свечи живее)
     uniq: dict[str, dict] = {}
     for ins in out:
-        uniq.setdefault(ins["ticker"], ins)
+        prev = uniq.get(ins["ticker"])
+        if prev is None or (ins["api_trade"] and not prev["api_trade"]):
+            uniq[ins["ticker"]] = ins
     return list(uniq.values())
 
 
@@ -85,6 +97,7 @@ def _demo_universe(client) -> list[dict]:
             "ticker": t, "figi": "", "name": info.get("name", t),
             "class_code": "DEMO", "type": "share", "type_ru": "акция",
             "lot": int(info.get("lot") or 1),
+            "api_trade": True, "for_qi": False,
         })
     return out
 

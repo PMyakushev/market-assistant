@@ -534,7 +534,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "V31.01.1 (01.01 вечер, единая версия двух машин. ТОЧНОСТЬ ПО ВСЕМ ТИКЕРАМ СКАНА: дневной прогноз пишет КАЖДОЙ бумаге вселенной ~2200 шт, source «scan», дедуп 1/торговый день; ГЛАВНАЯ ЦИФРА «спрогнозировано верно X из N тикеров, тенденция Y%»; ВОРОНКА: ступени кликаются — тикеры с причинами, фикс «0 отдельной строкой», перенос причин; ОПИСАНИЯ У ВСЕХ ТИКЕРОВ при наведении + имя компании в «Выборке по тикерам»; НОВОСТИ разбираются после каждого автопрогона; ВСЕЛЕННАЯ весь рынок ~2200 бумаг; 90% ЖЕЛЕЗА в пулах; кабина: график шире)"
+APP_VERSION = "v31.01.2 (01.01 вечер. КОРЕНЬ «СКАН 235»: _fetch резал вселенную фильтрами apiTradeAvailableFlag/forQualInvestorFlag поверх BASE — теперь весь рынок остаётся в скане с метками api_trade/for_qi, автопилот отсеивает неторгуемые с причиной в воронке; кэш вселенной переименован в universe_cache_v2.json (старый урезанный ~235 не кормит новый код сутки); журнал прогнозов под график кабины + сортировка точности по тикерам; + точность по всем тикерам скана v31.01.1)"
 
 
 @app.get("/api/health")
@@ -1049,6 +1049,20 @@ def autopilot_universe(items: list[dict]) -> list[dict]:
     return [i for i in items if i.get("type") in AUTO_TYPES]
 
 
+def _api_trade_skip(r: dict) -> str | None:
+    """Причина, по которой бумагу НЕЛЬЗЯ отдавать автопилоту в ордер.
+
+    v31.01.2: вселенная скана теперь весь рынок, включая бумаги без
+    apiTradeAvailableFlag и неквал-бумаги (forQualInvestorFlag) — они остаются
+    в скане и в журнале точности, но в подборку на покупку не проходят:
+    брокер отклонит ордер (30052 / 90002). None — торгуем."""
+    if not r.get("api_trade", True):
+        return "не торгуется через API — ордер не провести"
+    if r.get("for_qi"):
+        return "только для квал-инвесторов — отказ 90002"
+    return None
+
+
 def _auto_block(ticker: str, reason: str, ttl: float | None = None) -> None:
     """Поставить бумагу в чёрный список. ttl=None — жёсткие 7 дней
     (отказ брокера навсегда: неквал-бумага, маржиналка, счёт); короткий ttl —
@@ -1369,12 +1383,14 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         for t in CANDIDATE_UNIVERSE.split(","):
             if t.strip() and t.strip() not in tickers:
                 tickers.append(t.strip())
+        _trade_flags: dict[str, dict] = {}   # тикер -> {api_trade, for_qi} (v31.01.2)
         if universe == "all":
             try:
                 uni = get_universe(client)
                 # 31.12: фьючерсы/облигации в автопилот не берём (30051 margin
                 # disabled у фьючерсов, у облигаций доходность < издержек)
                 uni = autopilot_universe(uni)
+                _trade_flags = {i["ticker"]: i for i in uni}
                 tickers = liquidity_order(uni, extra_limit=_REC_ALL_EXTRA,
                                           first=tickers)
             except Exception as exc:  # noqa: BLE001 — справочник не роняет подборку
@@ -1447,6 +1463,12 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
         for r in rows:
             if "error" in r:
                 continue
+            # метки торгуемости из справочника (v31.01.2): скан по всему рынку,
+            # но неторгуемые в ордер не идут (гейт ниже, в разборе fit/skipped)
+            u = _trade_flags.get(r["ticker"])
+            if u is not None:
+                r["api_trade"] = u.get("api_trade", True)
+                r["for_qi"] = u.get("for_qi", False)
             # РАНГ ДЛЯ МИКРОКОЛЕБАНИЙ: бумага с размахом (ATR% до 5) и живым
             # свинг-сигналом поднимается наверх — торговать имеет смысл только
             # то, что реально ходит (EV-гейт всё равно требует размах ≥ ~1.9%)
@@ -1481,6 +1503,13 @@ def _build_recommendation(cash: float, days: int = 90, universe: str = "watch") 
     skipped = []
     for r in rows:
         if "error" in r:
+            continue
+        # v31.01.2: неторгуемые через API / неквал — в скане есть, в ордер нет
+        trade_skip = _api_trade_skip(r)
+        if trade_skip:
+            rr = dict(r)
+            rr["skip"] = trade_skip
+            skipped.append(rr)
             continue
         if _is_dead(r):
             rr = dict(r)
