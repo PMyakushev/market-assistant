@@ -1,5 +1,525 @@
 [
  {
+  "ts": "2027-01-01 17:24",
+  "trigger": "auto",
+  "advice": [
+   {
+    "ticker": "PMSB",
+    "kind": "buy",
+    "price": 391.6,
+    "score": 18.2,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -27.1,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.63,
+    "atr_stop_recommended": 380.5214,
+    "atr_pct": 1.89,
+    "lot_size": 10,
+    "micro_chg": -0.46,
+    "micro_trend": "за 10 мин: -0.46%",
+    "quant": {
+     "vol_yz_pct": 20.59,
+     "vol_parkinson_pct": 19.26,
+     "hurst": 0.74,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 20.59% годовых; Хёрст 0.74 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "action": "SELL",
+    "confidence": 63,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "BLNG",
+    "kind": "buy",
+    "price": 6.75,
+    "score": 15.2,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -52.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.63,
+    "atr_stop_recommended": 6.3954,
+    "atr_pct": 3.5,
+    "lot_size": 100,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 32.53,
+     "vol_parkinson_pct": 33.51,
+     "hurst": 0.57,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 32.53% годовых; Хёрст 0.57 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "action": "SELL",
+    "confidence": 63,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. GPT: SELL 90% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v31.01.2",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 377,
+   "fit": 18,
+   "skipped": 20,
+   "source": "ПОЛНЫЙ скан всей биржи (пересборка)"
+  },
+  "pool": {
+   "analyzed": [
+    "PMSB",
+    "BLNG"
+   ],
+   "snoozed": [
+    "KZOSP",
+    "MSRS",
+    "NVTK",
+    "SBERP",
+    "IRKT",
+    "GAZP",
+    "SBER",
+    "DVEC",
+    "EQMX",
+    "TGKBP",
+    "OGKB",
+    "GEMC",
+    "LSRG",
+    "UPRO",
+    "LNZL",
+    "GECO"
+   ],
+   "cut": [
+    {
+     "ticker": "KZOSP",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "MSRS",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "NVTK",
+     "reason": "отложена: GPT: SELL 86% — не для микроколебаний — ещё 45 мин"
+    },
+    {
+     "ticker": "SBERP",
+     "reason": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 211 мин"
+    },
+    {
+     "ticker": "IRKT",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "GAZP",
+     "reason": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 74 мин"
+    },
+    {
+     "ticker": "SBER",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "DVEC",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "EQMX",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "TGKBP",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "OGKB",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "GEMC",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "LSRG",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "UPRO",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "LNZL",
+     "reason": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+    },
+    {
+     "ticker": "GECO",
+     "reason": "отложена: GPT: SELL 87% — не для микроколебаний — ещё 24 мин"
+    }
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "KZOSP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "MSRS",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "NVTK",
+    "decision": "отложена: GPT: SELL 86% — не для микроколебаний — ещё 45 мин"
+   },
+   {
+    "ticker": "SBERP",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 211 мин"
+   },
+   {
+    "ticker": "IRKT",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 74 мин"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "DVEC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "EQMX",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "TGKBP",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "OGKB",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "GEMC",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "LSRG",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "UPRO",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "LNZL",
+    "decision": "отложена: анализирована в прогоне — ротация пула — ещё 28 мин"
+   },
+   {
+    "ticker": "PMSB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "BLNG",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GECO",
+    "decision": "отложена: GPT: SELL 87% — не для микроколебаний — ещё 24 мин"
+   }
+  ],
+  "executions": []
+ },
+ {
+  "ts": "2027-01-01 17:09",
+  "trigger": "timer",
+  "advice": [
+   {
+    "ticker": "KZOSP",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "MSRS",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "IRKT",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "SBER",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "DVEC",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "EQMX",
+    "kind": "buy",
+    "price": 122.95,
+    "score": 38.7,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -3.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "MOEX",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 119.7143,
+    "atr_pct": 1.75,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 15.68,
+     "vol_parkinson_pct": 17.11,
+     "hurst": 0.39,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 15.68% годовых; Хёрст 0.39 (возврат к среднему — верь отскокам от границ, пробои чаще ложные).",
+    "action": "HOLD",
+    "confidence": 54,
+    "reason": "Технические сигналы и стратегии указывают на HOLD, а тон новостей нейтральный.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TGKBP",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "OGKB",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "GEMC",
+    "kind": "buy",
+    "error": "database is locked"
+   },
+   {
+    "ticker": "LSRG",
+    "kind": "buy",
+    "price": 623.0,
+    "score": 17.8,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": -22.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.63,
+    "atr_stop_recommended": 539.0214,
+    "atr_pct": 8.99,
+    "lot_size": 1,
+    "micro_chg": 0.54,
+    "micro_trend": "за 45 мин: +0.54%",
+    "quant": {
+     "vol_yz_pct": 80.79,
+     "vol_parkinson_pct": 84.14,
+     "hurst": 0.84,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 627.1714,
+      "sd": 1.2528,
+      "sigma_pos": 0.82,
+      "bands": {
+       "-2s": 624.6658,
+       "-1s": 625.9186,
+       "+1s": 628.4242,
+       "+2s": 629.677
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 80.79% годовых; Хёрст 0.84 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.82σ от VWAP); VWAP 627.1714, полосы {'-2s': 624.6658, '-1s': 625.9186, '+1s': 628.4242, '+2s': 629.677}.",
+    "action": "SELL",
+    "confidence": 63,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "UPRO",
+    "kind": "buy",
+    "price": 0.93,
+    "score": 15.9,
+    "ensemble_vote": "SELL",
+    "ensemble_score": -52.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "T-INVEST",
+    "swing_vote": "SELL",
+    "swing_agree": 0.63,
+    "atr_stop_recommended": 0.8888,
+    "atr_pct": 2.65,
+    "lot_size": 1000,
+    "micro_chg": 0.0,
+    "micro_chg_1h": -0.05,
+    "micro_trend": "за 70 мин: +0.00%, последний час: -0.05%",
+    "quant": {
+     "vol_yz_pct": 24.72,
+     "vol_parkinson_pct": 26.27,
+     "hurst": 0.55,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 0.9294,
+      "sd": 0.0019,
+      "sigma_pos": -1.26,
+      "bands": {
+       "-2s": 0.9256,
+       "-1s": 0.9275,
+       "+1s": 0.9314,
+       "+2s": 0.9333
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 24.72% годовых; Хёрст 0.55 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (-1.26σ от VWAP); VWAP 0.9294, полосы {'-2s': 0.9256, '-1s': 0.9275, '+1s': 0.9314, '+2s': 0.9333}.",
+    "action": "SELL",
+    "confidence": 63,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LNZL",
+    "kind": "buy",
+    "error": "list index out of range"
+   }
+  ],
+  "ver": "v31.01.2",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 377,
+   "fit": 18,
+   "skipped": 20,
+   "source": "ПОЛНЫЙ скан всей биржи (пересборка)"
+  },
+  "pool": {
+   "analyzed": [
+    "KZOSP",
+    "MSRS",
+    "IRKT",
+    "SBER",
+    "DVEC",
+    "EQMX",
+    "TGKBP",
+    "OGKB",
+    "GEMC",
+    "LSRG",
+    "UPRO",
+    "LNZL"
+   ],
+   "snoozed": [
+    "NVTK",
+    "SBERP",
+    "GAZP"
+   ],
+   "cut": [
+    {
+     "ticker": "NVTK",
+     "reason": "отложена: GPT: SELL 86% — не для микроколебаний — ещё 55 мин"
+    },
+    {
+     "ticker": "SBERP",
+     "reason": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 221 мин"
+    },
+    {
+     "ticker": "GAZP",
+     "reason": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 84 мин"
+    }
+   ]
+  },
+  "decisions": [
+   {
+    "ticker": "KZOSP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MSRS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "NVTK",
+    "decision": "отложена: GPT: SELL 86% — не для микроколебаний — ещё 55 мин"
+   },
+   {
+    "ticker": "SBERP",
+    "decision": "отложена: GPT: HOLD 76% — не для микроколебаний — ещё 221 мин"
+   },
+   {
+    "ticker": "IRKT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GAZP",
+    "decision": "отложена: GPT: SELL 83% — не для микроколебаний — ещё 84 мин"
+   },
+   {
+    "ticker": "SBER",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "DVEC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "EQMX",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TGKBP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "OGKB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "GEMC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LSRG",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "UPRO",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LNZL",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": []
+ },
+ {
   "ts": "2027-01-01 15:58",
   "trigger": "auto",
   "advice": [
