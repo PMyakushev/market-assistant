@@ -53,6 +53,7 @@ from .swing_journal import (record_swing, swing_accuracy,
                             verify_swings)
 from .indicators import calculate_indicators
 from .instruments import get_universe, liquidity_order
+from . import currency_chains
 from . import max_notify  # уведомления о сделках в MAX (max.ru), волна v30.21
 from . import max_user  # MAX «от своего имени» (PyMax): сделки + журнал, v30.23
 from .llm_client import (AGENT_SIGNAL_SCHEMA, FORECAST_SCHEMA,
@@ -534,7 +535,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.3 (01.01 вечер. СКАН весь рынок: убраны фильтры apiTrade/forQualInvestor/валюты — иностранные в USD/EUR остаются с метками, в ордера их не пускает гейт; кэш → universe_cache_v3.json. БАЗА ДАННЫХ: busy_timeout 5с→30с — PRAGMA перекрывала timeout=15 и 9 из 12 кандидатов теряли совет из-за «database is locked» (разбор живого журнала 01.01). ДИАГНОСТИКА: трейс записи прогнозов скана всегда + с причинами; трейс разбора корзины новостей после каждого прогона. ЖУРНАЛ ПРОГНОЗОВ: под графиком, таблица тикеров и лента со слайдером + сортировка где лучше/хуже)"
+APP_VERSION = "v31.01.4 (01.01 поздний вечер. ВАЛЮТНЫЕ ЦЕПОЧКИ: новая панель «💱 Валютные цепочки» в автоторговле (GET /api/currency/chains, app/currency_chains.py) — анализ всех биржевых пар (курс, 7/30 дней, ATR, прогноз конуса 3д) и цепочек RUB→валюта→бумага→валюта→RUB: EV = (1+ход бумаги)×(1+ход пары)−издержки круга 1.4%; USD/EUR честно помечены «пара не торгуется». ПРЕДЫДУЩЕЕ v31.01.3: скан весь рынок (убраны фильтры apiTrade/forQualInvestor/валюты, кэш universe_cache_v3.json), busy_timeout 5с→30с («database is locked»), трейсы журнала точности и разбора корзины новостей, журнал прогнозов под графиком со слайдером и сортировкой)"
 
 
 @app.get("/api/health")
@@ -998,6 +999,27 @@ def instruments_all() -> dict:
     try:
         return _client().get_all_instruments()
     except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/currency/chains")
+def currency_chains_endpoint() -> dict:
+    """💱 Валютные пары и валютные бумаги (владелец 01.01: «анализируй
+    валютные пары и валютные бумаги»).
+
+    Пары — все type=currency из вселенной (курс, ходы 7/30 дней, прогноз
+    3 дня). Цепочки — по валютам бумаг: RUB → валюта → бумага → валюта →
+    RUB, EV = (1 + ход бумаги) × (1 + ход пары) − издержки круга. USD/EUR
+    честно помечаются «пара не торгуется». Это анализ: в ордера валютные
+    бумаги не идут (_api_trade_skip + NO_AUTOBUY_TICKERS).
+    """
+    try:
+        uni = get_universe(_client())
+        return currency_chains.analyze(
+            lambda t, d: _fetch_candles(t, d)[0], uni)
+    except TinkoffError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — панель не должна падать 500-м
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 

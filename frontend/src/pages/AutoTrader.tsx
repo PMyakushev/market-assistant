@@ -52,6 +52,21 @@ interface TradesResp {
     total_result: number;
     journal_mismatch?: { ticker: string; journal_lots: number; broker_lots: number }[] };
 }
+// ВАЛЮТНЫЕ ЦЕПОЧКИ (01.01): EV = (1 + ход бумаги в её валюте) × (1 + ход
+// пары к рублю) − издержки круга. status no_pair = USD/EUR-валюты, чьи
+// биржевые пары на MOEX не торгуются (с 06.2024)
+interface CcyPair { ticker: string; rate: number; chg_7d: number | null;
+  chg_30d: number | null; atr_pct: number | null; move_3d: number | null; }
+interface CcyExample { ticker: string; name: string; paper_move_3d: number;
+  pair_move_3d: number | null; ev_pct: number | null; }
+interface CcyChain { currency: string; pair: string | null; status: string;
+  note?: string; papers: number; ev_pct: number | null;
+  round_trip_costs_pct?: number; verdict?: string | null; examples: CcyExample[]; }
+interface CcyResp { pairs: CcyPair[]; chains: CcyChain[];
+  costs_pct: { convert: number; trade: number; round_trip: number }; note: string; }
+
+const pct = (v: number | null | undefined, digits = 2) =>
+  v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`;
 
 const actionBadge = (a?: string) =>
   a === 'BUY' ? 'buy' : a === 'SELL' ? 'sell' : 'hold';
@@ -101,6 +116,21 @@ export default function AutoTrader() {
   const [limOpen, setLimOpen] = useState(false);
   const [lim, setLim] = useState<Record<string, string>>({});
   const [limLoaded, setLimLoaded] = useState(false);
+  // ВАЛЮТНЫЕ ЦЕПОЧКИ (01.01): пары и валютные бумаги. Тянем лениво — по
+  // кнопке: анализ ходит за свечами по ~14 парам, на старте вкладки не нужен
+  const [ccyOpen, setCcyOpen] = useState(false);
+  const [ccy, setCcy] = useState<CcyResp | null>(null);
+  const [ccyErr, setCcyErr] = useState('');
+
+  const loadCcy = useCallback(() => {
+    setCcyErr('');
+    api.get<CcyResp>('/api/currency/chains')
+      .then(setCcy)
+      .catch((e) => setCcyErr((e as Error).message));
+  }, []);
+
+  useEffect(() => { if (ccyOpen && !ccy && !ccyErr) loadCcy(); },
+            [ccyOpen, ccy, ccyErr, loadCcy]);
 
   const loadLimits = useCallback(() => {
     api.get<Record<string, unknown>>('/api/settings')
@@ -613,6 +643,83 @@ export default function AutoTrader() {
           </div>
         </div>
       )}
+
+      {/* ===== Валютные пары и валютные бумаги (01.01) ===== */}
+      <div className="panel">
+        <h2>💱 Валютные цепочки
+          <span className="muted" style={{ fontWeight: 400, fontSize: 12, marginLeft: 10 }}>
+            RUB → валюта → бумага → валюта → RUB · издержки круга
+            {ccy ? ` ${ccy.costs_pct.round_trip.toFixed(2)}%` : ''}
+          </span>
+          <button className="secondary" style={{ float: 'right', padding: '2px 10px' }}
+                  onClick={() => setCcyOpen(!ccyOpen)}>
+            {ccyOpen ? '▲ Скрыть' : '▼ Показать'}
+          </button>
+          {ccyOpen && (
+            <button className="secondary" style={{ float: 'right', padding: '2px 10px', marginRight: 8 }}
+                    title="Пересчитать ходы и EV по свежим свечам"
+                    onClick={loadCcy}>
+              ⟳
+            </button>
+          )}
+        </h2>
+        {ccyOpen && (
+          ccyErr ? <p className="muted">Не удалось загрузить: {ccyErr}</p>
+          : !ccy ? <p className="muted">⏳ считаю пары и цепочки…</p>
+          : (
+            <>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+                  <thead><tr style={{ textAlign: 'left', color: 'var(--muted, #888)' }}>
+                    <th>Пара</th><th>Курс</th><th>7 дней</th><th>30 дней</th>
+                    <th title="Средний дневной размах за 14 дней">ATR/день</th>
+                    <th title="Центральная оценка хода конуса на 3 дня">Прогноз 3д</th>
+                  </tr></thead>
+                  <tbody>
+                    {ccy.pairs.map((p) => (
+                      <tr key={p.ticker} style={{ borderTop: '1px solid var(--border)' }}>
+                        <td><b>{p.ticker}</b></td>
+                        <td>{p.rate}</td>
+                        <td style={{ color: (p.chg_7d ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>{pct(p.chg_7d)}</td>
+                        <td style={{ color: (p.chg_30d ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>{pct(p.chg_30d)}</td>
+                        <td className="muted">{p.atr_pct != null ? `${p.atr_pct.toFixed(2)}%` : '—'}</td>
+                        <td style={{ color: (p.move_3d ?? 0) >= 0 ? 'var(--green)' : 'var(--red)' }}>{pct(p.move_3d)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                {ccy.chains.map((ch) => (
+                  <div key={ch.currency} style={{ borderTop: '1px solid var(--border)', padding: '8px 0' }}>
+                    <div className="row" style={{ flexWrap: 'wrap', gap: 10, alignItems: 'baseline' }}>
+                      <b>{ch.currency.toUpperCase()}</b>
+                      {ch.status === 'ok'
+                        ? <>
+                            <span className="badge hold">пара {ch.pair}</span>
+                            <span className="muted">валютных бумаг: {ch.papers}</span>
+                            <span>EV лучших: <b style={{ color: (ch.ev_pct ?? 0) > 0 ? 'var(--green)' : 'var(--red)' }}>{pct(ch.ev_pct)}</b></span>
+                            {ch.verdict && <span className="muted" style={{ fontSize: 12 }}>{ch.verdict}</span>}
+                          </>
+                        : <span className="badge block">пара {ch.pair ?? '—'} не торгуется</span>}
+                    </div>
+                    {ch.status !== 'ok' && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{ch.note}</div>}
+                    {ch.examples.map((ex) => (
+                      <div key={ex.ticker} className="row" style={{ gap: 8, marginTop: 3, alignItems: 'baseline' }}>
+                        <span className="badge hold" title={tickerHint(ex.ticker) || undefined}>{ex.ticker}</span>
+                        <span className="muted" style={{ fontSize: 12, flex: 1 }}>{ex.name}</span>
+                        <span className="muted" style={{ fontSize: 12 }}>бумага {pct(ex.paper_move_3d)} · пара {pct(ex.pair_move_3d)} ·
+                          EV <b style={{ color: (ex.ev_pct ?? 0) > 0 ? 'var(--green)' : 'var(--red)' }}>{pct(ex.ev_pct)}</b></span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{ccy.note}</p>
+            </>
+          )
+        )}
+      </div>
 
       {/* ===== Журнал прогонов ===== */}
       <div className="panel">
