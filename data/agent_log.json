@@ -1,5 +1,631 @@
 [
  {
+  "ts": "2027-01-02 10:19",
+  "trigger": "timer",
+  "advice": [
+   {
+    "ticker": "IVAT",
+    "kind": "buy",
+    "price": 60.55,
+    "score": 61.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 79.0,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 53.4946,
+    "atr_pct": 7.77,
+    "lot_size": 1,
+    "micro_chg": -0.5,
+    "micro_chg_1h": -0.08,
+    "micro_trend": "за 125 мин: -0.50%, последний час: -0.08%",
+    "quant": {
+     "vol_yz_pct": 77.17,
+     "vol_parkinson_pct": 87.14,
+     "hurst": 0.54,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 59.2284,
+      "sd": 0.1882,
+      "sigma_pos": 1.44,
+      "bands": {
+       "-2s": 58.8519,
+       "-1s": 59.0402,
+       "+1s": 59.4166,
+       "+2s": 59.6049
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 77.17% годовых; Хёрст 0.54 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (1.44σ от VWAP); VWAP 59.2284, полосы {'-2s': 58.8519, '-1s': 59.0402, '+1s': 59.4166, '+2s': 59.6049}.",
+    "action": "HOLD",
+    "confidence": 76,
+    "reason": "Технические сигналы на покупку с высоким согласием, но рынок в целом движется вниз. Волатильность и микротренд отрицательные.",
+    "stop_loss_price": 59.8,
+    "take_profit_price": 63.5,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "PRMD",
+    "kind": "buy",
+    "price": 483.65,
+    "score": 59.9,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 23.6,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.72,
+    "atr_stop_recommended": 463.7429,
+    "atr_pct": 2.74,
+    "lot_size": 1,
+    "micro_chg": -0.05,
+    "micro_chg_1h": -0.21,
+    "micro_trend": "за 120 мин: -0.05%, последний час: -0.21%",
+    "quant": {
+     "vol_yz_pct": 25.8,
+     "vol_parkinson_pct": 30.99,
+     "hurst": 0.48,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 484.2671,
+      "sd": 0.5005,
+      "sigma_pos": -0.43,
+      "bands": {
+       "-2s": 483.266,
+       "-1s": 483.7665,
+       "+1s": 484.7676,
+       "+2s": 485.2682
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 25.8% годовых; Хёрст 0.48 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (-0.43σ от VWAP); VWAP 484.2671, полосы {'-2s': 483.266, '-1s': 483.7665, '+1s': 484.7676, '+2s': 485.2682}.",
+    "action": "BUY",
+    "confidence": 72,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Микротренд отрицательный. GPT решает: BUY 72% — Ты опытный трейдер российского рынка (МосБиржа). Локальная модель собрала весь контекст по бумаге PRMD и спрашивает твоего экспертного мнения. Оцени не только цифры, но и НОВОСТНОЙ ФОН, сезонность и т",
+    "stop_loss_price": 463.7429,
+    "take_profit_price": 523.4642,
+    "advice_source": "gpt"
+   },
+   {
+    "ticker": "INCB",
+    "kind": "buy",
+    "price": 88.6,
+    "score": 57.1,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 11.1,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 81.2736,
+    "atr_pct": 5.51,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 55.82,
+     "vol_parkinson_pct": 62.11,
+     "hurst": 0.98,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 55.82% годовых; Хёрст 0.98 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "action": "SELL",
+    "confidence": 85,
+    "reason": "Технические сигналы на продажу с высоким согласием и нейтральный тон новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LENT",
+    "kind": "buy",
+    "price": 1889.0,
+    "score": 54.7,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 66.3,
+    "news_tone": 1,
+    "gpt_tone": 1,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 1829.8036,
+    "atr_pct": 2.09,
+    "lot_size": 1,
+    "micro_chg": -0.37,
+    "micro_trend": "за 40 мин: -0.37%",
+    "quant": {
+     "vol_yz_pct": 19.34,
+     "vol_parkinson_pct": 22.66,
+     "hurst": 0.68,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 1864.0933,
+      "sd": 2.5833,
+      "sigma_pos": -0.62,
+      "bands": {
+       "-2s": 1858.9267,
+       "-1s": 1861.51,
+       "+1s": 1866.6767,
+       "+2s": 1869.26
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 19.34% годовых; Хёрст 0.68 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.62σ от VWAP); VWAP 1864.0933, полосы {'-2s': 1858.9267, '-1s': 1861.51, '+1s': 1866.6767, '+2s': 1869.26}.",
+    "action": "SELL",
+    "confidence": 78,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие (0.7), рынок в целом движется вниз, и микро-тренд отрицательный.",
+    "stop_loss_price": 1865.0,
+    "take_profit_price": 1920.0,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "SOFL",
+    "kind": "buy",
+    "price": 63.88,
+    "score": 53.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 52.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.68,
+    "atr_stop_recommended": 58.6,
+    "atr_pct": 5.51,
+    "lot_size": 10,
+    "micro_chg": -0.47,
+    "micro_chg_1h": -0.06,
+    "micro_trend": "за 90 мин: -0.47%, последний час: -0.06%",
+    "quant": {
+     "vol_yz_pct": 51.87,
+     "vol_parkinson_pct": 59.06,
+     "hurst": 0.56,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 63.608,
+      "sd": 0.1513,
+      "sigma_pos": -0.45,
+      "bands": {
+       "-2s": 63.3054,
+       "-1s": 63.4567,
+       "+1s": 63.7593,
+       "+2s": 63.9106
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 51.87% годовых; Хёрст 0.56 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.45σ от VWAP); VWAP 63.608, полосы {'-2s': 63.3054, '-1s': 63.4567, '+1s': 63.7593, '+2s': 63.9106}.",
+    "action": "SELL",
+    "confidence": 68,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "MRKC",
+    "kind": "buy",
+    "price": 0.69,
+    "score": 53.0,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 65.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.7,
+    "atr_stop_recommended": 0.655,
+    "atr_pct": 3.35,
+    "lot_size": 1000,
+    "micro_chg": 1.74,
+    "micro_chg_1h": 0.06,
+    "micro_trend": "за 85 мин: +1.74%, последний час: +0.06%",
+    "quant": {
+     "vol_yz_pct": 31.1,
+     "vol_parkinson_pct": 35.46,
+     "hurst": 0.6,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 0.6892,
+      "sd": 0.0024,
+      "sigma_pos": 0.25,
+      "bands": {
+       "-2s": 0.6845,
+       "-1s": 0.6869,
+       "+1s": 0.6916,
+       "+2s": 0.6939
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.1% годовых; Хёрст 0.6 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (0.25σ от VWAP); VWAP 0.6892, полосы {'-2s': 0.6845, '-1s': 0.6869, '+1s': 0.6916, '+2s': 0.6939}.",
+    "action": "SELL",
+    "confidence": 70,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей. Технический стоп для лонга ниже текущей цены.",
+    "stop_loss_price": 0.655,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "LEAS",
+    "kind": "buy",
+    "price": 700.3,
+    "score": 56.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 55.6,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 680.3929,
+    "atr_pct": 1.9,
+    "lot_size": 1,
+    "micro_chg": -0.1,
+    "micro_chg_1h": 0.03,
+    "micro_trend": "за 160 мин: -0.10%, последний час: +0.03%",
+    "quant": {
+     "vol_yz_pct": 17.36,
+     "vol_parkinson_pct": 19.82,
+     "hurst": 0.44,
+     "hurst_mode": "возврат к среднему — верь отскокам от границ, пробои чаще ложные",
+     "vwap": {
+      "vwap": 711.2338,
+      "sd": 1.1339,
+      "sigma_pos": 0.76,
+      "bands": {
+       "-2s": 708.966,
+       "-1s": 710.0999,
+       "+1s": 712.3677,
+       "+2s": 713.5016
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 17.36% годовых; Хёрст 0.44 (возврат к среднему — верь отскокам от границ, пробои чаще ложные); цена в пределах полос (0.76σ от VWAP); VWAP 711.2338, полосы {'-2s': 708.966, '-1s': 710.0999, '+1s': 712.3677, '+2s': 713.5016}.",
+    "action": "HOLD",
+    "confidence": 55,
+    "reason": "Техскор нейтральный, согласие стратегий на покупку среднее. Микротренд отрицательный, но не уверен в значительном движении.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TOFZ@",
+    "kind": "buy",
+    "price": 13.74,
+    "score": 56.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 45.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 13.4861,
+    "atr_pct": 1.23,
+    "lot_size": 1,
+    "micro_chg": -0.22,
+    "micro_chg_1h": -0.22,
+    "micro_trend": "за 65 мин: -0.22%, последний час: -0.22%",
+    "quant": {
+     "vol_yz_pct": 12.63,
+     "vol_parkinson_pct": 12.24,
+     "hurst": 0.59,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 13.7491,
+      "sd": 0.0101,
+      "sigma_pos": -0.9,
+      "bands": {
+       "-2s": 13.7289,
+       "-1s": 13.739,
+       "+1s": 13.7592,
+       "+2s": 13.7694
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 12.63% годовых; Хёрст 0.59 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.9σ от VWAP); VWAP 13.7491, полосы {'-2s': 13.7289, '-1s': 13.739, '+1s': 13.7592, '+2s': 13.7694}.",
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "APTK",
+    "kind": "buy",
+    "price": 7.82,
+    "score": 59.4,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 39.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 0.0,
+    "atr_stop_recommended": 7.3026,
+    "atr_pct": 4.38,
+    "lot_size": 10,
+    "micro_chg": 1.16,
+    "micro_chg_1h": -1.11,
+    "micro_trend": "за 235 мин: +1.16%, последний час: -1.11%",
+    "quant": {
+     "vol_yz_pct": 51.12,
+     "vol_parkinson_pct": 53.83,
+     "hurst": 0.68,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 8.219,
+      "sd": 0.0531,
+      "sigma_pos": -0.25,
+      "bands": {
+       "-2s": 8.1128,
+       "-1s": 8.1659,
+       "+1s": 8.2721,
+       "+2s": 8.3252
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 51.12% годовых; Хёрст 0.68 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена в пределах полос (-0.25σ от VWAP); VWAP 8.219, полосы {'-2s': 8.1128, '-1s': 8.1659, '+1s': 8.2721, '+2s': 8.3252}.",
+    "action": "SELL",
+    "confidence": 80,
+    "reason": "Технические сигналы на продажу с высоким согласием и отрицательный микротренд. GPT: SELL 85% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": 6.34,
+    "take_profit_price": 7.01,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "TBRU@",
+    "kind": "buy",
+    "price": 8.37,
+    "score": 51.0,
+    "ensemble_vote": "HOLD",
+    "ensemble_score": 23.3,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "HOLD",
+    "swing_agree": 1.0,
+    "atr_stop_recommended": 8.0357,
+    "atr_pct": 2.66,
+    "lot_size": 1,
+    "micro_chg": -0.12,
+    "micro_chg_1h": 0.12,
+    "micro_trend": "за 70 мин: -0.12%, последний час: +0.12%",
+    "quant": {
+     "vol_yz_pct": 31.88,
+     "vol_parkinson_pct": 25.3,
+     "hurst": 0.55,
+     "hurst_mode": "случайное блуждание — сигналы слабые, нужны новости/объём",
+     "vwap": {
+      "vwap": 8.3769,
+      "sd": 0.0166,
+      "sigma_pos": -1.02,
+      "bands": {
+       "-2s": 8.3438,
+       "-1s": 8.3604,
+       "+1s": 8.3935,
+       "+2s": 8.41
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 31.88% годовых; Хёрст 0.55 (случайное блуждание — сигналы слабые, нужны новости/объём); цена в пределах полос (-1.02σ от VWAP); VWAP 8.3769, полосы {'-2s': 8.3438, '-1s': 8.3604, '+1s': 8.3935, '+2s': 8.41}.",
+    "action": "SELL",
+    "confidence": 65,
+    "reason": "Технические сигналы на продажу с высоким согласием и нейтральный тон новостей. GPT: SELL 82% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "KZOSP",
+    "kind": "buy",
+    "price": 11.51,
+    "score": 52.8,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 25.4,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.67,
+    "atr_stop_recommended": 10.3796,
+    "atr_pct": 6.55,
+    "lot_size": 10,
+    "micro_chg": -0.09,
+    "micro_trend": "за 20 мин: -0.09%",
+    "quant": {
+     "vol_yz_pct": 63.43,
+     "vol_parkinson_pct": 71.26,
+     "hurst": 0.75,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход",
+     "vwap": {
+      "vwap": 11.7292,
+      "sd": 0.0392,
+      "sigma_pos": -2.02,
+      "bands": {
+       "-2s": 11.6508,
+       "-1s": 11.69,
+       "+1s": 11.7684,
+       "+2s": 11.8076
+      }
+     }
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 63.43% годовых; Хёрст 0.75 (трендовый — верь пробоям, отскоки чаще затяжной ход); цена у −2σ — растянута вниз, в коридоре жди отскок вверх; VWAP 11.7292, полосы {'-2s': 11.6508, '-1s': 11.69, '+1s': 11.7684, '+2s': 11.8076}.",
+    "action": "SELL",
+    "confidence": 67,
+    "reason": "Свиг-сигнал SELL имеет высокое согласие и нейтральный тон новостей. GPT: SELL 82% — против агрессивного действия, держим сторону техники.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   },
+   {
+    "ticker": "PLTRUB_TOM",
+    "kind": "buy",
+    "price": 3850.0,
+    "score": 55.5,
+    "ensemble_vote": "BUY",
+    "ensemble_score": 42.5,
+    "news_tone": 0,
+    "gpt_tone": 0,
+    "source": "DB",
+    "swing_vote": "SELL",
+    "swing_agree": 0.72,
+    "atr_stop_recommended": 3639.5393,
+    "atr_pct": 3.64,
+    "lot_size": 1,
+    "micro_trend": "—",
+    "quant": {
+     "vol_yz_pct": 34.02,
+     "vol_parkinson_pct": 34.39,
+     "hurst": 0.71,
+     "hurst_mode": "трендовый — верь пробоям, отскоки чаще затяжной ход"
+    },
+    "quant_text": "Цифровой профиль: волатильность Янга-Чжана 34.02% годовых; Хёрст 0.71 (трендовый — верь пробоям, отскоки чаще затяжной ход).",
+    "action": "SELL",
+    "confidence": 72,
+    "reason": "Свиг-сигнал SELL с высоким согласием и нейтральным тоном новостей.",
+    "stop_loss_price": null,
+    "take_profit_price": null,
+    "advice_source": "llm"
+   }
+  ],
+  "ver": "v31.01.6",
+  "cash": 5000.0,
+  "market_trend": "down",
+  "mode": "day",
+  "gpt": "подключён — при сделке спросит",
+  "positions": [],
+  "scan": {
+   "scanned": 2191,
+   "fit": 179,
+   "skipped": 1078,
+   "source": "ПОЛНЫЙ скан всей биржи (пересборка)"
+  },
+  "pool": {
+   "analyzed": [
+    "IVAT",
+    "PRMD",
+    "INCB",
+    "LENT",
+    "SOFL",
+    "MRKC",
+    "LEAS",
+    "TOFZ@",
+    "APTK",
+    "TBRU@",
+    "KZOSP",
+    "PLTRUB_TOM"
+   ],
+   "snoozed": [],
+   "cut": []
+  },
+  "decisions": [
+   {
+    "ticker": "IVAT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "PRMD",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "INCB",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LENT",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "SOFL",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "MRKC",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "LEAS",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TOFZ@",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "APTK",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "TBRU@",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "KZOSP",
+    "decision": "кандидат"
+   },
+   {
+    "ticker": "PLTRUB_TOM",
+    "decision": "кандидат"
+   }
+  ],
+  "executions": [
+   {
+    "ticker": "PRMD",
+    "action": "BUY",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "INCB",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "LENT",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "SOFL",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "MRKC",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "TOFZ@",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "APTK",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "TBRU@",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "KZOSP",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   },
+   {
+    "ticker": "PLTRUB_TOM",
+    "action": "SELL",
+    "skipped": "рынок закрыт (выходной — торги откроются в понедельник 09:50 МСК) — сделку рассмотрим в ближайшей сессии"
+   }
+  ]
+ },
+ {
   "ts": "2027-01-01 18:55",
   "trigger": "timer",
   "advice": [
