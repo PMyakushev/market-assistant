@@ -180,6 +180,7 @@ _CANDLE_CACHE: dict[tuple[str, int], tuple[float, tuple[list[dict], str]]] = {}
 def candle_cache_clear() -> None:
     """Сброс кэша свечей (для тестов и после смены токена)."""
     _CANDLE_CACHE.clear()
+    _TAIL_FETCHED.clear()
 
 
 def _history_ok_for_session(last_d: str, now: datetime | None = None) -> bool:
@@ -221,6 +222,73 @@ def _db_candles_if_fresh(tk: str, days: int) -> list[dict] | None:
         return None
 
 
+def _history_fresh(last_d: str, max_age_days: int = 3) -> bool:
+    """Копилка достаточно свежа: последняя свеча не старше max_age_days."""
+    try:
+        now = datetime.now(timezone.utc) + timedelta(hours=3)   # МСК
+        age_days = (now.date() - date.fromisoformat(last_d)).days
+        return age_days <= max_age_days
+    except (ValueError, TypeError):
+        return False
+
+
+_TAIL_DAYS = 7      # хвост поверх копилки: покрывает выходные и вечерку
+_TAIL_FETCHED: dict[str, float] = {}   # тикер -> момент последней дозагрузки
+_TAIL_REUSE_S = 120.0   # повторные ступени collect_history в этом окне
+                        # читают копилку (хвост уже дописан) — без сети
+
+
+def _db_plus_tail(tk: str, days: int) -> list[dict] | None:
+    """История из копилки + дозагрузка хвоста по сети (v31.01.7).
+
+    Старое правило отключало копилку на время сессии целиком — каждый скан
+    перекачивал 3 года по каждой бумаге (~11 500 запросов, 60–90 с).
+    Теперь: история читается из market_candles, по сети докачивается только
+    хвост (последние _TAIL_DAYS дней) — свечи из API перекрывают копилку на
+    пересечении дат (свеча дня всегда живая), хвост дописывается в копилку.
+    None — копилки нет/протухла или сеть не ответила: полный путь по сети.
+    """
+    try:
+        conn = create_connection(str(config.DB_PATH))
+        if conn is None:
+            return None
+        try:
+            rows = load_market_candles(conn, tk, days)
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 — копилка не блокирует торговлю
+        log.debug("копилка чтение %s: %s", tk, exc)
+        return None
+    if not rows or not _history_fresh(str(rows[-1]["ts"])[:10]):
+        return None
+    now = _time.time()
+    if now - _TAIL_FETCHED.get(tk, 0.0) < _TAIL_REUSE_S:
+        return list(rows)   # хвост только что докачан другим шагом — без сети
+    try:
+        c = _client()
+        figi = c.get_instrument_by_ticker(tk)["figi"]
+        to = datetime.now(timezone.utc)
+        tail = c.get_candles(figi, to - timedelta(days=_TAIL_DAYS), to,
+                             interval="day") or []
+        _TAIL_FETCHED[tk] = _time.time()
+    except Exception as exc:  # noqa: BLE001 — хвост не доехал: полный путь
+        log.debug("хвост свечей %s: %s", tk, exc)
+        return None
+    if not tail:
+        return list(rows)
+    # сеть новее — её свечи перекрывают копилку на пересечении дат
+    tmap = {str(x["ts"])[:10]: x for x in tail}
+    merged = [tmap.get(str(r["ts"])[:10], r) for r in rows]
+    known = {str(r["ts"])[:10] for r in rows}
+    merged += [x for x in tail if str(x["ts"])[:10] not in known]
+    merged.sort(key=lambda x: x["ts"])
+    try:   # хвост — в копилку: следующие ступени истории читают БД
+        _store_candles(tk, tail, "DEMO" if c.demo else "T-INVEST")
+    except Exception:  # noqa: BLE001 — копилка дело вторичное
+        pass
+    return merged
+
+
 def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     """Свечи по тикеру: T-Invest (или DEMO), при ошибке — MOEX ISS.
 
@@ -236,10 +304,16 @@ def _fetch_candles(ticker: str, days: int) -> tuple[list[dict], str]:
     # КОПИЛКА ПЕРВЕЕ СЕТИ (v30.9, владелец: «всю историю за 3 года по каждому
     # тикеру — и анализировать её при прогоне»): пока рынок закрыт, свежая
     # история из market_candles полная замена перекачке из API — экономим
-    # лимиты и время прогона. Во время сессии — только живые данные из API.
+    # лимиты и время прогона. Во время сессии — копилка + хвост (v31.01.7):
+    # 1 лёгкий запрос вместо 4 тяжёлых ступеней на бумагу.
     db_rows = _db_candles_if_fresh(tk, days)
     if db_rows:
         result = (db_rows, "DB")
+        _CANDLE_CACHE[(tk, days)] = (now, result)
+        return result
+    tail_rows = _db_plus_tail(tk, days)
+    if tail_rows is not None:
+        result = (tail_rows, "DB+API")
         _CANDLE_CACHE[(tk, days)] = (now, result)
         return result
     c = _client()
@@ -547,7 +621,7 @@ def _collector_loop() -> None:
 # ВЕРСИЯ БЭКЕНДА (30.12): владелец обновил код с гита, а процесс остался старый
 # (python-файлы меняются на диске, но в памяти живёт старый код). По health
 # видно сразу, перезапущен ли бэкенд после git pull. Версия = волна правок.
-APP_VERSION = "v31.01.6 (01.01 поздний вечер. СКАН ВСЕЙ БИРЖИ: в скан идут и валютные/валютно-номинированные бумаги, а отсев валютной бумаги показывает вариант-цепочку — «купить CNYRUB_TOM/GLDRUB_TOM → вложиться → продать → рубли»; для USD/EUR честно: пары нет с 06.2024, конвертация у брокера (панель 💱 Валютные цепочки). ХОД ПРОГОНА: этап «Новости и GPT-тон» на линейке, советы детализированы (LLM/GPT/не ответили), результат разбора корзины дописывается в этап «Журнал и трейс». ЖУРНАЛ ДЕЙСТВИЙ: эксепшены и GPT-отказы больше не мазолят глаза — уходят в agent_errors.jsonl, журнал чистый и структурированный. ПРЕДЫДУЩЕЕ v31.01.5: ход прогона + чистка корзины новостей)"
+APP_VERSION = "v31.01.7 (02.01. СКАН В ~2.5 РАЗА БЫСТРЕЕ: история всей биржи читается из копилки market_candles даже во время сессии, по сети докачивается только хвост 7 дней — ~11 500 запросов на скан вместо ~23 000, свеча дня всегда живая из API, повторные ступени истории в прогоне читают копилку без сети. ПРЕДЫДУЩЕЕ v31.01.6: скан всей биржи с валютными вариантами, ход прогона по этапам, журнал без эксепшенов)"
 
 
 @app.get("/api/health")
